@@ -173,7 +173,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #quick div{background:#091526da;border-bottom:2px solid #7dd9e0;padding:7px 9px;font-size:11px;min-width:64px;border-radius:4px}
 #quick b{color:#cefa6a;display:block;font-size:12px;margin-bottom:4px}#quick .out{opacity:.5}
 #effects{bottom:91px;color:#c6ffaa;letter-spacing:1px;font-size:11px;background:#07121fb5;padding:4px}#effects:empty{display:none}
-#prompt{bottom:125px}#notice{top:20%}#enemyBar{top:106px;min-width:260px;background:#130d19e6;color:#ffdc7f;border:1px solid #ffda7370;padding:7px 13px;font:900 12px Arial;letter-spacing:2px}
+#prompt{bottom:125px}#notice{top:max(20%,155px)}#enemyBar{top:106px;min-width:260px;background:#130d19e6;color:#ffdc7f;border:1px solid #ffda7370;padding:7px 13px;font:900 12px Arial;letter-spacing:2px}
 #enemyBar div{height:5px;background:#fff3;margin-top:5px}#enemyBar i{display:block;height:100%;background:#ffae57}#enemyBar:empty{display:none}
 @media(max-width:1050px){#quick{bottom:110px}#effects{bottom:174px}#prompt{bottom:203px}#kit #catalog{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){#menu article{display:block;width:94vw}#route{display:none}#kit{margin-top:14px}#summary{min-height:0;margin:5px 0 10px}#kit #catalog{grid-template-columns:1fr 1fr}#quick{transform:translateX(-50%) scale(.81)}#kit #belt{grid-template-columns:1fr 1fr}#menu h1{font-size:42px}}
@@ -1392,19 +1392,19 @@ const items=[
 const skills=[['Titan','+40 max HP','♥'],['Focus','+20% weapon damage','✦'],['Quickdraw','20% faster reloads','↻'],['Brawler','+50 melee damage and +1m reach','✊'],['Salvage','+1 charge per item','▣'],['Reaper','Gain 3 rounds per KO','▤']]
 // Difficulty uses the zero-based combat level, independently of the player's XP rank.
 const opening=[
- ['First light',3,2,90,.28,3.4],
- ['Crosswind',5,2,112,.33,3.8],
- ['Stormfront',7,3,140,.38,4.1],
- ['Nightfall',9,3,172,.42,4.5],
- ['Overrun',12,4,208,.47,5]
+ ['First light',3,90,.28,3.4],
+ ['Crosswind',5,112,.33,3.8],
+ ['Stormfront',7,140,.38,4.1],
+ ['Nightfall',9,172,.42,4.5],
+ ['Overrun',12,208,.47,5]
 ]
-const wardenHP=i=>i<5?[180,274,394,542,720][i]:round(720*difficulty(i)[3]/208)
+const wardenHP=i=>i<5?[180,274,394,542,720][i]:round(720*difficulty(i)[2]/208)
 function difficulty(i){
  if(i<5)return opening[i]
  const n=i-4
- // Limit crowd size, movement and spawn pressure. Health and damage keep climbing.
+ // Limit crowd size and movement. Health and damage keep climbing.
  const hp=round(208+31*n+1.15*n**1.52)
- return [opening[i%5][0],min(guns.length,12+n),n<4?4:5,hp,.47+.041*n+.001*n**1.32,5+1.65*n/(n+8)]
+ return [opening[i%5][0],min(guns.length,12+n),hp,.47+.041*n+.001*n**1.32,5+1.65*n/(n+8)]
 }
 let currentStage=opening[0],shuffleMaps=false,plannedMap=0
 function pickOtherMap(previous){
@@ -1413,7 +1413,7 @@ function pickOtherMap(previous){
 }
 const roles=['Ranger','Runner','Vanguard','Sentry']
 let drops=[]
-let wave=0,spawned=0,takedowns=0,spawnClock=0,xp=0,bankXP=0,winner=null,upgrades=Array(6).fill(0),skillPoints=0,tab=0,slot=0,invSlot=0
+let wave=0,spawned=0,takedowns=0,xp=0,bankXP=0,winner=null,upgrades=Array(6).fill(0),skillPoints=0,tab=0,slot=0,invSlot=0
 let weaponSlots=[0,5,10,15],bag=[0,1,2,3],charges=[],buffs={},turret=null,itemWait=0
 const level=()=>1+floor(xp/150),stage=()=>currentStage,hpMax=()=>240+upgrades[0]*40+(level()-1)*6
 const active=()=>actors.slice(1).filter(a=>!a.dead)
@@ -1433,7 +1433,7 @@ function spawn(team,kind){
  actors.push(p);reset(p);return p
 }
 const player=spawn(0,0)
-for(let i=0;i<5;i++)spawn(1,i%4)
+for(let i=0;i<guns.length;i++)spawn(1,i%4).dead=1
 function choose(i){
  if(i<0||i>3||player.airHammer||player.cut)return
  cancelSpear()
@@ -1571,7 +1571,6 @@ function damage(p,n,from){
  say(level()>prev?'Rank '+level()+' · Max HP and damage increased':'+'+gained+' XP  ·  '+p.name,1.14)
  sound('score')
  if(takedowns===stage()[1])winner='clear'
- else if(takedowns===stage()[1]-1)spawnClock=.85
 }
 function breakProp(o,n){
  if(o.hp<=0||o.kind==='wall')return
@@ -1695,7 +1694,7 @@ function equipSteel(id){
 }
 function steelPower(p,base){
  if(p===player)return round((base+50*upgrades[3]+5*(level()-1))*(buffs.razor?2:1))
- return round(base*stage()[4]*(p.boss?1.16:1))
+ return round(base*stage()[3]*(p.boss?1.16:1))
 }
 function swing(p,type,duration){
  p.pose=type;p.swing=p.swingMax=duration;p.load=0;p.kick=0
@@ -1915,7 +1914,7 @@ function shoot(p){
   let v=user?shotDirection(yaw,tilt,r,a):facing(yaw+r*cos(a),tilt+r*sin(a))
   let hit=trace(src,v,g.reach,p)
   if(user)reportShot(src,v,hit,g.family===5&&hit.len<g.reach)
-  let power=g.power*(user?(1+.2*upgrades[1]+(level()-1)*.04)*(buffs.power?1.35:1):stage()[4]*(p.boss?1.08+.2*wave/(wave+4):1)*(p.gear===0?1.3:1))*clamp(1-(hit.len-g.range)/g.range*.56,.42,1)
+  let power=g.power*(user?(1+.2*upgrades[1]+(level()-1)*.04)*(buffs.power?1.35:1):stage()[3]*(p.boss?1.08+.2*wave/(wave+4):1)*(p.gear===0?1.3:1))*clamp(1-(hit.len-g.range)/g.range*.56,.42,1)
   if(hit.target){
    if(user)statusHit(hit.target,g,power)
    else if(g.family===2)hit.target.slow=max(hit.target.slow,.55)
@@ -2039,7 +2038,7 @@ function useEnemyGear(p,d,dt){
  if(id===5)player.slow=max(player.slow,1.6)
  if(id===10||id===6){
   if(id===10)arc(p,player,0xc9a3ff)
-  damage(player,round((id===10?23:44)*stage()[4]),p)
+  damage(player,round((id===10?23:44)*stage()[3]),p)
  }
  if(id===11){
   const a=atan2(player.x-p.x,player.z-p.z)+(p.id%2?1:-1)*PI/2
@@ -2050,7 +2049,7 @@ function useEnemyGear(p,d,dt){
 function ai(p,dt){
  if(p.airHammer){guideLeap(p,dt);return}
  if(p.cut||p.swing>0)return
- const speed=stage()[5]*(p.slow?.38:1)*(p.gear===8?1.4:1)*(p.boss?1.04+.18*wave/(wave+8):1),k=p.kind%4
+ const speed=stage()[4]*(p.slow?.38:1)*(p.gear===8?1.4:1)*(p.boss?1.04+.18*wave/(wave+8):1),k=p.kind%4
  if(p.boss&&p.hp<p.max*.5&&!p.phase){
   p.phase=1;effect(p,gold,4);say('Warden enraged · Faster bursts',1.8)
  }
@@ -2096,37 +2095,50 @@ function ai(p,dt){
   if((k===0||k===1)&&p.ammo[p.kind]%5===0)p.delay=p.phase?.22:.38+rand()*.35
  }
 }
-function sendEnemy(){
- let p=actors.slice(1).find(a=>a.dead)
- if(!p||spawned>=stage()[1])return
- const boss=spawned===stage()[1]-1
- if(boss&&active().length)return
- let index=spawned++
- let elite=wave>=3&&index%4===2&&!boss
- // Never drop a reinforcement on top of the player or another patrol.
- let start=index===0?0:(index*7+wave*3+mapId*5)%patrol.length,origin=start,best=-Infinity
- for(let j=0;j<patrol.length;j++){
-  let i=(start+j)%patrol.length,q=patrol[i]
-  if(blocked(q.x,q.z,undefined,.65))continue
-  let score=min(28,dist(q,player))+min(56,...active().map(a=>dist(a,q)))
-  if(score>best){best=score;origin=i}
-  if(score>=84)break
+function deployEnemies(){
+ if(spawned>=stage()[1])return
+ // Sample the patrol paths between waypoints so even a full roster fits.
+ const sites=[]
+ for(let i=0;i<patrol.length;i++){
+  const next=(i+1)%patrol.length,a=patrol[i],b=patrol[next]
+  const steps=Math.ceil(dist(a,b)/14)
+  for(let j=0;j<steps;j++){
+   const x=blend(a.x,b.x,j/steps),z=blend(a.z,b.z,j/steps)
+   if(!blocked(x,z,undefined,.65))sites.push({x,z,next})
+  }
  }
- p.startX=patrol[origin].x;p.startZ=patrol[origin].z
+ const placed=active()
+ while(spawned<stage()[1]){
+  let best=-1,spot
+  const start=spawned===0?0:(spawned*17+wave*7+mapId*11)%sites.length
+  for(let j=0;j<sites.length;j++){
+   const q=sites[(start+j)%sites.length]
+   let score=min(28,dist(q,player))
+   for(const a of placed)score=min(score,dist(a,q))
+   if(score>best){best=score;spot=q}
+   if(best>=28)break
+  }
+  const p=actors[spawned+1]
+  deployEnemy(p,spawned++,spot)
+  placed.push(p)
+ }
+}
+function deployEnemy(p,index,spot){
+ const boss=index===stage()[1]-1
+ const elite=wave>=3&&index%4===2&&!boss
+ p.startX=spot.x;p.startZ=spot.z
  // Walk a permutation of the 24 guns, reserving a new rifle for the Warden.
  const last=stage()[1]-1,chief=(wave%6)*4
  p.kind=(chief+5*(last-index))%guns.length
  reset(p);p.boss=boss;p.elite=elite;p.state='patrol'
  equipEnemy(p,index)
- p.next=(origin+1)%patrol.length
+ p.next=spot.next
  p.yaw=atan2(patrol[p.next].x-p.x,patrol[p.next].z-p.z)
  p.steel=boss?2:(index+wave)%3
  p.leapWait=boss?.7:1.12
  p.name=boss?'WARDEN':(elite?'Elite ':roles[p.kind%4]+' ')+(index+1)
- p.max=p.hp=boss?wardenHP(wave):round(stage()[3]*(elite?1.25:1))
+ p.max=p.hp=boss?wardenHP(wave):round(stage()[2]*(elite?1.25:1))
  p.delay=0
- effect(p,boss?gold:0xff6864,1.7)
- if(boss)say('Warden · Level '+(wave+1)+' · '+guns[p.kind].name,2)
 }
 function roundReset(){
  currentStage=difficulty(wave)
@@ -2135,12 +2147,12 @@ function roundReset(){
  feed.length=shots.length=fx.length=0
  for(let o of props)o.hp=o.durability||(o.kind==='crate'?44:105)
  refresh();pitch=mapId===4?.175:.016;itemWait=impact=0;cancelSpear();spears.length=0;buffs={};turret=null
- spawned=takedowns=0;spawnClock=3;player.startX=0;player.startZ=-region.pitch*1.12
+ spawned=takedowns=0;player.startX=0;player.startZ=-region.pitch*1.12
  if(selectedSteel===2&&!maceReady()){selectedSteel=0;armed=false}
  player.kind=weaponSlots[slot];reset(player);player.steel=selectedSteel;player.hp=player.max=hpMax()
  for(let a of actors.slice(1))a.dead=1
  charges=items.map(a=>a[2]+upgrades[4])
- for(let i=0;i<stage()[2];i++)sendEnemy()
+ deployEnemies()
 }
 function advance(){
  if(winner==='clear'){wave++;bankXP=xp}
@@ -2149,8 +2161,6 @@ function advance(){
 function step(dt){
  battleAge+=dt;time+=dt;notice-=dt;flash=max(0,flash-2*dt);hitTime-=dt
  if(winner){finishRound();return}
- spawnClock-=dt
- if(spawnClock<=0&&spawned<stage()[1]&&active().length<stage()[2]&&(spawned<stage()[1]-1||!active().length)){sendEnemy();spawnClock=max(1.05,3.1-wave*.23)}
  for(let key of Object.keys(buffs))buffs[key]=max(0,buffs[key]-dt)
  itemWait=max(0,itemWait-dt);impact=max(0,impact-dt)
  for(let i=drops.length-1;i>=0;i--){
@@ -2975,7 +2985,7 @@ function drawMenu(){
  const spec=difficulty(next),m=maps[plannedMap]
  $('kicker').textContent='ENDLESS RUN　 /　 '+(started?(shuffleMaps?'RANDOM MAPS':'SINGLE MAP'):'SOLO')
  $('heading').innerHTML=loss?'TRY <span>AGAIN</span>':started&&!clear?'PAUSED':'RIFT<span>FIRE</span>'
- $('summary').textContent=loss?'Level '+(wave+1)+' · '+takedowns+' of '+stage()[1]+' defeated. Retry this map with your saved upgrades.':clear?'Level '+(wave+1)+' won. Spend your skill point or save it for later. Your gear and XP carry over.':started?'Level '+(wave+1)+' · '+(stage()[1]-takedowns)+' enemies left · '+Math.ceil(player.hp)+' HP. Switch gear or resume.':'Defeat the Warden to advance. Each level gets harder. '+(shuffleMaps?'Get a different random map each level.':'Keep the same map for every level.')
+ $('summary').textContent=loss?'Level '+(wave+1)+' · '+takedowns+' of '+stage()[1]+' defeated. Retry this map with your saved upgrades.':clear?'Level '+(wave+1)+' won. Spend your skill point or save it for later. Your gear and XP carry over.':started?'Level '+(wave+1)+' · '+(stage()[1]-takedowns)+' enemies left · '+Math.ceil(player.hp)+' HP. Switch gear or resume.':'Defeat all enemies, including the Warden, to advance. Each level gets harder. '+(shuffleMaps?'Get a different random map each level.':'Keep the same map for every level.')
  if(clear&&next+1===maceLevel)$('summary').textContent='Mace unlocked! Press 7 in level 15 or equip it in Melee now.'
  $('mapControls').hidden=started&&!clear
  $('mapChoice').hidden=shuffleMaps
@@ -3106,7 +3116,7 @@ function saveNote(message,problem=false){
 function snapshot(){
  return JSON.stringify({
   version:1,wave,mapId,firstMap,plannedMap,shuffleMaps,winner,
-  spawned,takedowns,spawnClock,seed,time,battleAge,pitch,combo,comboEnd,
+  spawned,takedowns,seed,time,battleAge,pitch,combo,comboEnd,
   xp,bankXP,skillPoints,upgrades,slot,invSlot,weaponSlots,bag,charges,buffs,
   itemWait,turret,armed,selectedSteel,drops,
   coverHP:props.map(o=>o.hp),
@@ -3153,7 +3163,7 @@ function validRun(s){
  const vec=a=>list(a,3,Number.isFinite)
  if(!s||s.version!==1||![null,'lost','clear'].includes(s.winner)||
     ![s.wave,s.spawned,s.takedowns,s.xp,s.bankXP,s.skillPoints,s.seed].every(nat)||
-    ![s.pitch,s.time,s.battleAge,s.spawnClock,s.itemWait].every(Number.isFinite)||
+    ![s.pitch,s.time,s.battleAge,s.itemWait].every(Number.isFinite)||
     ![s.mapId,s.plannedMap,s.firstMap].every(i=>index(i,maps.length))||
     !index(s.slot,4)||!index(s.invSlot,4)||!index(s.selectedSteel,3)||
     !list(s.weaponSlots,4,i=>index(i,guns.length))||!list(s.bag,4,i=>index(i,items.length))||
@@ -3162,7 +3172,9 @@ function validRun(s){
     !Array.isArray(s.coverHP)||!s.coverHP.every(Number.isFinite)||
     !Array.isArray(s.drops)||!s.drops.every(point)||s.turret&&!point(s.turret)||
     !Array.isArray(s.spears)||!s.spears.every(v=>index(v.p,actors.length)&&vec(v.pos)&&vec(v.dir)&&Number.isFinite(v.speed)&&Number.isFinite(v.age)))return false
- if(!list(s.fighters,actors.length,(p,i)=>
+ // Older runs stored the player and five reusable enemy slots.
+ if(!Array.isArray(s.fighters)||![6,actors.length].includes(s.fighters.length))return false
+ if(!list(s.fighters,s.fighters.length,(p,i)=>
     point(p)&&p.id===i&&p.team===actors[i].team&&index(p.kind,guns.length)&&index(p.steel,3)&&
     [p.hp,p.y,p.vy,p.yaw].every(Number.isFinite)&&list(p.ammo,guns.length)&&list(p.steelWait,3,Number.isFinite)&&
     (!p.cut||vec(p.cut.dir)&&Array.isArray(p.cut.hits)&&p.cut.hits.every(id=>index(id,actors.length)))&&
@@ -3191,7 +3203,7 @@ function loadRun(){
   return false
  }
  loadingRun=true
- ;({wave,firstMap,plannedMap,shuffleMaps,winner,spawned,takedowns,spawnClock,
+ ;({wave,firstMap,plannedMap,shuffleMaps,winner,spawned,takedowns,
     seed,time,battleAge,pitch,combo,comboEnd,xp,bankXP,skillPoints,upgrades,slot,invSlot,
     weaponSlots,bag,charges,buffs,itemWait,turret,armed,selectedSteel,drops}=s)
  currentStage=difficulty(wave)
@@ -3202,6 +3214,7 @@ function loadRun(){
  for(const shot of s.spears)spears.push({...shot,p:actors[shot.p]})
  props.forEach((o,i)=>o.hp=s.coverHP[i])
  refresh();release()
+ if(!winner)deployEnemies()
  started=true;mode=winner?'end':'pause';tab=winner==='clear'?2:0
  $('mapPicker').value=String(firstMap)
  saveNote('Run restored from this browser')
