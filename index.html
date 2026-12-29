@@ -238,6 +238,8 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 @media(max-width:550px){#nav button{letter-spacing:0;font-size:10px;padding:10px 1px}#kit #nav{gap:3px}}
 #kit .gear:disabled{cursor:not-allowed;background:#0b1a2a;color:#92a2b7;border-color:#65788b66}
 #kit .gear:disabled svg{opacity:.45}
+#saveNote{font:600 11px/1.4 Arial;color:#aec9da;text-align:center;margin:9px auto 2px;letter-spacing:.2px}
+#saveNote.problem{color:#ffd28d}
 </style></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
@@ -288,8 +290,9 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 </div>
 <div id="route"></div>
 <button id="resume">START LEVEL 1　›</button>
+<div id="saveNote" role="status">Autosaves in this browser</div>
 <button id="newRun" hidden>New run</button>
-<div id="resetConfirm" hidden>Reset level, XP and skills?<button id="confirmRun">Reset</button><button id="cancelRun">Cancel</button></div>
+<div id="resetConfirm" hidden>Delete this saved run and start over?<button id="confirmRun">Reset</button><button id="cancelRun">Cancel</button></div>
 <div id="desktopHint">Play on a computer with a keyboard and mouse.</div>
 <p id="guide">WASD move　·　Hold V to sprint　·　Space jump<br>Left click fire　·　Shift toggles aim　·　R reload<br>Drag or use arrows if mouse capture is off<br>1–4 guns　·　5 Katana　·　6 Spear　·　F toggle melee<br>7 Mace from level 15　·　Hold left click to aim spear<br>Q E X Z items　·　Tab gear　·　Esc pause</p>
 <nav id="music" aria-label="Background music on YouTube">
@@ -2212,7 +2215,7 @@ function finishRound(){
  skillPoints++
  plannedMap=shuffleMaps?pickOtherMap(mapId):mapId
  // Freeze this frame and ignore fire, tab, focus and pointer-lock events until home.
- mode='celebrate';release();document.body.classList.remove('playing')
+ mode='celebrate';release();saveRun();document.body.classList.remove('playing')
  $('hud').hidden=true;$('veil').style.opacity=0
  $('winLabel').textContent=region.name.toUpperCase()+'   /   LEVEL '+(wave+1)
  $('winScore').textContent=takedowns+' defeated   ·   +'+(xp-bankXP)+' XP   ·   +1 skill point'
@@ -2940,6 +2943,7 @@ function drawKit(){
   })
  }
  catalog.scrollTop=scroll
+ if(started&&(mode==='pause'||mode==='end'))saveRun()
 }
 function setMapMode(randomize){
  if(started&&winner!=='clear'||shuffleMaps===randomize)return
@@ -2960,6 +2964,7 @@ $('newRun').onclick=()=>{$('resetConfirm').hidden=false;$('newRun').hidden=true}
 $('cancelRun').onclick=()=>{$('resetConfirm').hidden=true;$('newRun').hidden=false}
 $('confirmRun').onclick=()=>{
  if(!started||!['end','pause'].includes(mode))return
+ if(!clearRun())return
  started=false;mode='ready';wave=bankXP=xp=skillPoints=player.kos=tab=0
  upgrades.fill(0);release()
  plannedMap=shuffleMaps?pickOtherMap(mapId):firstMap
@@ -2970,14 +2975,14 @@ function drawMenu(){
  const spec=difficulty(next),m=maps[plannedMap]
  $('kicker').textContent='ENDLESS RUN　 /　 '+(started?(shuffleMaps?'RANDOM MAPS':'SINGLE MAP'):'SOLO')
  $('heading').innerHTML=loss?'TRY <span>AGAIN</span>':started&&!clear?'PAUSED':'RIFT<span>FIRE</span>'
- $('summary').textContent=loss?'Level '+(wave+1)+' · '+takedowns+' of '+stage()[1]+' defeated. Retry this map with your saved upgrades.':clear?'Level '+(wave+1)+' won. Spend your skill point or save it for later. Your gear and XP carry over.':started?'Level '+(wave+1)+' · '+(stage()[1]-takedowns)+' enemies left. Switch gear and resume.':'Defeat the Warden to advance. Each level gets harder. '+(shuffleMaps?'Get a different random map each level.':'Keep the same map for every level.')
+ $('summary').textContent=loss?'Level '+(wave+1)+' · '+takedowns+' of '+stage()[1]+' defeated. Retry this map with your saved upgrades.':clear?'Level '+(wave+1)+' won. Spend your skill point or save it for later. Your gear and XP carry over.':started?'Level '+(wave+1)+' · '+(stage()[1]-takedowns)+' enemies left · '+Math.ceil(player.hp)+' HP. Switch gear or resume.':'Defeat the Warden to advance. Each level gets harder. '+(shuffleMaps?'Get a different random map each level.':'Keep the same map for every level.')
  if(clear&&next+1===maceLevel)$('summary').textContent='Mace unlocked! Press 7 in level 15 or equip it in Melee now.'
  $('mapControls').hidden=started&&!clear
  $('mapChoice').hidden=shuffleMaps
  $('fixedMode').setAttribute('aria-pressed',String(!shuffleMaps))
  $('shuffleMode').setAttribute('aria-pressed',String(shuffleMaps))
  $('route').innerHTML='<div class="current"><b>'+m.name+'<em>Level '+(next+1)+' · '+spec[0]+'</em></b><span>'+(spec[1]-1)+' enemies + Warden<br>Warden · '+wardenHP(next)+' HP</span></div>'
- $('resume').textContent=loss?'RETRY LEVEL '+(wave+1)+'　›':!started||clear?'START LEVEL '+(next+1)+'　›':'RESUME　›'
+ $('resume').textContent=loss?'RETRY LEVEL '+(wave+1)+'　›':!started||clear?'START LEVEL '+(next+1)+'　›':'RESUME LEVEL '+(wave+1)+'　›'
  $('newRun').hidden=!started
  $('resetConfirm').hidden=true
  drawKit()
@@ -2995,6 +3000,7 @@ function enterRound(unlocked){
  if(mode!=='locking')return
  if(!started||winner)advance()
  free=unlocked;mode='play';started=true;document.body.classList.add('playing')
+ saveRun()
  if(armed)say(steelKit[selectedSteel][2],3.8)
  else if(free)say('Drag or use arrows to look · Click to fire · Esc to pause',6)
  else say('LEVEL '+(wave+1)+'  ·  '+stage()[0].toUpperCase()+'  /  '+stage()[1]+' enemies',2.2)
@@ -3029,8 +3035,8 @@ for(let [i,id] of ['arsenal','items','skillsTab','steelTab'].entries())$(id).onc
 $('resume').onclick=start;$('help').onclick=()=>openMenu()
 for(let ev of ['pointerlockchange','webkitpointerlockchange'])document.addEventListener(ev,mouseState)
 for(let ev of ['pointerlockerror','webkitpointerlockerror'])document.addEventListener(ev,lockFailed)
-addEventListener('blur',()=>{if(mode==='play'||mode==='locking')openMenu()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')openMenu()})
+addEventListener('blur',parkRun)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)parkRun()})
 addEventListener('keydown',e=>{
  if(mode==='celebrate'||e.target?.tagName==='SELECT'&&mode!=='play')return
  let k=e.code;keys[k]=true
@@ -3090,7 +3096,131 @@ addEventListener('mousemove',e=>{
  let zoom=zoomOf(player)/(free?2:1)
  player.yaw+=dx*.00245/zoom;pitch=clamp(pitch-dy*.00226/zoom,-1.24,1.18)
 })
-// A shared map link changes only the starting point of the campaign.
+// One device-local run. Static terrain and graphics are rebuilt from the map seed.
+const runKey='riftfire.endless.run.v1'
+let savedRaw=null,saveAt=0,staleRun=false,loadingRun=false
+function saveNote(message,problem=false){
+ const el=$('saveNote')
+ el.textContent=message;el.classList.toggle('problem',problem)
+}
+function snapshot(){
+ return JSON.stringify({
+  version:1,wave,mapId,firstMap,plannedMap,shuffleMaps,winner,
+  spawned,takedowns,spawnClock,seed,time,battleAge,pitch,combo,comboEnd,
+  xp,bankXP,skillPoints,upgrades,slot,invSlot,weaponSlots,bag,charges,buffs,
+  itemWait,turret,armed,selectedSteel,drops,
+  coverHP:props.map(o=>o.hp),
+  fighters:actors.map(p=>{
+   // DOM nodes and pathfinding history are not part of the simulation.
+   const {tag,route,cut,...state}=p
+   return {...state,route:route?{x:route.x,z:route.z}:null,
+    cut:cut?{...cut,hits:Array.from(cut.hits,q=>q.id)}:null}
+  }),
+  spears:spears.map(s=>({...s,p:s.p.id}))
+ })
+}
+function staleSave(){
+ staleRun=true
+ saveNote('Another tab changed this run. Reload to use its save.',true)
+}
+function saveRun(){
+ if(!started||loadingRun||staleRun||mode==='locking'||(mode==='play'&&winner))return
+ saveAt=performance.now()+1000
+ try{
+  // A previously paused tab must never overwrite a newer checkpoint or reset.
+  if(localStorage.getItem(runKey)!==savedRaw){staleSave();return}
+  const next=snapshot()
+  if(next!==savedRaw)localStorage.setItem(runKey,next)
+  savedRaw=next
+  if(mode!=='play')saveNote('Saved in this browser')
+ }catch{
+  saveNote('Could not save. Check browser storage before leaving.',true)
+ }
+}
+function clearRun(){
+ try{
+  if(localStorage.getItem(runKey)!==savedRaw){staleSave();return false}
+  localStorage.removeItem(runKey)
+  savedRaw=null;staleRun=false;saveNote('Autosaves in this browser')
+ }catch{saveNote('Browser storage unavailable. Progress may not be saved.',true)}
+ return true
+}
+function validRun(s){
+ const nat=n=>Number.isSafeInteger(n)&&n>=0
+ const index=(n,size)=>nat(n)&&n<size
+ const list=(a,n,test=nat)=>Array.isArray(a)&&a.length===n&&a.every(test)
+ const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)
+ const vec=a=>list(a,3,Number.isFinite)
+ if(!s||s.version!==1||![null,'lost','clear'].includes(s.winner)||
+    ![s.wave,s.spawned,s.takedowns,s.xp,s.bankXP,s.skillPoints,s.seed].every(nat)||
+    ![s.pitch,s.time,s.battleAge,s.spawnClock,s.itemWait].every(Number.isFinite)||
+    ![s.mapId,s.plannedMap,s.firstMap].every(i=>index(i,maps.length))||
+    !index(s.slot,4)||!index(s.invSlot,4)||!index(s.selectedSteel,3)||
+    !list(s.weaponSlots,4,i=>index(i,guns.length))||!list(s.bag,4,i=>index(i,items.length))||
+    !list(s.upgrades,skills.length)||!list(s.charges,items.length)||
+    !s.buffs||!Object.values(s.buffs).every(Number.isFinite)||
+    !Array.isArray(s.coverHP)||!s.coverHP.every(Number.isFinite)||
+    !Array.isArray(s.drops)||!s.drops.every(point)||s.turret&&!point(s.turret)||
+    !Array.isArray(s.spears)||!s.spears.every(v=>index(v.p,actors.length)&&vec(v.pos)&&vec(v.dir)&&Number.isFinite(v.speed)&&Number.isFinite(v.age)))return false
+ if(!list(s.fighters,actors.length,(p,i)=>
+    point(p)&&p.id===i&&p.team===actors[i].team&&index(p.kind,guns.length)&&index(p.steel,3)&&
+    [p.hp,p.y,p.vy,p.yaw].every(Number.isFinite)&&list(p.ammo,guns.length)&&list(p.steelWait,3,Number.isFinite)&&
+    (!p.cut||vec(p.cut.dir)&&Array.isArray(p.cut.hits)&&p.cut.hits.every(id=>index(id,actors.length)))&&
+    (!i||p.dead||list(p.kit,2,k=>index(k,items.length))&&index(p.next,22)&&
+     (!p.airHammer||point(p.airHammer))&&(p.state==='patrol'||point(p.focus)))))return false
+ const total=difficulty(s.wave)[1]
+ return s.spawned<=total&&s.spawned-s.takedowns===s.fighters.slice(1).filter(p=>!p.dead).length&&
+  (s.winner==='clear')===(s.takedowns===total)&&(s.winner==='lost')===!!s.fighters[0].dead
+}
+function loadRun(){
+ try{savedRaw=localStorage.getItem(runKey)}
+ catch{saveNote('Browser storage unavailable. Progress may not be saved.',true);return false}
+ if(!savedRaw)return false
+ let s
+ try{
+  s=JSON.parse(savedRaw,(key,v)=>{
+   if(['__proto__','constructor','prototype','tag'].includes(key)||/[<>&]/.test(key)||
+      typeof v==='string'&&/[<>&]/.test(v))throw Error('Unexpected save data')
+   return v
+  })
+  if(!validRun(s))throw Error('Invalid run')
+  changeWorld(s.mapId)
+  if(props.length!==s.coverHP.length)throw Error('Map has changed')
+ }catch{
+  saveNote('Could not load the previous run. Starting a level will replace it.',true)
+  return false
+ }
+ loadingRun=true
+ ;({wave,firstMap,plannedMap,shuffleMaps,winner,spawned,takedowns,spawnClock,
+    seed,time,battleAge,pitch,combo,comboEnd,xp,bankXP,skillPoints,upgrades,slot,invSlot,
+    weaponSlots,bag,charges,buffs,itemWait,turret,armed,selectedSteel,drops}=s)
+ currentStage=difficulty(wave)
+ s.fighters.forEach((state,i)=>{
+  if(state.cut)state.cut.hits=new Set(state.cut.hits.map(id=>actors[id]))
+  Object.assign(actors[i],state)
+ })
+ for(const shot of s.spears)spears.push({...shot,p:actors[shot.p]})
+ props.forEach((o,i)=>o.hp=s.coverHP[i])
+ refresh();release()
+ started=true;mode=winner?'end':'pause';tab=winner==='clear'?2:0
+ $('mapPicker').value=String(firstMap)
+ saveNote('Run restored from this browser')
+ drawMenu();render(time)
+ loadingRun=false
+ return true
+}
+function parkRun(){
+ if(mode==='play'&&winner)finishRound()
+ if(mode==='play'||mode==='locking')openMenu()
+ else saveRun()
+}
+addEventListener('pagehide',parkRun)
+addEventListener('storage',e=>{
+ if(e.key!==runKey&&e.key!==null)return
+ if(e.newValue!==savedRaw)staleSave()
+})
+
+// A map link chooses a fresh starting map only when there is no run to resume.
 if(typeof location!=='undefined'){
  const name=new URLSearchParams(location.search).get('map')
  const initial=maps.findIndex(m=>m.name.toLowerCase().replaceAll(' ','-')===name)
@@ -3098,11 +3228,14 @@ if(typeof location!=='undefined'){
 }
 plannedMap=firstMap
 $('mapPicker').value=String(firstMap)
-addEventListener('resize',resize);resize();roundReset();drawMenu();$('hud').hidden=true
+addEventListener('resize',()=>{resize();if(mode==='pause'||mode==='end')render(time)})
+resize();$('hud').hidden=true
+if(!loadRun()){roundReset();drawMenu()}
 let last=performance.now()
 function loop(now){
  let dt=clamp((now-last)/1000,0,.08);last=now
  while(dt>0&&mode==='play'){let part=min(dt,1/60);step(part);dt-=part}
+ if(mode==='play'&&now>=saveAt&&!staleRun)saveRun()
  if(mode==='ready'||mode==='play')render(mode==='ready'?now/1000:time)
  requestAnimationFrame(loop)
 }
