@@ -191,6 +191,17 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #route div{padding:8px 10px}
 #route div b{font-weight:700}#route div b em{display:block;color:#aec0cf;font:normal 12px Arial;margin-top:2px}
 #menu #summary{min-height:0}
+@media(max-width:540px){
+ #notice,#effects,#prompt{white-space:normal;width:max-content;max-width:96vw;font-size:11px;letter-spacing:.2px;line-height:1.25}
+ #notice{top:106px;padding:5px 8px}
+ #quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 11% 11%;align-items:stretch;bottom:103px;width:97vw;gap:2px;transform:translateX(-50%)}
+ #quick div{min-width:0;padding:5px 1px;font-size:clamp(9px,2.7vw,11px);white-space:normal;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center}
+ #quick b{font-size:10px;white-space:nowrap;margin-bottom:3px}
+ #effects{bottom:157px}#prompt{bottom:190px}#ammo{bottom:18px;transform:scale(.7)}
+ #mark{left:clamp(61px,var(--bearing,50%),calc(100% - 61px))!important;top:max(182px,29%)!important}
+ #hud:has(#enemyBar:not(:empty)) #notice{top:151px}
+}
+@media(max-width:350px){#vitals{transform:scale(.63)}#ammo{transform:scale(.63)}}
 </style></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
@@ -2155,7 +2166,7 @@ function hud(){
   let delta=atan2(closest.x-p.x,closest.z-p.z)-p.yaw
   let turn=atan2(sin(delta),cos(delta))
   let arrow=turn<-.18?'◀':turn>.18?'▶':'◆'
-  mark.style.left=100*clamp(.5+turn*.34,.11,.89)+'%';mark.style.top='29%'
+  mark.style.left=100*clamp(.5+turn*.34,.11,.89)+'%';mark.style.setProperty('--bearing',mark.style.left);mark.style.top='29%'
   mark.style.display='flex';mark.textContent=arrow+' ENEMY · '+round(dist(closest,p))+' m'
  }
  html('goal','<span>'+stage()[0].toUpperCase()+'</span>ROUND '+(wave+1)+' / 5')
@@ -2278,7 +2289,7 @@ function enterRound(unlocked){
  if(mode!=='locking')return
  if(!started||winner)advance()
  free=unlocked;mode='play';started=true;document.body.classList.add('playing')
- if(free)say('Drag or use arrow keys to look · Left click to fire · Esc to pause',6)
+ if(free)say('Drag or use arrows to look · Click to fire · Esc to pause',6)
  else say('ROUND '+(wave+1)+'  ·  '+stage()[0].toUpperCase()+'  /  '+stage()[1]+' enemies',2.2)
 }
 function lockFailed(){
