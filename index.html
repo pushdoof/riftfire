@@ -233,7 +233,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 <div id="kicker">SOLO CAMPAIGN　 /　 05 MAPS</div>
 <h1 id="heading">RIFT<span>FIRE</span></h1>
 <div id="summary"></div>
-<label id="mapChoice">Starting map <select id="mapPicker" aria-label="Starting map"><option value="0">Sunfall Pass</option><option value="1">Sable Canyon</option><option value="2">Frostline</option><option value="3">Petal Basin</option><option value="4">Ember Reach</option></select></label>
+<label id="mapChoice">Starting map <select id="mapPicker" aria-label="Starting map"><option value="0">Sunfall Pass</option><option value="1">Sable Canyon</option><option value="2">Frostline</option><option value="3">Petal Basin</option><option value="4">Neon Heights</option></select></label>
 <div id="route"></div>
 <button id="resume">START ROUND 1　›</button>
 <div id="desktopHint">Play on a computer with a keyboard and mouse.</div>
@@ -591,7 +591,7 @@ const maps=[
  {name:'Sable Canyon',biome:'Sandstone mesas',seed:2281,sun:[.7,.29,.71],warm:[1,.61,.32],land:[0xc87545,0xe9aa6e,0x8b4935,0xf1be83],accent:0x5ce4db,pitch:54},
  {name:'Frostline',biome:'Glacial outpost',seed:4873,sun:[-.6,.39,.87],warm:[.86,.94,1],land:[0xdcebef,0xadccd9,0x57657a,0x9fabb2],accent:0xff6f25,pitch:51},
  {name:'Petal Basin',biome:'Highland shrines',seed:6729,sun:[.28,.44,.9],warm:[1,.79,.71],land:[0x668448,0xa67f74,0x585b50,0xb4a292],accent:0xff8176,pitch:45},
- {name:'Ember Reach',biome:'Volcanic citadel',seed:9059,sun:[-.4,.18,1],warm:[1,.52,.33],land:[0x51505a,0x834c42,0x343745,0x966c56],accent:0xff612d,pitch:57}
+ {name:'Neon Heights',biome:'Downtown at dusk',seed:9059,sun:[-.056,.255,1],warm:[1,.605,.41],land:[0x394453,0x566377,0x3b4352,0x535865],accent:0x2dfcff,pitch:60}
 ]
 const W=513,mid=256,heights=new Float32Array(W*W),wash=new Float32Array(W*W)
 let mapId=-1,firstMap=0,region=maps[0],locations=[],patrol=[]
@@ -635,7 +635,7 @@ function erode(){
 // before each minimum-entropy collapse. Open ground is compatible with all tiles.
 function collapse(){
  const n=17,N=n*n,choices=new Uint8Array(N),compatible=[31,7,23,17,29]
- let weights=[[9,8,3,3,3],[7,2,10,4,4],[9,7,5,4,3],[6,11,3,4,5],[5,2,9,6,5]][mapId]
+ let weights=[[9,8,3,3,3],[7,2,10,4,4],[9,7,5,4,3],[6,11,3,4,5],[2,2,7,11,5]][mapId]
  let coords=[],step=region.pitch/3
  for(let k=0;k<N;k++){
   let i=k%n-8,j=floor(k/n)-8,x=i*step,z=j*step
@@ -693,6 +693,9 @@ function terrain(){
    heights[k]=blend(y,heights[k],smooth(5,10,max(abs(i-x),abs(j-z))))
   }
  }
+ // Grade the city grid, leaving the eroded foothills beyond the last avenue.
+ if(mapId===4)for(let z=-mid,k=0;z<=mid;z++)for(let x=-mid;x<=mid;x++,k++)
+  heights[k]*=smooth(212,265,max(abs(x),abs(z)))
  if(!mapId)for(let z=-mid,k=0;z<=mid;z++)for(let x=-mid;x<=mid;x++,k++){
   let river=smooth(3,21,abs(z)),yard=smooth(26,44,max(abs(x),abs(abs(z)-74)))
   heights[k]*=river*yard
@@ -760,8 +763,186 @@ function grove(x,z,h){
   }
  })
 }
+// Neon Heights. One atlas for the entire district, including rooftop branding.
+const facadePaint=[0x364465,0x254968,0x326775,0x514861,0x6b7082,0x5b414a]
+register(13,facadePaint)
+const ads=[
+ ['ORBIT','TRANSIT   /   CENTRAL','#08315b','#16edd5'],
+ ['SOLAR','ELECTRIC    08','#ae214b','#ffb52b'],
+ ['AXIS','NORTH    TOWER','#1c1845','#bb7cff'],
+ ['NOVA','GRAND    HOTEL','#84104d','#ff509f'],
+ ['PULSE','SOUND   SYSTEMS','#17294b','#4ed7ff'],
+ ['ECHO','24 H     MARKET','#0b393d','#bbff50'],
+ ['VANTA','DESIGN    LAB','#402559','#ff8761'],
+ ['METRO','CITY    EXPRESS','#1b2958','#7288ff']
+]
+let adTexture
+function printAds(){
+ if(adTexture)return
+ let c=document.createElement('canvas');c.width=512;c.height=128*ads.length
+ let ctx=c.getContext('2d')
+ ads.forEach(([name,caption,dark,bright],i)=>{
+  ctx.save();ctx.translate(0,i*128)
+  ctx.fillStyle=dark;ctx.fillRect(0,0,512,128)
+  ctx.fillStyle=bright;ctx.fillRect(0,4,512,4);ctx.fillRect(0,120,512,4)
+  ctx.save();ctx.beginPath();ctx.rect(0,9,512,110);ctx.clip()
+  for(let j=0;j<7;j++){
+   ctx.strokeStyle=bright;ctx.lineWidth=5;ctx.beginPath()
+   ctx.arc(450,64,13+j*10,0,TAU);ctx.stroke()
+  }
+  ctx.restore()
+  ctx.fillStyle='#fff';ctx.font='900 italic 78px Arial';ctx.fillText(name,24,81,336)
+  ctx.fillStyle=bright;ctx.font='bold 20px monospace';ctx.fillText('0'+(i+1)+'   //   '+caption,30,108)
+  ctx.restore()
+ })
+ adTexture=gl.createTexture()
+ image2D(5,adTexture,c.width,c.height,ctx.getImageData(0,0,c.width,c.height).data,true)
+ gl.activeTexture(gl.TEXTURE0)
+}
+// Local -Z points into the street. Store decal UVs in the tint attribute.
+function citySign(w,h,k){
+ for(let [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+  let a=transform([(u-.5)*w,(.5-v)*h,0])
+  vertex(...a,.002+u*.996,(k+.02+.96*v)/8,0,14)
+ }
+}
+function highrise(x,z,kind,outer){
+ let y=altitude(x,z),sx=Math.sign(x),sz=Math.sign(z)
+ let w=16+2*floor(rand()*3),d=16+2*floor(rand()*3),key=floor(rand()*8)
+ let paint=facadePaint[floor(rand()*facadePaint.length)]
+ let trim=[0x39dbe9,0xff9748,0x9666ef,0xfc5088,0x61dcff,0xafef37,0xff673b,0x728cff][key]
+ let floors=kind===3?14+floor(rand()*18):kind===2?8+floor(rand()*12):4+floor(rand()*6)
+ if(outer)floors=12+floor(rand()*32)
+ if(x===-20&&z===-40){floors=13;key=3;trim=0xff4385}
+ if(x===20&&z===-40){floors=21;key=0;trim=0x16e8ef}
+ let h=floors*3.6
+ solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h})
+ group(x,y,z,0,0,0,()=>{
+  let stepBack=floors>=16&&rand()<.72,top=stepBack?h-18:h
+  box(0,top/2-5,0,w,top+10,d,paint)
+  box(0,top,0,w+.24,.6,d+.24,ink)
+  if(stepBack){
+   box(0,top+9,0,w-4,18,d-4,paint)
+   box(0,h,0,w-3.65,.65,d-3.65,ink)
+  }
+  box(0,h+.46,0,w-(stepBack?4:0),.24,d-(stepBack?4:0),trim,1.94)
+  box(0,h+1.9,0,w*.47,3,d*.42,slate)
+  if(floors>18){
+   box(0,h+7.5,0,.32,13,.32,steel)
+   box(0,h+14,0,.52,.78,.52,0xff3327,2.1)
+  }
+  if(outer)return
+  // Steel ribs, shopfront canopies and illuminated marquees.
+  for(let a of [-1,1])for(let b of [-1,1]){
+   box(a*w*.5,top*.5,b*d*.5,.42,top,.42,ink)
+   if(key%2||floors>=18)box(a*(w*.5+.18),top*.5,b*(d*.5+.18),.12,top,.12,trim,1.85)
+  }
+  box(0,3.65,0,w+1.45,.31,d+1.45,ink)
+  box(0,3.51,0,w+1.51,.095,d+1.51,trim,1.87)
+  let faceZ=Math.sign(z-round(z/60)*60),faceX=Math.sign(x-round(x/60)*60)
+  function marquee(span,depth,angle,ad){
+   group(0,0,0,angle,0,0,()=>{
+    let width=span*.79
+    box(0,5.52,-depth*.5-.25,width+.34,width*.25+.38,.48,ink)
+    group(0,5.52,-depth*.5-.505,0,0,0,()=>citySign(width,width*.25,ad))
+    for(let s of [-1,1])box(1.24*s,1.52,-depth*.5-.05,.12,3,.15,steel)
+    box(0,3,-depth*.5-.05,2.6,.12,.15,steel)
+    if(ad%3===0||abs(x)===20){
+     box(-span*.36,12,-depth*.5-.26,2.6,9.9,.46,ink)
+     group(-span*.36,12,-depth*.5-.51,0,0,PI/2,()=>citySign(9.6,2.4,(ad+2)%8))
+    }
+   })
+  }
+  marquee(w,d,faceZ===1?0:PI,key)
+  marquee(d,w,faceX*PI/2,(key+4)%8)
+ })
+}
+function parkedCar(x,z,horizontal,paint){
+ let taxi=paint===0xf89f26
+ group(x,0,z,(horizontal?PI/2:0)+(rand()<.5?PI:0),0,0,()=>{
+  box(0,.57,0,1.98,.68,4.64,paint)
+  box(0,.26,0,1.87,.19,4.72,ink)
+  box(0,1.17,-.16,1.72,.64,2.64,0x1c3548)
+  box(0,1.5,-.16,1.8,.1,2.73,paint)
+  if(taxi)box(0,1.69,-.28,.82,.24,.34,0xffde74,2)
+  for(let s of [-1,1]){
+   box(s*.861,1.18,-.2,.08,.6,.13,paint)
+   box(s*.68,.73,-2.34,.54,.16,.06,0xff383d,2)
+   box(s*.68,.73,2.34,.54,.16,.06,0x99efff,1.94)
+   for(let j of [-1,1]){
+    box(s*.84,1.16,-.16+j*1.27,.1,.63,.12,paint)
+    group(s*.87,.36,j*1.51,0,0,-s*PI/2,()=>{
+     tube(0,0,0,.36,.36,.18,0x121525,8)
+     tube(0,.18,0,.18,.18,.025,steel,7)
+    })
+   }
+  }
+ })
+ solid.push({x,z,w:horizontal?2.31:1,d:horizontal?1:2.31,base:0,h:1.53})
+}
+function signals(x,z,angle){
+ group(x,0,z,angle,0,0,()=>{
+  box(0,3.24,0,.16,6.48,.16,ink)
+  box(2.36,5.82,0,4.85,.14,.14,slate)
+  box(4.56,5.41,0,.52,1.47,.44,ink)
+  for(let i=0;i<3;i++)box(4.56,5.88-i*.46,-.23,.32,.31,.06,i===0?0xff272e:0x31364a,i?1:2)
+  box(1.3,5.36,0,2.6,.66,.2,ink)
+  group(1.3,5.36,-.11,0,0,0,()=>citySign(2.5,.62,7))
+ })
+ solid.push({x,z,w:.09,d:.09,h:6.5})
+}
+function buildCity(){
+ printAds()
+ const cars=[0xf89f26,0xa1b2c5,0x345671,0xf89f26,0x9d3549]
+ for(let {x,z,kind} of locations){
+  if(x%60===0||z%60===0)continue
+  if(kind===1){
+   // Pocket parks in the open cells of the street grid.
+   box(x,.48,z,12,.96,12,0x65717d)
+   box(x,.99,z,11.7,.12,11.7,0x277768)
+   solid.push({x,z,w:6,d:6,h:1.05})
+   for(let u of [-3,3])for(let v of [-3,3]){
+    tube(x+u,.99,z+v,.26,.21,3.52,0x503f38,6)
+    gem(x+u,5,z+v,2.65,5.14,0x247065)
+    gem(x+u,6.6,z+v,1.96,3.3,0x42956c)
+   }
+  }else highrise(x,z,kind,false)
+ }
+ // Continue the skyline past the patrol district in all four directions.
+ for(let x=-220;x<=220;x+=20)for(let z=-220;z<=220;z+=20){
+  if(!x||!z||x%60===0||z%60===0||max(abs(x),abs(z))<=160)continue
+  highrise(x,z,3,true)
+ }
+ // A tiered central spire terminates the main boulevard.
+ for(let j=0;j<5;j++){
+  let w=28-5*j
+  box(0,j*36+18,206,w,36,w,facadePaint[2])
+  box(0,j*36+35.8,206,w+.5,.55,w+.5,0xff9744,2)
+  for(let s of [-1,1])box(w*.49*s,j*36+18,206-w*.5,.34,36,.34,0x69edff,1.9)
+ }
+ box(0,193,206,.66,26,.66,steel)
+ gem(0,206,206,.68,1.75,0xff3228,2)
+ solid.push({x:0,z:206,w:14,d:14,h:180})
+ for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+  let x=i*60,z=j*60
+  signals(x-7.75,z+7.75,0);signals(x+7.75,z-7.75,PI)
+  for(let s of [-1,1]){
+   let X=x+s*7.85,Z=z+30
+   box(X,3.8,Z,.16,7.6,.16,ink)
+   box(X-s*1.16,7.54,Z,2.46,.19,.32,slate)
+   box(X-s*1.86,7.41,Z,1.1,.11,.4,0xffedbe,1.94)
+   solid.push({x:X,z:Z,w:.09,d:.09,h:7.65})
+   parkedCar(x+s*5.65,z+30+s*9,false,!i&&j===-1&&s<0?cars[0]:cars[floor(rand()*5)])
+   if(rand()<.58)parkedCar(x+30+s*11,z+s*5.65,true,cars[floor(rand()*5)])
+   // Supply boxes break long sightlines without blocking intersections.
+   if((i+j)%2===0)for(let a of [-1,1])
+    props.push({x:x+s*3.6,z:z+30+a*.59,w:.56,d:.56,h:1.14,base:0,kind:'crate',hp:44})
+  }
+ }
+}
 function world(){
  const id=mapId
+ if(id===4){buildCity();return}
  if(!id){
   keep(0);keep(1)
   box(0,.015,0,408,.04,6,0x43bad0)
@@ -1574,7 +1755,7 @@ function roundReset(){
  battleAge=combo=notice=hitTime=flash=hurtTimer=settle=0;winner=null;warning=null;drops.length=0
  feed.length=shots.length=fx.length=0
  for(let o of props)o.hp=o.durability||(o.kind==='crate'?44:105)
- refresh();pitch=.016;itemWait=melee=blade=dash=dashTime=0;buffs={};turret=null
+ refresh();pitch=mapId===4?.175:.016;itemWait=melee=blade=dash=dashTime=0;buffs={};turret=null
  spawned=takedowns=0;spawnClock=3;player.startX=0;player.startZ=-region.pitch*1.12
  player.kind=weaponSlots[slot];reset(player);player.hp=player.max=hpMax()
  for(let a of actors.slice(1))a.dead=1
@@ -1760,6 +1941,82 @@ vec3 groundColor(vec2 p){
  return (a*w.r+b*w.g+c*w.b+d*w.a)*(.8+.37*grit(p*.22));
 }
 // View-dependent box projection through a pane onto a virtual room.
+uniform highp sampler2D signs;
+// Project a view ray through each pane into a separate 3D office.
+// A second plane inside the box gives furniture independent parallax.
+vec3 office(vec3 P,vec3 N,vec3 V,vec3 paint,float fog){
+ vec3 T=cross(vec3(0.,1.,0.),N);
+ vec2 grid=vec2(dot(P,T)/2.5,P.y/3.6);
+ vec2 bay=floor(grid),st=fract(grid);
+ float wall=round(dot(P,N)*2.);
+ float id=hash(bay+vec2(wall*9.,wall));
+ float row=hash(vec2(wall,bay.y));
+ float dark=step(.36,id*.79+row*.21);
+ vec2 edge=min(st,1.-st);
+ vec3 frame=paint*(.82+.23*row);
+ if(edge.x<.038||st.y<.135||st.y>.915)
+  return frame*(st.y<.044?.44:1.)+vec3(.095)*step(.89,st.y);
+ vec2 pane=(st-vec2(.038,.135))/vec2(.924,.78);
+ vec3 ray=vec3(-dot(V,T)*1.42,-V.y*1.22,max(.001,dot(V,N)));
+ vec3 org=vec3(pane,0.);
+ vec3 safeDir=mix(vec3(-1.),vec3(1.),step(vec3(0.),ray))*max(abs(ray),vec3(.00001));
+ vec3 ts=(step(vec3(0.),ray)-org)/safeDir;
+ float t=min(ts.x,min(ts.y,ts.z));
+ vec3 q=org+t*ray;
+ vec3 lamp=mix(vec3(.54,.83,1.),vec3(1.,.67,.35),step(.38,row+.22*(id-.5)));
+ if(id>.87)lamp=vec3(1.,.87,.68);
+ vec3 room=lamp*(.41+.4*q.y+.22*id)*(.8+.2*q.z);
+ if(q.z>.999){
+  room*=.84+.16*step(.04,fract(q.x*5.));
+  if(q.y>.39&&q.y<.74&&abs(q.x-.5)<.23)room*=vec3(.31,.52,.69);
+  if(q.y<.27)room*=.43;
+ }else if(q.y<.001)room*=.34+.09*step(.5,fract(q.x*9.));
+ else if(q.y>.999){
+  room*=.74;
+  if(abs(q.x-.5)<.28&&abs(fract(q.z*2.)-.5)<.088)room=1.9*lamp;
+ }else room*=.72+.085*step(.05,fract(q.z*5.));
+ float deskT=(.36+id*.25)/ray.z;
+ if(deskT<t){
+  vec2 d=org.xy+deskT*ray.xy;
+  float x=abs(d.x-(.27+fract(id*7.)*.46));
+  if(d.y<.26&&x<.37)room*=.19;
+  if(x<.15&&abs(d.y-.38)<.101)room=vec3(.09,.21,.29)+vec3(.09,.32,.42)*id;
+  if(x<.021&&d.y<.32)room*=.22;
+ }
+ if(pane.y>1.-.65*pow(fract(id*47.),4.))room=lamp*(.54+.16*step(.3,fract(pane.y*19.)));
+ room*=mix(.09,.97,dark);
+ vec3 refl=reflect(-V,N);
+ float tower=.14+.57*hash(vec2(floor(atan(refl.x,refl.z)*16.),wall));
+ vec3 sheen=mix(vec3(.054,.115,.196)+.09*paint,env(refl,1.6),smoothstep(tower-.01,tower+.01,refl.y));
+ float fresnel=.19+.56*pow(1.-abs(dot(V,N)),3.);
+ vec3 windowColor=mix(room,sheen,fresnel)+.075*paint;
+ if(abs(st.x-.5)<.011||abs(st.y-.74)<.012)windowColor=frame*.59;
+ return mix(windowColor,windowColor*.8+frame*.2,smoothstep(80.,180.,fog));
+}
+vec3 streets(vec2 p,vec3 base,float fog){
+ vec2 coord=abs(mod(p+30.,60.)-30.);
+ float x=min(coord.x,coord.y),z=max(coord.x,coord.y);
+ float wear=.84+.28*noise(p*5.);
+ if(x>7.){
+  vec2 seam=abs(fract(p*.72)-.5);
+  vec3 stone=mix(base,vec3(.46,.49,.56),.72)*wear;
+  stone*=.73+.27*smoothstep(.013,.04,min(seam.x,seam.y));
+  if(x<7.22)stone=vec3(.75,.77,.78)*wear;
+  return stone;
+ }
+ vec3 asphalt=base*.55+vec3(.042,.053,.067)*wear;
+ float aa=min(.24,.012+fog*.00125);
+ float lines=1.-smoothstep(.044,.044+aa,abs(x-.13));
+ float parking=1.-smoothstep(.048,.048+aa,abs(x-4.36));
+ float white=1.-smoothstep(.055,.055+aa,abs(x-6.7));
+ if(z>10.6){
+  asphalt=mix(asphalt,vec3(1.,.63,.13)*wear,lines);
+  asphalt=mix(asphalt,vec3(.82,.84,.83)*wear,max(white,parking*step(1.7,mod(z,4.))));
+  asphalt*=1.-.24*exp(-pow(abs(x-2.95)*2.,2.));
+ }else if(z>7.25&&z<9.9&&x<6.6&&fract(x*.94)>.38||z>10.12&&z<10.48&&x<4.4)
+  asphalt=mix(asphalt,vec3(.88,.91,.88),.81*wear);
+ return asphalt;
+}
 vec3 interior(vec3 P,vec3 N,vec3 V){
  vec3 T=normalize(cross(vec3(0,1,0),N));
  vec2 uv=vec2(dot(P,T),P.y);
@@ -1802,6 +2059,11 @@ void main(){
   vec2 slope=(texture(heightTex,(wp.xz+256.5)/513.).ba-.5)*6.;
   N=normalize(vec3(slope.x,1.,slope.y));
   col=groundColor(wp.xz);
+  if(biome==4){
+   float core=1.-smoothstep(191.,215.,max(abs(wp.x),abs(wp.z)));
+   col=mix(col,streets(wp.xz,col,fog),core);
+   glint=core*.10*pow(1.-abs(dot(V,N)),4.);
+  }
  }else if(mat==1||mat==7){
   vec2 tiles=uv*(n.y>.65?vec2(.87,1.17):vec2(.92,2.14));
   tiles.x+=mod(floor(tiles.y),2.)*.5;
@@ -1881,8 +2143,11 @@ void main(){
   col=col*lighting+glint*visibility;
   if(mat==10)col=rgb;
   if(mat==12&&n.y<.5)col=interior(wp,N,V);
+  if(mat==13&&n.y<.5)col=office(wp,N,V,rgb,fog);
+  if(mat==14)col=texture(signs,rgb.xy).rgb*1.23;
   vec3 extinction=exp(-max(0.,fog-14.)*vec3(.0029,.0037,.0054));
-  col=mix(env(-V,2.),col,extinction)+shafts(-V,fog);
+  if(biome==4)extinction=exp(-max(0.,fog-10.)*vec3(.0026,.00245,.00225));
+  col=mix(env(-V,2.),col,extinction)+shafts(-V,fog)*(biome==4?.45:1.);
  }else{
   float inside=(biome==0?1.:0.)*(1.-smoothstep(12.,14.,max(abs(eye.x),abs(abs(eye.z)-74.))))*(1.-step(20.,eye.y));
   vec3 l=normalize(vec3(-.45,1.,-.41));
@@ -1996,6 +2261,7 @@ function bakeSky(){
     let ray=(sqrt(m*phase)*[.99,1.22,1.45][c]+.085)*(.58+.74*light[1])
     let sky=blend(ray,warm,.74*Math.exp(-max(y,0)*5))
     sky=blend(sky,warm*.9,clouds*.79)+aerosol*warm
+    if(mapId===4)sky=blend(sky,[.105,.105,.31][c],.47*smooth(.02,.68,y))
     let bounced=((region.land[0]>>(16-8*c))&255)/440+.08
     data[idx+c]=clamp(round(255*blend(bounced,sky,smooth(-.25,0,y))),0,255)
    }
@@ -2026,7 +2292,7 @@ function use(p){
  const focus=[round(shadowX*9)/9,round(shadowY*9)/9,round(shadowZ*9)/9]
  gl.uniform2f(loc(p,'anchor'),eye[0],eye[2])
  gl.uniform1i(loc(p,'biome'),mapId)
- for(let [unit,name] of ['mapTex','heightTex','weightTex','layers','skyImage'].entries())gl.uniform1i(loc(p,name),unit)
+ for(let [unit,name] of ['mapTex','heightTex','weightTex','layers','skyImage','signs'].entries())gl.uniform1i(loc(p,name),unit)
  for(let [k,v] of Object.entries({eye,rt,up,fw,sun:light,sx:lx,sy:ly,focus,sunlight:region.warm}))gl.uniform3fv(loc(p,k),v)
  gl.uniform2f(loc(p,'lens'),lens/aspect,lens)
  if(p===landscape)gl.uniform1f(loc(p,'clockSec'),mode==='ready'?performance.now()*.001:time)
@@ -2362,6 +2628,13 @@ addEventListener('mousemove',e=>{
  let zoom=zoomOf(player)/(free?2:1)
  player.yaw+=dx*.00245/zoom;pitch=clamp(pitch-dy*.00226/zoom,-1.24,1.18)
 })
+// A shared map link changes only the starting point of the campaign.
+if(typeof location!=='undefined'){
+ const name=new URLSearchParams(location.search).get('map')
+ const initial=maps.findIndex(m=>m.name.toLowerCase().replaceAll(' ','-')===name)
+ if(initial>=0)firstMap=initial
+}
+$('mapPicker').value=String(firstMap)
 addEventListener('resize',resize);resize();roundReset();drawMenu();$('hud').hidden=true
 let last=performance.now()
 function loop(now){
