@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Riftfire · Last Stand | Play in your browser</title>
-<meta name="description" content="Play Riftfire, a free 3D first-person action RPG. Battle across five maps with 24 weapons, 16 items and a final showdown against the Warden.">
+<meta name="description" content="Play Riftfire, a free 3D first-person action RPG. Survive endless levels across five maps with 24 weapons, 16 items and a stronger Warden on every level.">
 <meta name="theme-color" content="#071321">
 <meta property="og:title" content="Riftfire · Last Stand">
-<meta property="og:description" content="Five rounds. One Warden. Pick your loadout and fight through Sunfall Pass in your desktop browser.">
+<meta property="og:description" content="Hold one map or shuffle all five in an endless first-person RPG. Face a stronger Warden every level.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23071422'/%3E%3Cpath d='M11 6h23l-5 7H17l-2 5h12l-6 7h-8l-3 9H3Z' fill='%23c1fa57'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#183453;color:#fff;font:600 14px -apple-system,BlinkMacSystemFont,Arial,sans-serif;overflow:hidden;user-select:none}
@@ -202,6 +202,33 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
  #hud:has(#enemyBar:not(:empty)) #notice{top:151px}
 }
 @media(max-width:350px){#vitals{transform:scale(.63)}#ammo{transform:scale(.63)}}
+.tag small{display:block;color:#d2e5f5;font-size:10px;margin-top:3px;letter-spacing:0}.tag small.inUse{color:#d6ff70}.tag small:empty{display:none}
+#rotation{display:flex;gap:4px;padding:4px;background:#061321cc;border:1px solid #849fb24f;border-radius:7px;margin-bottom:12px}
+#rotation button{background:none;color:#b3c9df;flex:1;white-space:nowrap;padding:10px 2px;letter-spacing:0;font-size:13px;border-radius:4px}
+#rotation button[aria-pressed=true]{color:#d2ff88;background:#243f37;box-shadow:inset 0 0 0 1px #bbfa646b}
+#rotation button:hover{color:white;background:#264153}
+#rotation svg{width:16px;margin-right:6px}
+#menu #summary{margin-bottom:14px;font-size:13px}
+#menu #route{display:grid;margin:8px 0 16px}
+#route div{gap:8px;justify-content:space-between}
+#route .current b{font-size:14px}#route .current span{text-align:right;line-height:1.55;white-space:nowrap}
+#newRun,#resetConfirm button{background:none;color:#c6d9e9;font-size:12px;font-weight:700;letter-spacing:.2px;padding:10px}
+#newRun:hover,#resetConfirm button:hover{color:white;text-decoration:underline}
+#resetConfirm{text-align:center;font-size:13px;color:#ffcea0}
+#winPopup{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse,#152e4199,#020714dc);backdrop-filter:blur(2px);pointer-events:auto}
+#winPopup[hidden]{display:none}
+.winPanel{text-align:center;width:min(520px,94vw);background:linear-gradient(110deg,#07121af2,#122934f5 75%,#0b1826f7);border-top:2px solid #c1fa57;box-shadow:0 24px 90px #01091699;padding:clamp(18px,4vh,38px) 10px 0;animation:winIn .34s ease-out}
+#winLabel,.winPanel small{color:#c1fa57;font:800 11px Arial;letter-spacing:2px}
+.winPanel svg{display:block;width:clamp(36px,9vh,72px);stroke:#daff81;stroke-width:3.5;margin:20px auto 12px;filter:drop-shadow(0 0 14px #bcfc4899)}
+.winPanel h2{font:italic 1000 clamp(36px,12vw,76px)/1 Arial;letter-spacing:-.06em;margin:0 0 9px}
+.winPanel em{color:#c1fa57}.winPanel strong{font-size:12px;letter-spacing:3px;color:#f5faff}
+#winScore{font:700 clamp(13px,3.8vw,18px) Arial;margin:20px auto 24px;color:#e4edf2}
+.winPanel small{font-size:10px;color:#92b2c9}
+.winMeter{margin:14px -10px 0;background:#c1fa57;height:4px;transform-origin:left;animation:winTime 3.2s linear forwards}
+@keyframes winIn{from{transform:translateY(16px) scale(.95);opacity:0}}
+@keyframes winTime{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){.winPanel,.winMeter{animation:none}}
+@media(max-width:930px){#rotation button{font-size:12px}#rotation svg{display:none}}
 </style></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
@@ -228,14 +255,32 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 <div id="quick" class="center"></div><div id="effects" class="center"></div><div id="enemyBar" class="center"></div><div id="vitals"><div id="crest"></div><div><span id="name"></span><span id="num">100</span><div id="hp"><div id="life"></div></div><small id="status">BLUE KEEP</small></div></div>
 <div id="ammo"><small id="weapon"></small><div><b id="rounds"></b> <span id="capacity"></span></div><div id="clip"><i id="fill"></i></div><em id="ammoState"></em></div>
 </div><div id="veil"></div>
+<div id="winPopup" role="status" aria-live="polite" hidden>
+ <div class="winPanel">
+  <div id="winLabel"></div>
+  <svg viewBox="0 0 72 64" aria-hidden="true"><path d="M18 6H54V18Q54 40 36 44Q18 40 18 18Z M18 12H6Q6 32 22 32M54 12H66Q66 32 50 32M36 44V54M25 56H47M20 61H52"/><path d="m28 23 6 6 11-13"/></svg>
+  <h2>LEVEL <em>WON</em></h2>
+  <strong>WARDEN DEFEATED</strong>
+  <div id="winScore"></div>
+  <small>RETURNING TO HOME</small><div class="winMeter"></div>
+ </div>
+</div>
 <div id="menu"><article>
 <section id="campaign">
-<div id="kicker">SOLO CAMPAIGN　 /　 05 MAPS</div>
+<div id="kicker">ENDLESS RUN　 /　 SOLO</div>
 <h1 id="heading">RIFT<span>FIRE</span></h1>
 <div id="summary"></div>
-<label id="mapChoice">Starting map <select id="mapPicker" aria-label="Starting map"><option value="0">Sunfall Pass</option><option value="1">Sable Canyon</option><option value="2">Frostline</option><option value="3">Petal Basin</option><option value="4">Neon Heights</option></select></label>
+<div id="mapControls">
+ <div id="rotation" role="group" aria-label="Map mode">
+  <button id="fixedMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>Single map</button>
+  <button id="shuffleMode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-3m4-6c1-1 2-3 4-3h3m-3-3 3 3-3 3"/></svg>Random maps</button>
+ </div>
+ <label id="mapChoice">Map <select id="mapPicker" aria-label="Map"><option value="0">Sunfall Pass</option><option value="1">Sable Canyon</option><option value="2">Frostline</option><option value="3">Petal Basin</option><option value="4">Neon Heights</option></select></label>
+</div>
 <div id="route"></div>
-<button id="resume">START ROUND 1　›</button>
+<button id="resume">START LEVEL 1　›</button>
+<button id="newRun" hidden>New run</button>
+<div id="resetConfirm" hidden>Reset level, XP and skills?<button id="confirmRun">Reset</button><button id="cancelRun">Cancel</button></div>
 <div id="desktopHint">Play on a computer with a keyboard and mouse.</div>
 <p id="guide">WASD move　·　Hold V to sprint　·　Space jump<br>Left click fire　·　Shift toggles aim　·　R reload<br>Drag or use arrows if mouse capture is off<br>F blade　·　C dash　·　1–4 weapons<br>Q E X Z items　·　Tab gear　·　Esc pause</p>
 <nav id="music" aria-label="Background music on YouTube">
@@ -1079,8 +1124,8 @@ function limb(a,b,r,R,c,n=9){
  })
 }
 // Camera-space weapon rig. A common sight line keeps the reticle centered.
-function receiver(k,recoil,reloading,detail){
- const index=detail?player.kind:k,bright=guns[index].color,carbon=0x172330,metal=0x41546b,shell=[0xd8e4eb,0x3a485e,0xb95825,0xeee8df][k]
+function receiver(k,recoil,reloading,detail,index=player.kind){
+ const bright=guns[index].color,carbon=0x172330,metal=0x41546b,shell=[0xd8e4eb,0x3a485e,0xb95825,0xeee8df][k]
  const muzzle=[.51,.35,.48,.73][k],wide=k===2?.076:.058
  box(0,0,-.03,wide*2,.125,.35,carbon)
  box(0,.033,-.04,wide*2+.008,.055,.298,shell)
@@ -1159,7 +1204,7 @@ function hands(t){
  })
 }
 function trooper(p,t){
- let k=p.kind,c=shirt(p),d=deep[p.team],a=accents[k],S=ink,w=.28
+ let k=p.kind%4,c=shirt(p),d=deep[p.team],a=guns[p.kind].color,S=ink,w=.28
  let close=range(p,player)<18,N=close?10:6
  let sw=sin(p.step)*p.walk*.61,bob=abs(sw)*.082+.013*sin(t*3+p.startX),twist=sw*.06
  group(p.x,p.y+.022,p.z,p.yaw,0,0,()=>{
@@ -1188,7 +1233,7 @@ function trooper(p,t){
    }
    box(0,1.16,.203,.195,.247,.042,ink)
    box(0,1.24,.228,.15,.024,.017,c,1.84)
-   group(.148,1.401,.463-p.kick*.042,0,-p.tilt+(p.load?.47:0),0,()=>receiver(k,p.kick,0,false))
+   group(.148,1.401,.463-p.kick*.042,0,-p.tilt+(p.load?.47:0),0,()=>receiver(k,p.kick,0,false,p.kind))
    if(p.elite||p.boss)for(let side of [-1,1]){
     box(side*.34,1.435,0,.231,.187,.31,p.boss?gold:0x573985)
     box(side*.34,1.45,.16,.188,.032,.021,0xffdb71,1.96)
@@ -1259,18 +1304,32 @@ const items=[
  ['Time lock','Stop every enemy for 3s',1,'◷'],['Repulsor','Push rivals back and deal 65 damage',3,'✹'],['Turret','Auto-fire at nearby enemies for 12s',2,'⌖'],['Razor','Double blade damage for 12s',1,'♢']
 ]
 const skills=[['Titan','+40 max HP','♥'],['Focus','+20% weapon damage','✦'],['Quickdraw','20% faster reloads','↻'],['Brawler','+50 melee damage and +1m reach','✊'],['Salvage','+1 charge per item','▣'],['Reaper','Gain 3 rounds per KO','▤']]
-const stages=[
- ['First light',3,2,90,.28,3.4,'Clear the bridge patrol.'],
- ['Crosswind',5,2,112,.33,3.8,'Watch for flankers on both banks.'],
- ['Stormfront',7,3,140,.38,4.1,'Long-range sentries have joined the fight.'],
- ['Nightfall',9,3,172,.42,4.5,'Elite vanguards lead the assault.'],
- ['Last stand',12,4,208,.47,5,'Break the siege and defeat the Warden.']
+// Difficulty uses the zero-based combat level, independently of the player's XP rank.
+const opening=[
+ ['First light',3,2,90,.28,3.4],
+ ['Crosswind',5,2,112,.33,3.8],
+ ['Stormfront',7,3,140,.38,4.1],
+ ['Nightfall',9,3,172,.42,4.5],
+ ['Overrun',12,4,208,.47,5]
 ]
+const wardenHP=i=>i<5?[180,274,394,542,720][i]:round(720*difficulty(i)[3]/208)
+function difficulty(i){
+ if(i<5)return opening[i]
+ const n=i-4
+ // Limit crowd size, movement and spawn pressure. Health and damage keep climbing.
+ const hp=round(208+31*n+1.15*n**1.52)
+ return [opening[i%5][0],min(guns.length,12+n),n<4?4:5,hp,.47+.041*n+.001*n**1.32,5+1.65*n/(n+8)]
+}
+let currentStage=opening[0],shuffleMaps=false,plannedMap=0
+function pickOtherMap(previous){
+ const i=floor(Math.random()*(maps.length-1))
+ return i>=previous?i+1:i
+}
 const roles=['Ranger','Runner','Vanguard','Sentry']
 let warning=null,drops=[]
 let wave=0,spawned=0,takedowns=0,spawnClock=0,xp=0,bankXP=0,winner=null,upgrades=Array(6).fill(0),skillPoints=0,tab=0,slot=0,invSlot=0
 let weaponSlots=[0,5,10,15],bag=[0,1,2,3],charges=[],buffs={},turret=null,itemWait=0,melee=0,dash=0,dashTime=0,blade=0
-const level=()=>1+floor(xp/150),stage=()=>stages[wave],hpMax=()=>240+upgrades[0]*40+(level()-1)*6
+const level=()=>1+floor(xp/150),stage=()=>currentStage,hpMax=()=>240+upgrades[0]*40+(level()-1)*6
 const active=()=>actors.slice(1).filter(a=>!a.dead)
 const hostile=(a,b)=>a.team!==b.team
 const feed=[]
@@ -1420,9 +1479,10 @@ function damage(p,n,from){
  if(takedowns%3===0&&takedowns<stage()[1])drops.push({x:p.x,z:p.z,life:18})
  if(upgrades[5])player.ammo[player.kind]=min(guns[player.kind].size,player.ammo[player.kind]+3*upgrades[5])
  feed.unshift({name:p.name,gained,end:time+3.4});feed.length=min(feed.length,3)
- say(level()>prev?'Level '+level()+' · Max HP and damage increased':'+'+gained+' XP  ·  '+p.name,1.14)
+ say(level()>prev?'Rank '+level()+' · Max HP and damage increased':'+'+gained+' XP  ·  '+p.name,1.14)
  sound('score')
- if(takedowns===stage()[1])winner=wave===4?'victory':'clear'
+ if(takedowns===stage()[1])winner='clear'
+ else if(takedowns===stage()[1]-1)spawnClock=.85
 }
 function breakProp(o,n){
  if(o.hp<=0||o.kind==='wall')return
@@ -1555,11 +1615,11 @@ function shoot(p){
  let slotId=p.kind,k=slotId%4,g=guns[slotId],user=p===player
  if(p.dead||p.attack>0||p.load||p.swap>0||winner||user&&blade>0)return
  if(p.ammo[slotId]<=0){reload(p);return}
- if(user&&buffs.unlimited)p.ammo[slotId]=g.size
+ if(user?buffs.unlimited:p.gear===9)p.ammo[slotId]=g.size
  else p.ammo[slotId]--
- p.attack=g.delay*(user?(buffs.rapid?.5:1):(k===0||k===1?1.54:1.46)*(p.slow?2:1)*(p.boss?.85:1))
+ p.attack=g.delay*(user?(buffs.rapid?.5:1):(k===0||k===1?1.54:1.46)*(p.slow?2:1)*(p.boss?max(.69,.94-.02*wave):1)*(p.gear===2?.72:1))
  const yaw=p.yaw,tilt=user?pitch:p.tilt,src=originOf(p)
- const spread=user?playerSpread(p):g.spread*(k===2?.87:.44)+.050-wave*.005
+ const spread=user?playerSpread(p):(g.spread*(k===2?.87:.44)+max(.014,.050-wave*.005))*(p.gear===3?.60:1)
  if(user)hearShot()
  let critical=false
  for(let i=0;i<g.n;i++){
@@ -1569,9 +1629,10 @@ function shoot(p){
   let v=user?shotDirection(yaw,tilt,r,a):facing(yaw+r*cos(a),tilt+r*sin(a))
   let hit=trace(src,v,g.reach,p)
   if(user)reportShot(src,v,hit,g.family===5&&hit.len<g.reach)
-  let power=g.power*(user?(1+.2*upgrades[1]+(level()-1)*.04)*(buffs.power?1.35:1):stage()[4]*(p.boss?1.18:1))*clamp(1-(hit.len-g.range)/g.range*.56,.42,1)
+  let power=g.power*(user?(1+.2*upgrades[1]+(level()-1)*.04)*(buffs.power?1.35:1):stage()[4]*(p.boss?1.08+.2*wave/(wave+4):1)*(p.gear===0?1.3:1))*clamp(1-(hit.len-g.range)/g.range*.56,.42,1)
   if(hit.target){
    if(user)statusHit(hit.target,g,power)
+   else if(g.family===2)hit.target.slow=max(hit.target.slow,.55)
    damage(hit.target,round(power*(hit.critical?(g.family===4?2.1:1.65):1)),p)
    critical||=hit.critical
   }else if(hit.cover?.hp)breakProp(hit.cover,g.power)
@@ -1583,7 +1644,7 @@ function shoot(p){
   let start=add(src,scale(facing(yaw,tilt),user?.86:.95))
   start[0]+=cos(yaw)*(user?.18*(1-p.aim):.14);start[2]-=sin(yaw)*(user?.18*(1-p.aim):.14)
   start[1]-=user?.158:.23
-  shots.push({a:start,b:hit.end,c:user?g.color:p.boss?gold:0xff7457,t:.098,r:k===3?.033:.014})
+  shots.push({a:start,b:hit.end,c:p.boss?gold:g.color,t:.098,r:k===3?.033:.014})
   if(hit.len<g.reach&&i<3)effect({x:hit.end[0],y:hit.end[1]-.86,z:hit.end[2]},g.color,.25)
  }
  p.kick=1
@@ -1623,7 +1684,7 @@ function seesPlayer(p){
  // Close encounters bypass the view cone, but never solid cover.
  if(d<=closeRange)return visible(p,player)
  const tracking=p.state==='alert',reported=time<p.reportUntil
- const sight=reported?115:tracking?40+wave*2:24+wave*2
+ const sight=reported?115:(tracking?40:24)+min(22,wave*2)
  if(d>sight)return false
  const forward=sin(p.yaw)*(player.x-p.x)+cos(p.yaw)*(player.z-p.z)
  return forward>=d*(tracking?.25:.64)&&visible(p,player)
@@ -1671,8 +1732,37 @@ function travel(p,goal,dt,speed,turn){
  }
  steer(p,p.route,dt,speed)
 }
+// Two different charges per rival. Each pair is unique within a level.
+const enemyGear=[8,3,2,0,10,9,5,11,4,6]
+function equipEnemy(p,index){
+ const n=enemyGear.length,i=(index+wave*3)%n
+ p.kit=[enemyGear[i],enemyGear[(i+1+floor(index/n))%n]]
+ p.used=0;p.gear=-1;p.gearTime=0;p.gearWait=p.boss?.38:.58+index%3*.23
+}
+function useEnemyGear(p,d,dt){
+ if(p.used>=2||p.gear>=0||d>60||(p.gearWait-=dt)>0)return
+ const can=id=>id===6?d<=13:id===4?p.load>0||p.ammo[p.kind]<guns[p.kind].size*.55:true
+ if(!can(p.kit[p.used])){
+  if(p.used||!can(p.kit[1]))return
+  p.kit.reverse()
+ }
+ const id=p.gear=p.kit[p.used++]
+ p.gearWait=p.boss?1.15:2
+ p.gearTime=[0,2,3,8,9].includes(id)?3.5:1.1
+ if(id===4||id===9){p.load=0;p.ammo[p.kind]=guns[p.kind].size}
+ if(id===5)player.slow=max(player.slow,1.6)
+ if(id===10||id===6){
+  if(id===10)arc(p,player,0xc9a3ff)
+  damage(player,round((id===10?23:44)*stage()[4]),p)
+ }
+ if(id===11){
+  const a=atan2(player.x-p.x,player.z-p.z)+(p.id%2?1:-1)*PI/2
+  for(let j=0;j<12;j++)move(p,.22*sin(a),.22*cos(a))
+ }
+ effect(p,guns[p.kind].color,id===6?4:1.4)
+}
 function ai(p,dt){
- const speed=stage()[5]*(p.slow?.38:1),k=p.kind
+ const speed=stage()[5]*(p.slow?.38:1)*(p.gear===8?1.4:1)*(p.boss?1.04+.18*wave/(wave+8):1),k=p.kind%4
  if(p.boss&&p.hp<p.max*.5&&!p.phase){
   p.phase=1;effect(p,gold,4);say('Warden enraged · Faster bursts',1.8)
  }
@@ -1683,7 +1773,7 @@ function ai(p,dt){
   }
   if(p.stun)return
   p.tilt=0
-  if(p.ammo[k]<guns[k].size*.45)reload(p)
+  if(p.ammo[p.kind]<guns[p.kind].size*.45)reload(p)
   if(p.state==='search'){
    if(dist(p,p.focus)>.85)travel(p,p.focus,dt,speed*.85,true)
    else p.yaw+=dt*1.35
@@ -1696,18 +1786,19 @@ function ai(p,dt){
   return
  }
  if(p.state!=='alert'){
-  p.delay=time<p.reportUntil ? .09 : dist(p,player)<=closeRange ? .18 : .48-.045*wave
+  p.delay=time<p.reportUntil ? .09 : dist(p,player)<=closeRange ? .18 : max(.19,.48-.045*wave)
   p.route=null
  }
  p.state='alert'
  // Copy the sighting so a guard cannot follow the player behind cover.
  const e=p.focus={x:player.x,y:player.y,z:player.z}
  let d=range(p,e),angle=atan2(e.x-p.x,e.z-p.z)
+ if(p.delay<=0)useEnemyGear(p,d,dt)
  if(p.boss&&!warning&&p.delay<=0){
   p.blast-=dt
   if(p.blast<=0){
    warning={x:e.x,z:e.z,y:altitude(e.x,e.z),t:1.9,boss:p}
-   p.blast=p.phase?5:7
+   p.blast=max(2.9,(p.phase?5.8:7.8)-wave*.22)
    sound('swap')
   }
  }
@@ -1719,15 +1810,17 @@ function ai(p,dt){
   p.walk=.46
  }
  p.yaw=atan2(e.x-p.x,e.z-p.z);p.tilt=atan2(e.y-p.y-.48,max(.1,dist(e,p)))
- if(d<=min(guns[k].reach,[55,41,21,82][k])&&p.delay<=0&&!p.attack&&!p.load&&visible(p,e)){
+ if(d<=min(guns[p.kind].reach,[55,41,21,82][k])&&p.delay<=0&&!p.attack&&!p.load&&visible(p,e)){
   shoot(p)
-  if((k===0||k===1)&&p.ammo[k]%5===0)p.delay=p.phase?.22:.38+rand()*.35
+  if((k===0||k===1)&&p.ammo[p.kind]%5===0)p.delay=p.phase?.22:.38+rand()*.35
  }
 }
 function sendEnemy(){
  let p=actors.slice(1).find(a=>a.dead)
  if(!p||spawned>=stage()[1])return
- let index=spawned++,boss=wave===4&&spawned===stage()[1]
+ const boss=spawned===stage()[1]-1
+ if(boss&&active().length)return
+ let index=spawned++
  let elite=wave>=3&&index%4===2&&!boss
  // Never drop a reinforcement on top of the player or another patrol.
  let start=index===0?0:(index*7+wave*3+mapId*5)%patrol.length,origin=start,best=-Infinity
@@ -1739,19 +1832,23 @@ function sendEnemy(){
   if(score>=84)break
  }
  p.startX=patrol[origin].x;p.startZ=patrol[origin].z
- p.kind=boss?0:elite?2:[[1,0,1],[0,1,2],[3,0,1,2],[1,3,2,0],[3,0,2,1]][wave][index%[3,3,4,4,4][wave]]
+ // Walk a permutation of the 24 guns, reserving a new rifle for the Warden.
+ const last=stage()[1]-1,chief=(wave%6)*4
+ p.kind=(chief+5*(last-index))%guns.length
  reset(p);p.boss=boss;p.elite=elite;p.state='patrol'
+ equipEnemy(p,index)
  p.next=(origin+1)%patrol.length
  p.yaw=atan2(patrol[p.next].x-p.x,patrol[p.next].z-p.z)
- if(boss)p.blast=2.9
- p.name=boss?'WARDEN':(elite?'Elite ':roles[p.kind]+' ')+(index+1)
- p.max=p.hp=boss?720:round(stage()[3]*(elite?1.25:1))
+ if(boss)p.blast=max(1.45,3.65-wave*.18)
+ p.name=boss?'WARDEN':(elite?'Elite ':roles[p.kind%4]+' ')+(index+1)
+ p.max=p.hp=boss?wardenHP(wave):round(stage()[3]*(elite?1.25:1))
  p.delay=0
  effect(p,boss?gold:0xff6864,1.7)
- if(boss)say('Boss inbound · The Warden',2)
+ if(boss)say('Warden · Level '+(wave+1)+' · '+guns[p.kind].name,2)
 }
 function roundReset(){
- changeWorld((firstMap+wave)%maps.length)
+ currentStage=difficulty(wave)
+ changeWorld(plannedMap)
  battleAge=combo=notice=hitTime=flash=hurtTimer=settle=0;winner=null;warning=null;drops.length=0
  feed.length=shots.length=fx.length=0
  for(let o of props)o.hp=o.durability||(o.kind==='crate'?44:105)
@@ -1763,17 +1860,14 @@ function roundReset(){
  for(let i=0;i<stage()[2];i++)sendEnemy()
 }
 function advance(){
- if(winner==='lost')xp=bankXP
- if(winner==='victory'){
-  xp=bankXP=wave=skillPoints=player.kos=0;upgrades.fill(0)
- }else if(winner==='clear'){wave++;bankXP=xp}
+ if(winner==='clear'){wave++;bankXP=xp}
  roundReset()
 }
 function step(dt){
  battleAge+=dt;time+=dt;notice-=dt;flash=max(0,flash-2*dt);hitTime-=dt
  if(winner){finishRound();return}
  spawnClock-=dt
- if(spawnClock<=0&&spawned<stage()[1]&&active().length<stage()[2]){sendEnemy();spawnClock=3.1-wave*.23}
+ if(spawnClock<=0&&spawned<stage()[1]&&active().length<stage()[2]&&(spawned<stage()[1]-1||!active().length)){sendEnemy();spawnClock=max(1.05,3.1-wave*.23)}
  for(let key of Object.keys(buffs))buffs[key]=max(0,buffs[key]-dt)
  itemWait=max(0,itemWait-dt);melee=max(0,melee-dt);blade=max(0,blade-dt*2.9);dash=max(0,dash-dt);dashTime=max(0,dashTime-dt)
  for(let i=drops.length-1;i>=0;i--){
@@ -1792,7 +1886,7 @@ function step(dt){
   if(warning.boss.dead)warning=null
   else if((warning.t-=dt)<=0){
    let q=warning
-   if(dist(q,player)<4.7)damage(player,35,q.boss)
+   if(dist(q,player)<4.7)damage(player,round(35*stage()[4]/.47),q.boss)
    effect(q,0xff7344,4.7);sound('zap',2);warning=null
   }
  }
@@ -1805,6 +1899,7 @@ function step(dt){
  for(let p of actors){
   if(winner)break
   if(p.dead)continue
+  if(p!==player&&p.gear>=0&&(p.gearTime-=dt)<=0)p.gear=-1
   for(let key of ['attack','think','kick','swap','delay','slow','stun','fire'])p[key]=max(0,p[key]-dt*(key==='kick'?7.6:1))
   if(p.fire>0){damage(p,p.dot*dt,player);if(p.dead)continue}else p.dot=0
   if(p.load){
@@ -1820,7 +1915,7 @@ function step(dt){
    let f=(+!!keys.KeyW)-(+!!keys.KeyS),a=(+!!keys.KeyD)-(+!!keys.KeyA),n=hypot(a,f)
    p.aim=clamp(p.aim+((guard&&!p.load&&!p.swap&&!blade)?1:-1)*dt*7,0,1)
    if(dashTime&&!n){n=1;f=1}
-   let v=n?(dashTime?28:guard?4:keys.KeyV?12.6:8.5)*(buffs.speed?1.4:1)/n:0
+   let v=n?(dashTime?28:guard?4:keys.KeyV?12.6:8.5)*(buffs.speed?1.4:1)*(p.slow&&!dashTime?.74:1)/n:0
    let response=1-Math.exp(-dt*(v?17:23))
    p.vx+=((sin(p.yaw)*f+cos(p.yaw)*a)*v-p.vx)*response
    p.vz+=((cos(p.yaw)*f-sin(p.yaw)*a)*v-p.vz)*response
@@ -1836,9 +1931,23 @@ function step(dt){
  if(winner)finishRound()
 }
 function finishRound(){
- if(winner==='clear')skillPoints++
- if(winner!=='lost')sound('score')
- render(time);openMenu(true)
+ if(mode!=='play')return
+ render(time)
+ if(winner==='lost'){xp=bankXP;openMenu(true);return}
+ skillPoints++
+ plannedMap=shuffleMaps?pickOtherMap(mapId):mapId
+ // Freeze this frame and ignore fire, tab, focus and pointer-lock events until home.
+ mode='celebrate';release();document.body.classList.remove('playing')
+ $('hud').hidden=true;$('veil').style.opacity=0
+ $('winLabel').textContent=region.name.toUpperCase()+'   /   LEVEL '+(wave+1)
+ $('winScore').textContent=takedowns+' defeated   ·   +'+(xp-bankXP)+' XP   ·   +1 skill point'
+ $('winPopup').hidden=false
+ if(locked())(document.exitPointerLock||document.webkitExitPointerLock)?.call(document)
+ setTimeout(()=>{
+  if(mode!=='celebrate')return
+  $('winPopup').hidden=true
+  openMenu(true)
+ },3200)
 }
 
 // WebGL 2. Render the first-person weapon after the arena.
@@ -2340,11 +2449,11 @@ function models(t){
      for(let side of [-1,1]){
       let b=side*sin(p.step)*p.walk*.28
       rod([side*.14,.83,0],[side*.15,.1,b],.139,ink,.105,5)
-      rod([side*.29,1.33,0],[side*.33,1,-b+.15],.12,skin[p.kind],.08,5)
+      rod([side*.29,1.33,0],[side*.33,1,-b+.15],.12,skin[p.kind%4],.08,5)
      }
      tube(0,.77,0,.263,.35,.68,shirt(p),6,1.2)
-     tube(0,1.45,0,.126,.18,.36,skin[p.kind],6)
-     tube(0,1.755,0,.19,.128,.122,accents[p.kind],6)
+     tube(0,1.45,0,.126,.18,.36,skin[p.kind%4],6)
+     tube(0,1.755,0,.19,.128,.122,guns[p.kind].color,6)
     })
    }
   }
@@ -2435,8 +2544,8 @@ function hud(){
   mark.style.left=100*clamp(.5+turn*.34,.11,.89)+'%';mark.style.setProperty('--bearing',mark.style.left);mark.style.top='29%'
   mark.style.display='flex';mark.textContent=arrow+' ENEMY · '+round(dist(closest,p))+' m'
  }
- html('goal','<span>'+stage()[0].toUpperCase()+'</span>ROUND '+(wave+1)+' / 5')
- $('leftSide').textContent='LEVEL'
+ html('goal','<span>'+stage()[0].toUpperCase()+'</span>LEVEL '+(wave+1))
+ $('leftSide').textContent='RANK'
  $('rightSide').textContent='LEFT'
  $('blue').textContent=level();$('red').textContent=stage()[1]-takedowns
  const seen=enemies.some(a=>a.state==='alert'),searching=enemies.some(a=>a.state==='search')
@@ -2456,17 +2565,18 @@ function hud(){
   if(tag.hidden)continue
   let X=parseFloat(tag.style.left)*innerWidth/100,Y=parseFloat(tag.style.top)*innerHeight/100
   if(sighted(p)&&abs(X-innerWidth/2)<86&&Y>innerHeight/2-30&&Y<innerHeight/2+78)Y=innerHeight/2-30
-  while(occupied.some(([x,y])=>abs(x-X)<121&&abs(y-Y)<48))Y-=49
+  while(occupied.some(([x,y])=>abs(x-X)<145&&abs(y-Y)<57))Y-=58
   tag.style.top=max(50,Y)+'px';occupied.push([X,Y])
   const c=tagColor(o);tag.style.setProperty('--team',c)
-  tag.innerHTML='<span>'+Math.ceil(o.hp)+'</span><b>'+(o.stun?'✦ ':o.fire?'◆ ':o.slow?'❄ ':'')+o.name.toUpperCase()+'</b> '+guns[o.kind].name+'<div><i style="background:'+c+';width:'+100*o.hp/o.max+'%"></i></div>'
+  const gear=o.gear>=0?'⚡ '+items[o.gear][0]:o.kit.slice(o.used).map(id=>items[id][0]).join(' · ')
+  tag.innerHTML='<span>'+Math.ceil(o.hp)+'</span><b>'+(o.stun?'✦ ':o.fire?'◆ ':o.slow?'❄ ':'')+o.name.toUpperCase()+'</b> '+guns[o.kind].name+'<small'+(o.gear>=0?' class="inUse"':'')+'>'+gear+'</small><div><i style="background:'+c+';width:'+100*o.hp/o.max+'%"></i></div>'
  }
  $('combo').textContent=combo>1&&time<comboEnd?combo+' HIT COMBO':''
  $('life').style.width=100*p.hp/p.max+'%';$('num').textContent=Math.ceil(p.hp)
  $('incoming').style.opacity=p.dead?0:min(1,hurtTimer*2)
  $('incoming').style.transform='rotate('+(hurtAngle-p.yaw)+'rad)'
  $('veil').style.opacity=flash;$('ret').classList.toggle('hit',hitTime>0)
- $('status').textContent='NEXT LEVEL　'+(150-xp%150)+' XP'
+ $('status').textContent='NEXT RANK　'+(150-xp%150)+' XP'
  $('crest').textContent='+';$('name').textContent='HEALTH'
  $('weapon').textContent='0'+(slot+1)+'　 /　 '+g.name.toUpperCase()
  $('rounds').textContent=String(p.ammo[k]).padStart(2,'0')
@@ -2487,13 +2597,13 @@ function equip(which,index){
  drawKit()
 }
 function spend(i){
- if(skillPoints<1||winner==='victory')return
+ if(skillPoints<1)return
  upgrades[i]++;skillPoints--
  player.max=hpMax()
  drawKit()
 }
 function drawKit(){
- $('profile').innerHTML='<strong>LV '+level()+'</strong><b>'+xp+' XP　 /　 '+hpMax()+' HP　 /　 +'+((level()-1)*4+20*upgrades[1])+'% DMG</b>'
+ $('profile').innerHTML='<strong>RANK '+level()+'</strong><b>'+xp+' XP　 /　 '+hpMax()+' HP　 /　 +'+((level()-1)*4+20*upgrades[1])+'% DMG</b>'
  $('xpFill').style.width=(xp%150)/1.5+'%'
  $('skillsTab').textContent='SKILLS'+(skillPoints?'　+'+skillPoints:'')
  for(let [j,id] of ['arsenal','items','skillsTab'].entries())$(id).classList.toggle('selected',tab===j)
@@ -2506,7 +2616,7 @@ function drawKit(){
   b.innerHTML=content;b.onclick=action;parent.append(b)
  }
  if(tab===2){
-  $('statline').textContent=skillPoints?skillPoints+' skill point(s) available. Pick a skill to upgrade it for this run.':'Level up every 150 XP for +6 max HP and +4% damage. Earn a skill point per round. Upgrades stack.'
+  $('statline').textContent=skillPoints?skillPoints+' skill point(s) available. Pick a skill to upgrade it for this run.':'Rank up every 150 XP for +6 max HP and +4% damage. Earn a skill point per level. Upgrades stack.'
   skills.forEach(([name,desc,symbol],i)=>card(catalog,'#c1fa57',!!upgrades[i],'<em>'+symbol+'</em><i>RANK '+upgrades[i]+'</i><b>'+name+'</b><span>'+desc+'</span>',()=>spend(i)))
  }else{
   let selected=tab?invSlot:slot,list=tab?bag:weaponSlots
@@ -2514,7 +2624,7 @@ function drawKit(){
    if(tab)invSlot=j;else choose(j)
    drawKit()
   }))
-  $('statline').textContent=tab?'Choose an item for '+itemKeys[selected]+'. Charges refill each round.':'Select a slot above, then pick a weapon below. Now editing slot '+(selected+1)+'.'
+  $('statline').textContent=tab?'Choose an item for '+itemKeys[selected]+'. Charges refill each level.':'Select a slot above, then pick a weapon below. Now editing slot '+(selected+1)+'.'
   if(!tab)guns.forEach((g,i)=>{
    let assigned=list.indexOf(i)
    card(catalog,'#'+g.color.toString(16),assigned!==-1,'<i>'+lines[g.family][0].toUpperCase()+(assigned>=0?'　/　'+(assigned+1):'')+'</i>'+silhouette(i%4)+'<b>'+g.name+'</b><span>'+g.label+'<br>'+g.power+(g.n>1?'×'+g.n:'')+' DMG · '+g.size+' RDS<br>'+lines[g.family][1]+'</span>',()=>equip(slot,i))
@@ -2526,26 +2636,50 @@ function drawKit(){
  }
  catalog.scrollTop=scroll
 }
-$('mapPicker').onchange=()=>{
- if(started&&winner!=='victory')return
- firstMap=Number($('mapPicker').value)
+function setMapMode(randomize){
+ if(started&&winner!=='clear'||shuffleMaps===randomize)return
+ shuffleMaps=randomize
+ plannedMap=shuffleMaps?(started?pickOtherMap(mapId):floor(Math.random()*maps.length)):firstMap
  if(!started)roundReset()
  drawMenu()
 }
+$('fixedMode').onclick=()=>setMapMode(false)
+$('shuffleMode').onclick=()=>setMapMode(true)
+$('mapPicker').onchange=()=>{
+ if(shuffleMaps||started&&winner!=='clear')return
+ firstMap=plannedMap=Number($('mapPicker').value)
+ if(!started)roundReset()
+ drawMenu()
+}
+$('newRun').onclick=()=>{$('resetConfirm').hidden=false;$('newRun').hidden=true}
+$('cancelRun').onclick=()=>{$('resetConfirm').hidden=true;$('newRun').hidden=false}
+$('confirmRun').onclick=()=>{
+ if(!started||!['end','pause'].includes(mode))return
+ started=false;mode='ready';wave=bankXP=xp=skillPoints=player.kos=tab=0
+ upgrades.fill(0);release()
+ plannedMap=shuffleMaps?pickOtherMap(mapId):firstMap
+ roundReset();drawMenu()
+}
 function drawMenu(){
- const clear=winner==='clear',win=winner==='victory',loss=winner==='lost',next=wave+(clear?1:0)
- $('heading').innerHTML=win?'VICTORY':loss?'TRY AGAIN':clear?'ROUND '+(wave+1)+'<br><span>CLEAR</span>':started?'PAUSED':'RIFT<span>FIRE</span>'
- $('summary').textContent=win?'The Warden is down. All 36 rivals defeated. Finish level '+level()+' with '+xp+' XP.':loss?'Round '+(wave+1)+' · '+takedowns+' of '+stage()[1]+' defeated. Retry with fresh supplies and your previous upgrades.':clear?'Spend a skill point before heading to '+maps[(firstMap+next)%5].name+'.':started?'Round '+(wave+1)+' · '+(stage()[1]-takedowns)+' enemies left. Switch gear and resume.':'Choose your first battlefield. Clear five maps and defeat the Warden. Health resets between rounds.'
- $('mapChoice').hidden=started&&!win
- $('route').innerHTML=stages.map((s,i)=>{
-  let m=maps[(firstMap+i)%5]
-  return '<div class="'+(!win&&i<next?'done':i===(win?0:next)?'current':'')+'"><i>'+(!win&&i<next?'✓':'0'+(i+1))+'</i><b>'+m.name+'<em>'+m.biome+'</em></b><span>'+s[1]+' enemies</span></div>'
- }).join('')
- $('resume').textContent=win?'NEW CAMPAIGN　›':loss?'RETRY ROUND '+(wave+1)+'　›':!started||clear?'START ROUND '+(next+1)+'　›':'RESUME　›'
+ const clear=winner==='clear',loss=winner==='lost',next=wave+(clear?1:0)
+ const spec=difficulty(next),m=maps[plannedMap]
+ $('kicker').textContent='ENDLESS RUN　 /　 '+(started?(shuffleMaps?'RANDOM MAPS':'SINGLE MAP'):'SOLO')
+ $('heading').innerHTML=loss?'TRY <span>AGAIN</span>':started&&!clear?'PAUSED':'RIFT<span>FIRE</span>'
+ $('summary').textContent=loss?'Level '+(wave+1)+' · '+takedowns+' of '+stage()[1]+' defeated. Retry this map with your saved upgrades.':clear?'Level '+(wave+1)+' won. Spend your skill point or save it for later. Your gear and XP carry over.':started?'Level '+(wave+1)+' · '+(stage()[1]-takedowns)+' enemies left. Switch gear and resume.':'Defeat the Warden to advance. Each level gets harder. '+(shuffleMaps?'Get a different random map each level.':'Keep the same map for every level.')
+ $('mapControls').hidden=started&&!clear
+ $('mapChoice').hidden=shuffleMaps
+ $('fixedMode').setAttribute('aria-pressed',String(!shuffleMaps))
+ $('shuffleMode').setAttribute('aria-pressed',String(shuffleMaps))
+ $('route').innerHTML='<div class="current"><b>'+m.name+'<em>Level '+(next+1)+' · '+spec[0]+'</em></b><span>'+(spec[1]-1)+' enemies + Warden<br>Warden · '+wardenHP(next)+' HP</span></div>'
+ $('resume').textContent=loss?'RETRY LEVEL '+(wave+1)+'　›':!started||clear?'START LEVEL '+(next+1)+'　›':'RESUME　›'
+ $('newRun').hidden=!started
+ $('resetConfirm').hidden=true
  drawKit()
 }
 function openMenu(end=false){
+ if(!end&&(mode==='celebrate'||mode==='play'&&winner))return
  release();document.body.classList.remove('playing');mode=end?'end':'pause';$('menu').hidden=false;$('hud').hidden=true
+ $('menu').scrollTop=0
  if(winner==='clear')tab=2
  drawMenu()
  if(locked())(document.exitPointerLock||document.webkitExitPointerLock)?.call(document)
@@ -2556,7 +2690,7 @@ function enterRound(unlocked){
  if(!started||winner)advance()
  free=unlocked;mode='play';started=true;document.body.classList.add('playing')
  if(free)say('Drag or use arrows to look · Click to fire · Esc to pause',6)
- else say('ROUND '+(wave+1)+'  ·  '+stage()[0].toUpperCase()+'  /  '+stage()[1]+' enemies',2.2)
+ else say('LEVEL '+(wave+1)+'  ·  '+stage()[0].toUpperCase()+'  /  '+stage()[1]+' enemies',2.2)
 }
 function lockFailed(){
  if(mode==='locking')enterRound(!locked())
@@ -2579,7 +2713,7 @@ function captureMouse(){
 }
 const guideHTML=$('guide').innerHTML
 function start(){
- if(mode==='play'||mode==='locking')return
+ if(mode==='play'||mode==='locking'||mode==='celebrate')return
  try{context??=new AudioContext();context.resume()}catch{}
  release();mode='locking';$('guide').innerHTML=guideHTML;$('menu').hidden=true;$('hud').hidden=false;free=true
  captureMouse()
@@ -2591,6 +2725,7 @@ for(let ev of ['pointerlockerror','webkitpointerlockerror'])document.addEventLis
 addEventListener('blur',()=>{if(mode==='play'||mode==='locking')openMenu()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')openMenu()})
 addEventListener('keydown',e=>{
+ if(mode==='celebrate'||e.target?.tagName==='SELECT'&&mode!=='play')return
  let k=e.code;keys[k]=true
  if(k==='Tab'&&(mode==='ready'||mode==='end'))return
  if(['Tab','Space','ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(k))e.preventDefault()
@@ -2634,6 +2769,7 @@ if(typeof location!=='undefined'){
  const initial=maps.findIndex(m=>m.name.toLowerCase().replaceAll(' ','-')===name)
  if(initial>=0)firstMap=initial
 }
+plannedMap=firstMap
 $('mapPicker').value=String(firstMap)
 addEventListener('resize',resize);resize();roundReset();drawMenu();$('hud').hidden=true
 let last=performance.now()
