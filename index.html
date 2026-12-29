@@ -218,7 +218,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 <div id="summary"></div><div id="route"></div>
 <button id="resume">START ROUND 1　›</button>
 <div id="desktopHint">Play on a computer with a keyboard and mouse.</div>
-<p id="guide">WASD move　·　Hold V to sprint　·　Space jump<br>Left click fire　·　Shift toggles aim　·　R reload<br>F blade　·　C dash　·　1–4 weapons<br>Q E X Z items　·　Tab gear　·　Esc pause</p>
+<p id="guide">WASD move　·　Hold V to sprint　·　Space jump<br>Left click fire　·　Shift toggles aim　·　R reload<br>Drag or use arrows if mouse capture is off<br>F blade　·　C dash　·　1–4 weapons<br>Q E X Z items　·　Tab gear　·　Esc pause</p>
 <nav id="music" aria-label="Background music on YouTube">
 <strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-9v14M12 2v20m5-16v12m4-8v4"/></svg>YouTube music</strong>
 <a href="https://www.youtube.com/watch?v=oC10iYnJlt0" target="_blank" rel="noopener noreferrer" aria-label="Open Level 2 by Juhani Junkala on YouTube in a new tab">Level 2</a>
@@ -1947,20 +1947,22 @@ function openMenu(end=false){
  if(locked())(document.exitPointerLock||document.webkitExitPointerLock)?.call(document)
 }
 function locked(){return (document.pointerLockElement||document.webkitPointerLockElement)===canvas}
+function enterRound(unlocked){
+ if(mode!=='locking')return
+ if(!started||winner)advance()
+ free=unlocked;mode='play';started=true;document.body.classList.add('playing')
+ if(free)say('Drag or use arrow keys to look · Left click to fire · Esc to pause',6)
+ else say('ROUND '+(wave+1)+'  ·  '+stage()[0].toUpperCase()+'  /  '+stage()[1]+' enemies',2.2)
+}
 function lockFailed(){
- if(mode!=='locking'||locked())return
- openMenu();$('heading').textContent='Click to capture the mouse'
- $('resume').textContent='RETRY MOUSE CAPTURE'
- $('guide').textContent='Allow mouse capture in the browser, then click Retry. If this preview blocks it, open the downloaded game in a desktop browser.'
+ if(mode==='locking')enterRound(!locked())
 }
 function mouseState(){
  if(locked()){
-  if(mode==='locking'){
-   if(!started||winner)advance()
-   free=false;mode='play';started=true;document.body.classList.add('playing')
-   say('ROUND '+(wave+1)+'  ·  '+stage()[0].toUpperCase()+'  /  '+stage()[1]+' enemies',2.2)
-  }else if(mode!=='play')(document.exitPointerLock||document.webkitExitPointerLock)?.call(document)
- }else if(mode==='play'){free=true;openMenu()}
+  if(mode==='locking')enterRound(false)
+  else if(mode==='play')free=false
+  else (document.exitPointerLock||document.webkitExitPointerLock)?.call(document)
+ }else if(mode==='play'&&!free){free=true;openMenu()}
 }
 function captureMouse(){
  if(locked())return mouseState()
@@ -2011,15 +2013,15 @@ canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
  if(mode==='ready')return start()
  if(mode!=='play')return
- if(free){captureMouse();return}
  if(player.dead)return
  if(e.button===0){held=true;shoot(player)}
 }
 addEventListener('mouseup',e=>{if(e.button===0)held=false})
+canvas.onmouseleave=()=>{if(free)held=false}
 addEventListener('mousemove',e=>{
- if(mode!=='play'||free||!locked())return
+ if(mode!=='play'||(free?!(e.buttons&3):!locked()))return
  let dx=e.movementX||0,dy=e.movementY||0
- let zoom=zoomOf(player)
+ let zoom=zoomOf(player)/(free?2:1)
  player.yaw+=dx*.00245/zoom;pitch=clamp(pitch-dy*.00226/zoom,-1.24,1.18)
 })
 addEventListener('resize',resize);resize();roundReset();drawMenu();$('hud').hidden=true
