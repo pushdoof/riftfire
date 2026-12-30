@@ -245,6 +245,11 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #kit .gear:disabled svg{opacity:.45}
 #saveNote{font:600 11px/1.4 Arial;color:#aec9da;text-align:center;margin:9px auto 2px;letter-spacing:.2px}
 #saveNote.problem{color:#ffd28d}
+#route .streetInfo{font:12px/1.4 Arial;color:#bccedb;display:block;margin:3px 0 0}
+#route .streetInfo strong{color:#ffcc85;font-weight:700}
+.localTag{position:absolute;transform:translate(-50%,-100%);font:bold 10px Arial;letter-spacing:.65px;padding:4px 7px;border-radius:4px;background:#091728e6;color:#bbf9ef;text-shadow:0 1px 2px #000;white-space:nowrap}
+.localTag.danger{color:#ffcf80;border-bottom:2px solid #ff8b4a}
+.localTag i{display:block;height:3px;background:linear-gradient(90deg,currentColor var(--left),#ffffff30 var(--left));margin-top:4px}
 </style></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
@@ -264,7 +269,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
   <path d="M-295 0H-255M255 0H295M0 295V255" stroke="#c9ff69" stroke-width="4"/>
  </g>
 </svg>
-<div id="readout"></div></div><div id="brand">RIFT<span>FIRE</span><br><small id="mapTitle">SAKURA WARD</small></div>
+<div id="readout"></div></div><div id="brand">RIFT<span>FIRE</span><br><small id="mapTitle">SAKURA WARD</small> <small id="frameRate" style="font:10px monospace;color:#b3cfdf"></small></div>
 <div class="center" id="score"><div class="team"><span id="leftSide">BLUE</span><b id="blue">0</b></div><div id="goal"></div><div class="team"><b id="red">0</b><span id="rightSide">RED</span></div></div>
 <button id="help">TAB　 GEAR</button><div class="center" id="where"></div><div id="incoming"></div><div id="markers"></div><div id="feed"></div><div id="mark"></div><div id="ret"><i style="--a:0deg"></i><i style="--a:90deg"></i><i style="--a:180deg"></i><i style="--a:270deg"></i></div><div class="center" id="combo"></div>
 <div class="center" id="notice"></div><div class="center" id="prompt"></div>
@@ -1191,7 +1196,7 @@ let battleAge=0,combo=0,comboEnd=0,hurtAngle=0,hurtTimer=0,settle=0
 let mode='ready',pitch=.016,time=0,notice=0,flash=0,hitTime=0,held=false,guard=false,free=false,started=false
 function say(msg,d=1.8){$('notice').textContent=msg;notice=d}
 function reset(p){
- Object.assign(p,{pulseUntil:0,stride:0,poseYaw:null,poseTilt:0,airPose:0,landing:0,sprint:0,drawLift:0,roofId:-1,previousRoof:-1,vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
+ Object.assign(p,{pulseUntil:0,rust:0,rustTick:0,rustFrom:-1,stride:0,poseYaw:null,poseTilt:0,airPose:0,landing:0,sprint:0,drawLift:0,roofId:-1,previousRoof:-1,vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
 }
 function spawn(team,kind){
  let id=actors.length,p={id,team,startX:0,startZ:team?23:-23,kind,name:names[id],kos:0,losses:0}
@@ -1259,9 +1264,16 @@ function steer(p,b,dt,speed){
 function effect(p,c,r=1){fx.push({x:p.x,y:(p.y||0)+.86,z:p.z,c,r,t:.42})}
 function damage(p,n,from){
  if(winner||p.dead||!hostile(p,from))return
+ if(p.local){
+  if(!localThreat(p)||p.target!==from.id)return
+  p.hp=max(0,p.hp-n)
+  if(from===player){hitTime=.12;if(n>=4)sound('hit')}
+  if(!p.hp){p.dead=1;effect(p,streetKit[mapId].color,.7)}
+  return
+ }
  if(p===player){
   flash=.36;hurtTimer=.81;hurtAngle=atan2(from.x-p.x,from.z-p.z)
- }else{
+ }else if(!from.local){
   hitTime=.15;combo=time<comboEnd?combo+1:1;comboEnd=time+1.17
   if(n>=4)sound('hit')
  }
@@ -1270,6 +1282,12 @@ function damage(p,n,from){
  if(p.hp>0)return
  p.dead=1;p.load=p.aim=0
  if(p===player){winner='lost';release();return}
+ if(from.local){
+  takedowns++
+  say('Local took down '+p.name,1.1)
+  if(takedowns===stage()[1])winner='clear'
+  return
+ }
  let gained=p.boss?200:p.elite?75:50,prev=level()
  takedowns++;xp+=gained;player.kos++
  player.max=hpMax()
@@ -1299,7 +1317,7 @@ function rayBox(src,dir,x,y,z,w,h,d,limit){
 }
 const originOf=p=>[p.x,p.y+1.7,p.z]
 const facing=(yaw,pitch)=>[sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)]
-function trace(src,dir,reach,who,characters=true){
+function trace(src,dir,reach,who,characters=true,aim=who?.target){
  let len=reach,target=null,cover=null,critical=false
  // March the same height function used by physics, refining the first crossing.
  for(let d=.32;d<len+.32;d+=.32){
@@ -1318,7 +1336,7 @@ function trace(src,dir,reach,who,characters=true){
   let t=rayBox(src,dir,o.x,base+h,o.z,o.w,h,o.d,len)
   if(t<len){len=t;cover=o}
  }
- const candidates=characters?actors:[]
+ const candidates=characters?(who.local?[actors[aim]]:who===player?actors.concat(residents.filter(localThreat)):actors):[]
  for(let o of candidates){
   if(!o||o.dead||!hostile(who,o))continue
   let t=rayBox(src,dir,o.x,o.y+.765,o.z,.39,.765,.342,len)
@@ -1492,7 +1510,7 @@ function flySpear(s,dt){
  const gravity=s.gravity??spearGravity
  const v=scale(s.dir,s.speed),delta=scale(v,dt)
  delta[1]-=.5*gravity*dt*dt
- const length=hypot(...delta),hit=trace(s.pos,unit(delta),length,s.p,true)
+ const length=hypot(...delta),hit=trace(s.pos,unit(delta),length,s.p,true,s.aim)
  s.pos=hit.end;s.age+=dt
  v[1]-=gravity*dt
  s.speed=hypot(...v);s.dir=unit(v)
@@ -1675,6 +1693,7 @@ function shoot(p){
  const yaw=p.yaw,tilt=user?pitch:p.tilt,src=originOf(p)
  const spread=user?playerSpread(p):(g.spread*(k===2?.87:.44)+max(.014,.050-wave*.005))*(p.gear===3?.60:1)
  if(user)hearShot()
+ witnessFire(p)
  let critical=false
  for(let i=0;i<g.n;i++){
   let r=sqrt(rand())*spread,a=rand()*TAU
@@ -2128,14 +2147,215 @@ function roundReset(){
  player.kind=weaponSlots[slot];reset(player);player.yaw=entry.yaw;player.steel=selectedSteel;player.hp=player.max=hpMax()
  for(let a of actors.slice(1))a.dead=1
  charges=items.map(a=>a[2]+upgrades[4])
- deployEnemies()
+ deployEnemies();populateStreets()
 }
 function advance(){
  if(winner==='clear')wave++
  bankXP=xp
  roundReset()
 }
-const threats=()=>active(),byId=id=>actors[id]
+// Local residents have their own roster. They can never fill campaign slots.
+const residents=[],streetShots=[],residentTags=[]
+const streetKit=[
+ {name:'Mini katana',reach:19,color:0xff9aca,hp:65,delay:2.3,damage:19},
+ {name:'Heavy wrench',reach:2.55,color:0xffb549,hp:94,delay:1.7,damage:16},
+ {name:'Pulse orb',reach:23,color:0x69ffff,hp:70,delay:2.6,damage:9},
+ {name:'Rust pipe',reach:2.4,color:0xd5fb65,hp:88,delay:1.9,damage:10},
+ {name:'Pistol',reach:29,color:0xff77bd,hp:66,delay:.86,damage:11}
+]
+const fighting=c=>!c.dead&&c.state==='fight'
+const localThreat=c=>!c.dead&&c.target===0&&(c.state==='fight'||c.state==='ready'&&time>=c.armedAt)
+const threats=()=>active().concat(residents.filter(localThreat))
+const byId=id=>actors[id]||residents[id-actors.length]
+const crowdSize=1000
+// Two-metre spatial cells. No pedestrian scans the entire crowd to steer.
+const occupiedCells=new Int16Array(256*256),nextResident=new Int16Array(crowdSize)
+const crowdCell=(x,z)=>32896+floor(x*.5)+256*floor(z*.5)
+function placeResident(c,i){
+ const cell=crowdCell(c.x,c.z)
+ nextResident[i]=occupiedCells[cell];occupiedCells[cell]=i
+}
+function nearbyResident(x,z){
+ const k=crowdCell(x,z)
+ for(let row=k-256;row<=k+256;row+=256)for(let m=row-1;m<=row+1;m++)
+  for(let j=occupiedCells[m];j>=0;j=nextResident[j]){
+   const c=residents[j],dx=x-c.x,dz=z-c.z
+   if(dx*dx+dz*dz<2.56)return true
+  }
+ return false
+}
+function crowdNoise(id,salt){
+ let a=Math.imul(id+salt,0x9e3779b1)
+ a=Math.imul(a^(a>>>16),0x21f0aaad)
+ return ((a^(a>>>15))>>>0)/4294967296
+}
+function populateStreets(restore=false){
+ if(!restore)residents.length=streetShots.length=0
+ for(const tag of residentTags)tag.hidden=true
+ occupiedCells.fill(-1)
+ for(let i=0;i<residents.length;i++)placeResident(residents[i],i)
+ const hp=streetKit[mapId].hp
+ // A coprime stride visits every pavement slot once without touching combat RNG.
+ const slots=28*128,seed=(mapId*367+wave*61)%slots
+ for(let i=restore?0:-2;i<slots&&residents.length<crowdSize;i++){
+  const slot=(i*1543+seed+slots)%slots,lane=slot>>7,horizontal=lane<14
+  const across=(floor((lane%14)/2)-3)*60+(lane%2?1:-1)*(7.3+crowdNoise(slot,22)*1.74)
+  const along=(slot%128-63.5)*2.91+crowdNoise(slot,98)-.5
+  const x=i<0?(i===-2?6:-6):horizontal?along:across
+  const z=i<0?(i===-2?-172:-170):horizontal?across:along
+  if(nearbyResident(x,z)||blocked(x,z,undefined,.56)||actors.some(a=>!a.dead&&(a.x-x)**2+(a.z-z)**2<4))continue
+  const id=actors.length+residents.length,yaw=(horizontal?PI/2:0)+(crowdNoise(id,69)<.5?PI:0)
+  const c={id,local:true,team:2,x,z,y:altitude(x,z),vy:0,yaw,dir:yaw,step:crowdNoise(id,68)*TAU,stride:0,
+   hp,max:hp,dead:0,slow:0,stun:0,fire:0,dot:0,state:'walk',target:-1,ready:0,until:0,wind:0,recoil:0,
+   brave:i<0?i===-1:crowdNoise(id,123)<.10,rounds:5,check:0,seen:0,turnAt:time+1.5+crowdNoise(id,15)*17}
+  placeResident(c,residents.length);residents.push(c)
+ }
+ for(const c of residents){
+  c.pace=.74+.53*crowdNoise(c.id,79)
+  c.gait=2.4+.62*crowdNoise(c.id,26)
+  c.idleDt=0;c.nextWalk=time+.22*crowdNoise(c.id,190)
+ }
+}
+function runFrom(c,p){
+ c.state='flee';c.wind=0;c.target=-1;c.until=time+5+c.id%4
+ c.dir=atan2(c.x-p.x,c.z-p.z)+(c.id%3-1)*.24
+}
+function witnessFire(shooter){
+ if(shooter===player&&buffs.veil)return
+ let responders=residents.filter(c=>c.target===shooter.id&&(c.state==='ready'||fighting(c))).length
+ for(const c of residents){
+  if(c.dead||c.state!=='walk'||(c.x-shooter.x)**2+(c.z-shooter.z)**2>1444||range(c,shooter)>38||!visible(c,shooter))continue
+  if(!c.brave||responders>=2||mapId===4&&!c.rounds){runFrom(c,shooter);continue}
+  responders++
+  c.target=shooter.id;c.state='ready';c.armedAt=time+.2;c.ready=time+1.65+(c.id%5)*.22
+  c.until=c.ready+14;c.seen=time;c.check=0;c.clear=true
+ }
+}
+function streetImpact(c,p){
+ if(!p||p.dead||winner)return
+ damage(p,streetKit[mapId].damage,c)
+ if(p.dead)return
+ if(mapId===3){if(!p.rust)p.rustTick=time+1;p.rust=5;p.rustFrom=c.id}
+ if(mapId===2){p.slow=max(p.slow,1.9);if(p===player)p.pulseUntil=time+1.9}
+ if(mapId===1){
+  const a=atan2(p.x-c.x,p.z-c.z)
+  for(let i=0;i<10;i++)move(p,.22*sin(a),.22*cos(a))
+  if(p===player)impact=.18
+ }
+}
+function respond(c,p){
+ const kit=streetKit[mapId],d=range(c,p)
+ if(d>kit.reach||!visible(c,p)||winner)return
+ c.recoil=.32;c.ready=time+kit.delay
+ const pos=[c.x+.28*cos(c.yaw),c.y+1.34,c.z-.28*sin(c.yaw)]
+ const v=sub([p.x,p.y+1.15,p.z],pos)
+ if(mapId===4){
+  if(!c.rounds)return
+  c.rounds--
+  const hit=trace(pos,unit(v),kit.reach,c)
+  shots.push({a:pos,b:hit.end,c:kit.color,r:.022,t:.11})
+  if(hit.target)streetImpact(c,hit.target)
+  if(!c.rounds)runFrom(c,p)
+ }else if(mapId===0||mapId===2){
+  const flight=max(.09,hypot(...v)/(mapId===0?21:16)),gravity=mapId===0?18:0
+  v[1]+=.5*gravity*flight*flight
+  streetShots.push({p:c,aim:p.id,pos,dir:unit(v),speed:hypot(...v)/flight,age:0,gravity})
+ }else streetImpact(c,p)
+ if(range(c,player)<38)sound(mapId===4||mapId===2?'zap':'hit',1,.26)
+}
+function walkStreet(c,a,speed,dt){
+ let vx=sin(a),vz=cos(a),px=0,pz=0
+ const k=crowdCell(c.x,c.z)
+ // Give passing walkers room, and favor one side in head-on encounters.
+ for(let row=k-256;row<=k+256;row+=256)for(let m=row-1;m<=row+1;m++)
+  for(let j=occupiedCells[m];j>=0;j=nextResident[j]){
+   const other=residents[j]
+   if(other===c)continue
+   const dx=c.x-other.x,dz=c.z-other.z,d2=dx*dx+dz*dz
+   if(d2>=1.96)continue
+   const push=(1.4-sqrt(d2))/(d2+.08)
+   px+=dx*push;pz+=dz*push
+   if(dx*vx+dz*vz<0){px+=vz*.48;pz-=vx*.48}
+  }
+ vx+=px;vz+=pz
+ const norm=1/max(1,sqrt(vx*vx+vz*vz)),step=speed*dt,oldX=c.x,oldZ=c.z
+ const turn=atan2(vx,vz)-c.yaw
+ c.yaw+=clamp(atan2(sin(turn),cos(turn)),-dt*7,dt*7)
+ move(c,step*vx*norm,step*vz*norm)
+ const moved=hypot(c.x-oldX,c.z-oldZ)
+ if(moved<step*.25){
+  c.dir=a+(crowdNoise(c.id,floor(time*3))>.5?PI/2:-PI/2)
+  if(fighting(c))c.dodge=time+.55
+ }
+ c.stride+=min(1,dt*10)*(min(1,moved/(4*dt)+.2)-c.stride)
+ c.step+=moved*c.gait
+}
+function streetLife(dt){
+ for(let i=streetShots.length-1;i>=0;i--){
+  const s=streetShots[i],hit=flySpear(s,dt)
+  if(hit||s.age>2.2){
+   if(hit?.target)streetImpact(s.p,hit.target)
+   effect({x:s.pos[0],y:s.pos[1]-.86,z:s.pos[2]},streetKit[mapId].color,.58)
+   streetShots.splice(i,1)
+  }
+ }
+ occupiedCells.fill(-1)
+ for(let i=0;i<residents.length;i++)if(!residents[i].dead)placeResident(residents[i],i)
+ for(const c of residents){
+  if(c.dead||winner)continue
+  if(c.state==='walk'&&!c.vy&&(c.x-player.x)**2+(c.z-player.z)**2>116*116){
+   c.idleDt+=dt
+   if(time<c.nextWalk)continue
+   c.nextWalk=time+.18+.09*crowdNoise(c.id,81)
+  }
+  for(const f of ['slow','fire','stun','recoil'])if(c[f])c[f]=max(0,c[f]-dt)
+  if(c.fire)damage(c,c.dot*dt,player);else c.dot=0
+  if(c.dead)continue
+  if(c.vy||c.y>altitude(c.x,c.z)+.04)fall(c,dt)
+  c.stride*=Math.exp(-3*dt)
+  if(c.stun){c.wind=0;continue}
+  let factor=c.slow?.45:1
+  if(c.state==='walk'||c.state==='flee'){
+   if(c.state==='flee'&&time>=c.until){c.state='walk';c.turnAt=0}
+   if(max(abs(c.x),abs(c.z))>190)c.dir=atan2(-c.x,-c.z)
+   else if(c.state==='walk'&&time>=c.turnAt){
+    const phase=floor(time*2)
+    c.turnAt=time+5+crowdNoise(c.id,phase+97)*16
+    const turn=crowdNoise(c.id,phase)
+    c.dir=round(c.dir/(PI/2))*PI/2+(turn<.38?PI/2:turn<.76?-PI/2:PI)
+   }
+   walkStreet(c,c.dir,factor*c.pace*(c.state==='flee'?(mapId===3?3.55:6.3):mapId===3?.84:1.42),c.state==='walk'&&c.idleDt?c.idleDt:dt)
+   c.idleDt=0
+   continue
+  }
+  const p=actors[c.target],kit=streetKit[mapId]
+  if(!p||p.dead||time>c.until||time-c.seen>2.75||range(c,p)>46){runFrom(c,p||player);continue}
+  if(time>=c.check){
+   c.check=time+.14;c.clear=!(p===player&&buffs.veil)&&visible(c,p)
+   if(c.clear){c.seen=time;c.lastX=p.x;c.lastZ=p.z}
+  }
+  if(!c.clear){
+   c.wind=0
+   if(fighting(c)&&Number.isFinite(c.lastX)&&hypot(c.x-c.lastX,c.z-c.lastZ)>2)
+    walkStreet(c,atan2(c.lastX-c.x,c.lastZ-c.z),factor*2.8,dt)
+   continue
+  }
+  const a=atan2(c.lastX-c.x,c.lastZ-c.z),angle=a-c.yaw
+  c.yaw+=clamp(atan2(sin(angle),cos(angle)),-dt*8,dt*8)
+  if(c.state==='ready'){
+   if(time<c.ready)continue
+   c.state='fight'
+  }
+  if(c.wind){
+   if(time>=c.wind){
+    c.wind=0
+    if(p!==player||!buffs.veil)respond(c,p)
+   }
+  }else if(range(c,p)>kit.reach*.88){
+   walkStreet(c,c.dodge>time?c.dir:a,factor*(mapId===3?4:4.9),dt)
+  }else if(time>=c.ready&&cos(angle)>.94)c.wind=time+(kit.reach<3?.38:.26)
+ }
+}
 function step(dt){
  battleAge+=dt;time+=dt;notice-=dt;flash=max(0,flash-2*dt);hitTime-=dt
  if(winner){finishRound();return}
@@ -2155,6 +2375,7 @@ function step(dt){
  }
  drawAmount=clamp(drawAmount+dt*(aimingSpear()?6:-8),0,1)
  advanceSpears(dt)
+ streetLife(dt)
  if(turret){
   turret.life-=dt;turret.attack-=dt
   let e=threats().filter(q=>visible(turret,q)&&dist(q,turret)<31).sort((a,b)=>dist(turret,a)-dist(turret,b))[0]
@@ -2167,6 +2388,12 @@ function step(dt){
   if(p!==player&&p.gear>=0&&(p.gearTime-=dt)<=0)p.gear=-1
   for(let i=0;i<3;i++)p.steelWait[i]=max(0,p.steelWait[i]-dt)
   for(let key of ['swing','leapWait','tossWait','returnTime','attack','think','kick','swap','delay','slow','stun','fire'])p[key]=max(0,p[key]-dt*(key==='kick'?7.6:1))
+  if(p.rust>0&&time>=p.rustTick){
+   const source=byId(p.rustFrom)
+   if(source?.local)damage(p,3,source)
+   p.rust--;p.rustTick+=1
+   if(p.dead)continue
+  }
   if(p.fire>0){
    if(p===player){
     const source=actors.find(a=>a.boss&&!a.dead)
@@ -2879,11 +3106,51 @@ function upload(batch={},dynamic=false){
  if(stream.length>1<<21)stream=new Float32Array(1<<20)
  return batch
 }
-function draw(b){
+// Batch static triangles into city blocks. Shadow casters stay available to the sun.
+let blocks=[]
+function indexCity(){
+ const bins=new Map()
+ for(let i=0;i<cursor;i+=21){
+  const key=floor((stream[i]+30)/60)+32*floor((stream[i+2]+30)/60)
+  let bin=bins.get(key)
+  if(!bin){bin=[];bins.set(key,bin)}
+  bin.push(i)
+ }
+ const data=new Float32Array(cursor)
+ blocks=[];let out=0
+ for(const [key,bin] of [...bins].sort((a,b)=>a[0]-b[0])){
+  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
+  const first=out/7
+  for(const i of bin){
+   for(let j=i;j<i+21;j+=7){
+    x0=min(x0,stream[j]);x1=max(x1,stream[j])
+    y0=min(y0,stream[j+1]);y1=max(y1,stream[j+1])
+    z0=min(z0,stream[j+2]);z1=max(z1,stream[j+2])
+   }
+   for(let j=i;j<i+21;j++)data[out++]=stream[j]
+  }
+  blocks.push({first,n:out/7-first,x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,w:(x1-x0)/2,h:(y1-y0)/2,d:(z1-z0)/2})
+ }
+ stream.set(data)
+}
+function drawCityBlocks(){
+ const planes=[fw,add(fw,scale(rt,lens/aspect)),sub(fw,scale(rt,lens/aspect)),add(fw,scale(up,lens)),sub(fw,scale(up,lens))]
+ let first=0,count=0
+ for(const b of blocks){
+  let visible=true
+  for(const p of planes){
+   if((b.x-eye[0])*p[0]+(b.y-eye[1])*p[1]+(b.z-eye[2])*p[2]+abs(p[0])*b.w+abs(p[1])*b.h+abs(p[2])*b.d<-.05){visible=false;break}
+  }
+  if(visible){if(!count)first=b.first;count+=b.n}
+  else if(count){gl.drawArrays(gl.TRIANGLES,first,count);count=0}
+ }
+ if(count)gl.drawArrays(gl.TRIANGLES,first,count)
+}
+function draw(b,cull=false){
  gl.bindBuffer(gl.ARRAY_BUFFER,b.buf)
  for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,28,i*12)}
  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,28,24)
- gl.drawArrays(gl.TRIANGLES,0,b.n)
+ if(cull)drawCityBlocks();else gl.drawArrays(gl.TRIANGLES,0,b.n)
 }
 // Immutable clipmap topology. The shader moves each ring on its own lattice.
 function buildRings(){
@@ -3039,12 +3306,14 @@ function bakeMaterials(){
  gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA8,n,n,3,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
  gl.generateMipmap(gl.TEXTURE_2D_ARRAY);detailReady=true
 }
-const skyline=gl.createTexture()
+const skyline=gl.createTexture(),cityLots=new Array(529)
 function bakeReflectionGrid(){
  // 23 by 23 city lots, 20 metres apart. Rays can hit off-screen buildings.
+ cityLots.fill(null)
  const data=new Float32Array(23*69*4)
  for(const r of roofs){
   const k=4*(11+round(r.x/20)+23*(11+round(r.z/20)))
+  cityLots[k/4]=r
   data.set([r.w,r.d,r.h,r.inset||0],k)
   const c=r.trim||region.accent
   data.set([((c>>16)&255)/255,((c>>8)&255)/255,(c&255)/255,r.ad??-1],k+23*23*4)
@@ -3062,7 +3331,7 @@ function changeWorld(id){
  light=unit(region.sun);lx=unit(cross([0,1,0],light));ly=cross(light,lx)
  solid.length=props.length=0
  locations=collapse();terrain();bakeTerrain();bakeSky()
- buildCity();roofs=solid.filter(o=>o.roof);bakeLightField();bakeMaterials();bakeReflectionGrid();upload(ground);refresh();shadowTime=-10
+ buildCity();roofs=solid.filter(o=>o.roof);bakeLightField();bakeMaterials();bakeReflectionGrid();indexCity();upload(ground);refresh();shadowTime=-10
  patrol=[[0,-.45],[0,0],[1,0],[1,1],[2,1],[2,0],[2,-1],[1,-1],[1,-2],[-1,-2],[-1,-1],[-2,-1],[-2,0],[-2,1],[-1,1],[-1,2],[1,2],[1,1],[-1,1],[-1,0],[-1,-1],[0,-1]].map(([x,z])=>({x:x*region.pitch,z:z*region.pitch}))
  $('mapTitle').textContent=region.name.toUpperCase()
  seed=oldSeed
@@ -3071,8 +3340,8 @@ const ground={},cover={},living={},rig={},rings=buildRings()
 
 let renderScale=1,eye,rt,up,fw,lens,aspect,shadowTime=-10,shadowX=0,shadowZ=0,shadowY=0
 const graphicsKey='riftfire.graphics.mode.v1'
-let performanceMode=false,graphicsStorageFailed=false
-try{performanceMode=localStorage.getItem(graphicsKey)==='performance'}catch{graphicsStorageFailed=true}
+let performanceMode=true,graphicsStorageFailed=false
+try{performanceMode=localStorage.getItem(graphicsKey)!=='quality'}catch{graphicsStorageFailed=true}
 const locationsByProgram=new Map()
 function loc(p,k){
  let slots=locationsByProgram.get(p)
@@ -3094,7 +3363,200 @@ function use(p){
  }
  if(p===landscape||p===sky)gl.uniform1f(loc(p,'clockSec'),mode==='ready'?performance.now()*.001:time)
 }
+// City-specific street clothing, light rigs and improvised gear.
+const coats=[
+ [0x467478,0xd48291,0xa279ab,0x52426a],
+ [0x566169,0x8f4828,0x41615d,0xb47a39],
+ [0xdaebee,0x339fbe,0x697fd0,0x99baca],
+ [0x645b45,0x776344,0x566059,0x534339],
+ [0x6653b8,0x1c8c95,0xc13a7a,0xd5872f]]
+function shortBlade(){
+ rod([0,-.16,0],[0,.02,0],.033,ink,.032,6)
+ tube(0,.015,0,.078,.078,.024,gold,7)
+ rod([0,.04,0],[0,.41,.041],.04,cream,.023,4)
+ rod([0,.41,.041],[0,.53,.081],.023,0xff9fbe,.001,4,1.8)
+}
+function streetWeapon(){
+ if(!mapId)shortBlade()
+ if(mapId===1){
+  box(0,.17,0,.077,.62,.062,steel)
+  box(0,.47,0,.24,.09,.089,slate)
+  for(let s of [-1,1])box(.093*s,.536,0,.053,.116,.088,steel)
+ }else if(mapId===2){
+  tube(0,.036,0,.103,.12,.052,ink,8)
+  gem(0,.19,0,.107,.22,ice,2)
+ }else if(mapId===3){
+  tube(0,-.16,0,.048,.047,.86,0x935637,7)
+  for(const y of [.65,.22,-.14])tube(0,y,0,.066,.066,.055,0xcd8756,7)
+  rod([0,.68,0],[.13,.68,0],.054,0xb76741,.058)
+ }else if(mapId===4){
+  box(0,-.022,0,.075,.201,.097,ink)
+  box(0,.104,.093,.087,.097,.31,slate)
+  box(0,.151,.103,.046,.018,.218,0xff80bd,1.83)
+ }
+}
+function pedestrian(c,t,D){
+ const zombie=mapId===3,armed=fighting(c)||c.state==='ready',flee=c.state==='flee'
+ const coat=coats[mapId][c.id%4],faceColor=zombie?0x8d9c70:skin[c.id%5],hair=[0x302119,0x5c3326,0x242036,0xa57449][c.id%4]
+ const sw=sin(c.step)*c.stride,near=D<27||armed&&D<41
+ const raise=c.wind?clamp((c.wind-time)*3,0,1):0,hit=c.recoil/.32
+ const bob=.052*c.stride*sin(c.step)**2+.009*sin(t*3+c.id)
+ group(c.x,c.y+bob,c.z,c.yaw,0,0,()=>{
+  for(let s of [-1,1]){
+   const foot=[s*.133,.095+.14*max(0,cos(c.step)*s)*c.stride-bob,sw*s*.39]
+   const hip=[s*.126,.855,0],knee=[s*.128,.47+.06*abs(sw),.092+sw*s*.19]
+   if(near){rod(hip,knee,.124,slate,.094,6);rod(knee,foot,.097,ink,.076,6)}
+   else rod(hip,foot,.12,ink,.075,5)
+   box(foot[0],foot[1],foot[2]+.04,.171,.15,.302,ink)
+  }
+  group(0,.83,0,sw*.06,zombie?.32+.072*sin(c.step):flee?.17:.035,0,()=>{
+   if(near){
+    contour(0,0,0,[[-.072,.244,.165],[-.018,.268,.18],[.044,.255,.172],[.21,.218,.159],[.442,.262,.184],[.536,.297,.187],[.598,.277,.148],[.674,.119,.114]],coat,9)
+    contour(0,0,0,[[-.056,.254,.17],[-.009,.271,.186],[.024,.265,.18]],ink,8)
+   }else{
+    tube(0,-.042,0,.242,.305,.63,coat,8)
+    tube(0,.588,0,.31,.138,.095,coat,8)
+   }
+   if(near){
+    rod([-.216,.588,.119],[.161,.08,.164],.03,ink,.032,5)
+    if(!mapId){
+     rod([-.122,.645,.08],[.077,.31,.171],.03,0xede1c3,.033)
+     rod([.125,.646,.079],[-.116,.24,.163],.03,0xf4e4cf,.03)
+    }else if(!zombie){
+     box(0,.346,.17,.025,.54,.024,ink)
+     box(.136,.433,.168,.092,.051,.032,streetKit[mapId].color,1.8)
+    }else{
+     for(let i=0;i<3;i++)rod([-.14,.425-.05*i,.154],[.039,.508-.057*i,.184],.017,0x2f372e,.006)
+     for(let s of [-1,1])tube(.147*s,-.074,0,.109,.092,.176,coat,5)
+    }
+    box(.171,.095,.185,.198,.144,.118,0x563d34)
+    tube(0,.6,0,.168,.117,.13,faceColor,7)
+   }
+   if(!mapId){
+    tube(0,-.234,0,.328,.25,.31,coat)
+    tube(0,.05,0,.26,.265,.124,0x652e38)
+    box(0,.513,-.225,.35,.082,.13,0xecab97)
+   }
+   if(mapId===1)for(let s of [-1,1]){
+    rod([s*.154,.59,.116],[s*.129,.083,.163],.043,0xf4a845,.038,5)
+    if(near)box(s*.134,.278,.175,.079,.044,.062,cream)
+   }
+   if(mapId===2||mapId===4){
+    tube(0,.605,0,.242,.216,.094,ink)
+    tube(0,.662,0,.224,.222,.026,streetKit[mapId].color,8,1.9)
+    box(0,.365,-.227,.381,.484,.19,slate)
+    box(0,.393,-.327,.194,.052,.016,streetKit[mapId].color,1.94)
+   }
+   if(near)oval(0,.836,0,.168,.218,.174,faceColor,7)
+   else tube(0,.664,0,.133,.17,.304,faceColor,6)
+   if(near){
+    const cap=mapId===1?0xf9ad36:mapId===4?coat:hair
+    contour(0,0,0,[[.918,.188,.19,-.018],[.975,.191,.186,-.018],[1.057,.138,.135,-.025],[1.086,.048,.062,-.018],[1.091,.001,.001]],cap,8)
+    if(!zombie){
+     oval(0,.865,-.093,.181,.194,.131,cap,7)
+     for(const s of [-1,1])box(s*.146,.904,.029,.046,.151,.14,cap)
+    }
+    if(mapId===2||mapId===1){
+     box(0,.865,.152,.267,.075,.068,ink)
+     box(0,.873,.188,.22,.02,.009,mapId===2?ice:gold,1.8)
+    }
+    if(mapId===4){
+     for(const s of [-1,1])box(s*.179,.838,0,.07,.149,.119,ink)
+     box(0,.762,.147,.23,.13,.077,ink)
+     box(0,.756,.189,.143,.019,.01,0xff7dad,2)
+    }
+   }else tube(0,.919,-.024,.19,.138,.148,mapId===1?0xf9ad36:hair,8)
+   if(mapId===1||!mapId)tube(0,.954,0,mapId===1?.24:.32,.17,mapId===1?.038:.126,mapId===1?0xffb844:0xc79a5b,10)
+   if(near||zombie){
+    for(let s of [-1,1])box(s*.069,.853,.155,.045,zombie?.042:.023,.028,zombie?0xe3ff65:ink,zombie?2:1)
+    box(0,.756,.154,zombie?.108:.056,zombie?.065:.011,.033,zombie?ink:hair)
+   }
+   for(let s of [-1,1]){
+    const ready=armed&&s===1,ranged=mapId===4||mapId===2
+    const shoulder=[s*.259,.539,0],elbow=[s*.338,.31,-sw*s*.151]
+    let hand=[s*.318,.062,-sw*s*.315+.09]
+    if(zombie){elbow[1]=.489;elbow[2]=.279;hand=[s*.315,.51+.071*sw,.531]}
+    if(flee){elbow[2]-=.12;hand[1]=.376;hand[2]+=.17}
+    if(ready){
+     elbow[1]=.425;elbow[2]=.163
+     hand=[.281,ranged?.54+.079*hit:.372+.429*raise,.392+.184*hit-.2*raise]
+    }
+    if(near){
+     rod(shoulder,elbow,.11,coat,.081,6)
+     oval(...shoulder,.115,.106,.117,coat,6)
+     rod(add(hand,scale(sub(elbow,hand),.13)),add(hand,scale(sub(elbow,hand),.29)),.069,ink,.077,6)
+     rod(elbow,hand,.084,zombie?faceColor:coat,.058,6)
+     tube(...hand,.069,.062,.106,faceColor,6)
+    }else rod(shoulder,hand,.103,coat,.067,5)
+    if(ready&&!(mapId===0&&hit>0))
+     group(...hand,0,ranged?-.19*hit:.21-raise+.98*hit,-.17,streetWeapon)
+   }
+  })
+ })
+}
+// A conservative test through the building grid. Only hide the entire
+// silhouette when a point on the ray is inside an inset solid wall.
+function behindTower(dx,dy,dz,d){
+ if(d<6)return false
+ const step=5/d
+ for(let t=step;t<1;t+=step){
+  const x=eye[0]+dx*t,z=eye[2]+dz*t
+  const r=cityLots[264+round(x/20)+23*round(z/20)]
+  if(!r)continue
+  const y=eye[1]+dy*t,margin=1.1+(r.inset&&y>r.h-20?r.inset:0)
+  if(y<r.h-2&&y>r.base+1.3&&abs(x-r.x)<r.w-margin&&abs(z-r.z)<r.d-margin)return true
+ }
+ return false
+}
+// Reuse low-detail body geometry and animate the limbs in the shared vertex stream.
+const silhouettes=new Map()
+function distantWalker(c){
+ const key=mapId*20+c.id%20
+ let mesh=silhouettes.get(key)
+ if(!mesh){
+  const first=cursor,coat=coats[mapId][c.id%4],head=mapId===3?0x8d9c70:skin[c.id%5]
+  for(let s of [-1,1]){
+   rod([s*.124,.91,0],[s*.148,.06,.03],.134,ink,.081,4)
+   rod([s*.255,1.38,0],[s*.334,.936,mapId===3?.42:.07],.112,coat,.064,4)
+  }
+  tube(0,.79,0,.24,.31,.67,coat,5)
+  tube(0,1.46,0,.127,.178,.32,head,5)
+  tube(0,1.75,0,mapId===0?.303:.197,.116,.12,mapId===1?gold:mapId===4?coat:ink,5)
+  mesh=stream.slice(first,cursor);cursor=first;silhouettes.set(key,mesh)
+ }
+ const cy=cos(c.yaw),sy=sin(c.yaw),swing=sin(c.step)*c.stride,base=c.y+.052*swing*swing
+ for(let j=0;j<mesh.length;j+=7){
+  const x=mesh[j],y=mesh[j+1],s=x<0?-1:1
+  const shift=y<.88?(.88-y)*.43:abs(x)>.257&&y<1.4?(y-1.4)*.55:0
+  const z=mesh[j+2]+s*shift*swing
+  vertex(c.x+x*cy+z*sy,base+y,c.z+z*cy-x*sy,mesh[j+3],mesh[j+4],mesh[j+5],mesh[j+6])
+ }
+}
+const visibleResidents=[]
+function drawResidents(t){
+ visibleResidents.length=0
+ const limit=sighted(player)?105:74
+ for(const c of residents){
+  if(c.dead)continue
+  const dx=c.x-eye[0],dy=c.y+1-eye[1],dz=c.z-eye[2],d2=dx*dx+dy*dy+dz*dz
+  if(d2>limit*limit)continue
+  const z=dx*fw[0]+dy*fw[1]+dz*fw[2]
+  if(z<-.9||abs(dx*rt[0]+dz*rt[2])*lens>z*aspect+1.6*lens||abs(dx*up[0]+dy*up[1]+dz*up[2])*lens>z+1.65*lens)continue
+  const d=sqrt(d2)
+  if(behindTower(dx,dy,dz,d))continue
+  visibleResidents.push(c)
+  if(d<(performanceMode?12:18)*zoomOf(player)||c.target>=0)pedestrian(c,t,d)
+  else distantWalker(c)
+ }
+ for(const s of streetShots){
+  const tip=s.pos,tail=add(tip,scale(s.dir,-.74))
+  if(mapId===0)group(...tip,atan2(s.dir[0],s.dir[2]),Math.acos(clamp(s.dir[1],-1,1)),s.age*16,shortBlade)
+  else gem(...tip,.155,.33,ice,2)
+  rod(tail,tip,.012,streetKit[mapId].color,.047,5,2)
+ }
+}
 function models(t){
+ drawResidents(t)
  for(let d of drops)group(d.x,altitude(d.x,d.z)+.62+.095*sin(t*3),d.z,t*1.9,0,0,()=>{
   box(0,0,0,.52,.5,.52,ink)
   for(let s of [-1,1]){
@@ -3200,7 +3662,7 @@ function render(t){
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height)
  gl.clear(gl.DEPTH_BUFFER_BIT)
  use(landscape);gl.uniform1i(loc(landscape,'hand'),0)
- draw(ground);draw(cover);draw(living);draw(rings)
+ draw(ground,true);draw(cover);draw(living);draw(rings)
  // Only shade exposed sky. Hidden pixels skip the atmospheric ray march.
  gl.depthFunc(gl.LEQUAL);use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
  gl.depthFunc(gl.LESS);gl.useProgram(landscape)
@@ -3214,7 +3676,7 @@ let fixedHeight=0
 const maxViewport=gl.getParameter(gl.MAX_VIEWPORT_DIMS)
 const maxSurface=min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))
 function resize(){
- const ratio=min(devicePixelRatio||1,1.35,1920/innerWidth)*renderScale
+ const ratio=min(devicePixelRatio||1,performanceMode?1:1.35,(performanceMode?1600:1920)/innerWidth)*renderScale
  let w=fixedHeight?round(fixedHeight*16/9):max(1,round(innerWidth*ratio))
  let h=fixedHeight||max(1,round(innerHeight*ratio))
  function fallback(){
@@ -3247,7 +3709,7 @@ $('graphicsMode').onchange=()=>{
  performanceMode=$('graphicsMode').value==='performance'
  try{localStorage.setItem(graphicsKey,performanceMode?'performance':'quality');graphicsStorageFailed=false}
  catch{graphicsStorageFailed=true}
- showGraphicsStatus()
+ showGraphicsStatus();resize()
  if(mode!=='play')render(time)
 }
 // Only change internal 3D resolution after sustained frame pressure. HUD stays native.
@@ -3256,12 +3718,12 @@ function pace(ms){
  if(fixedHeight||mode!=='play'||ms>250||ms<=0)return
  frameAvg+=.08*(ms-frameAvg)
  pressure=frameAvg>18.5?pressure+ms:max(0,pressure-ms)
- headroom=frameAvg<16.2?headroom+ms:0
+ headroom=frameAvg<16.95?headroom+ms:0
  let next=renderScale
- if(pressure>540)next=max(.7,renderScale-.1)
- else if(headroom>1600)next=min(1,renderScale+.05)
+ if(pressure>450)next=max(performanceMode?.55:.7,renderScale-.1)
+ else if(headroom>4200)next=min(1,renderScale+.05)
  if(abs(next-renderScale)>.01){
-  renderScale=round(next*10)/10;pressure=headroom=0;frameAvg=17;resize()
+  renderScale=round(next*20)/20;pressure=headroom=0;frameAvg=17;resize()
  }
 }
 function place(el,p,h,stick){
@@ -3291,6 +3753,33 @@ function drawSight(p,g){
  const hit=trace(eye,fw,g.reach,p)
  $('readout').textContent=g.zoom+'×  '+(hit.len>=g.reach?'>'+g.reach:round(hit.len))+' m'
 }
+function localLabels(occupied){
+ let count=0
+ for(const c of visibleResidents){
+  if(c.dead)continue
+  const d=range(c,player),alert=fighting(c)||c.state==='ready'
+  if(d>(alert?43:12)||dot(fw,unit(sub(originOf(c),eye)))<(alert?.41:.94)||!visible(player,c))continue
+  let tag=residentTags[count]
+  if(!tag){
+   tag=document.createElement('div');residentTags.push(tag);$('markers').append(tag)
+  }
+  place(tag,c,c.y+2.22,false)
+  if(tag.hidden)continue
+  const x=parseFloat(tag.style.left)*innerWidth/100
+  let y=parseFloat(tag.style.top)*innerHeight/100
+  if(!alert&&occupied.some(([X,Y])=>abs(x-X)<144&&abs(y-Y)<50))continue
+  while(occupied.some(([X,Y])=>abs(x-X)<154&&abs(y-Y)<49))y-=50
+  tag.style.top=max(48,y)+'px';occupied.push([x,y]);count++
+  const hostile=alert&&c.target===0
+  tag.className='localTag'+(hostile?' danger':'')
+  const msg=alert?(hostile?'! ':'VS GUARD · ')+streetKit[mapId].name.toUpperCase()+
+   (c.state==='ready'?' · '+max(0,c.ready-time).toFixed(1)+'s':mapId===4?' · '+c.rounds+'/5':c.wind?' · !':''):
+   (mapId===3?'INFECTED':'CIVILIAN')+(c.state==='flee'?' · FLEEING':'')
+  const label=msg+(localThreat(c)?'<i style="--left:'+clamp(100*c.hp/c.max,0,100)+'%"></i>':'')
+  if(tag.last!==label){tag.innerHTML=label;tag.last=label}
+ }
+ for(let i=count;i<residentTags.length;i++)residentTags[i].hidden=true
+}
 function hud(){
  const p=player,k=p.kind,g=guns[k],enemies=active()
  let closest=enemies.sort((a,b)=>dist(a,p)-dist(b,p))[0],boss=enemies.find(a=>a.boss)
@@ -3307,7 +3796,7 @@ function hud(){
  $('leftSide').textContent='RANK'
  $('rightSide').textContent='LEFT'
  $('blue').textContent=level();$('red').textContent=stage()[1]-takedowns
- const seen=enemies.some(a=>a.state==='alert'),searching=enemies.some(a=>a.state==='search')
+ const seen=residents.some(c=>localThreat(c)&&c.clear)||enemies.some(a=>a.state==='alert'),searching=enemies.some(a=>a.state==='search')
  const awareness=seen?'SPOTTED':searching?'SEARCHING':'HIDDEN'
  html('where','<b style="color:'+(seen?'#ff9484':searching?'#ffce74':'#c5ff65')+'">'+awareness+'</b>　 ·　 '+takedowns+' / '+stage()[1]+' DEFEATED　 ·　 '+xp+' XP')
  html('feed',feed.filter(f=>f.end>time).map(f=>'<div>'+f.name+'<b>+'+f.gained+' XP</b></div>').join(''))
@@ -3315,6 +3804,7 @@ function hud(){
  html('enemyBar',boss?'WARDEN　·　'+stance.toUpperCase()+'　'+Math.ceil(boss.hp)+'<div><i style="width:'+100*boss.hp/boss.max+'%"></i></div>':'')
  html('quick',bag.map((id,j)=>'<div class="'+(charges[id]?'':'out')+'"><b>'+itemKeys[j]+'　×'+charges[id]+'</b>'+items[id][0]+'</div>').join('')+'<div class="'+(armed?'drawn':'')+'"><b>F</b>'+steelKit[selectedSteel][0]+'</div>')
  let buffsOn=Object.keys(buffs).filter(b=>buffs[b]).map(b=>b.toUpperCase()+' '+Math.ceil(buffs[b])+'s')
+ if(p.rust>0)buffsOn.push('<span style="color:#ffab61">RUST · '+p.rust+' ticks</span>')
  if(p.slow>0&&p.pulseUntil>time)buffsOn.push('PULSE SLOW '+(p.pulseUntil-time).toFixed(1)+'s')
  if(turret)buffsOn.push('TURRET '+Math.ceil(turret.life)+'s')
  html('effects',buffsOn.join('　·　'))
@@ -3334,6 +3824,7 @@ function hud(){
   const label='<span>'+Math.ceil(o.hp)+'</span><b>'+(o.stun?'✦ ':o.fire?'◆ ':o.slow?'❄ ':'')+o.name.toUpperCase()+'</b> '+guns[o.kind].name+'<small'+(o.gear>=0?' class="inUse"':'')+'>'+steelKit[o.steel][0]+(gear?' · '+gear:'')+'</small><div><i style="background:'+c+';width:'+100*o.hp/o.max+'%"></i></div>'
   if(tag.last!==label){tag.innerHTML=label;tag.last=label}
  }
+ localLabels(occupied)
  $('combo').textContent=combo>1&&time<comboEnd?combo+' HIT COMBO':''
  $('life').style.width=100*p.hp/p.max+'%';$('num').textContent=Math.ceil(p.hp)
  $('incoming').style.opacity=p.dead?0:min(1,hurtTimer*2)
@@ -3468,6 +3959,8 @@ function drawMenu(){
  $('fixedMode').setAttribute('aria-pressed',String(!shuffleMaps))
  $('shuffleMode').setAttribute('aria-pressed',String(shuffleMaps))
  $('route').innerHTML='<div class="current"><b>'+m.name+'<em>Level '+(next+1)+' · '+spec[0]+'</em></b><span>'+(spec[1]-1)+' enemies + Warden<br>Warden · '+wardenHP(next)+' HP</span></div>'
+ const warning=['Thrown mini katanas','Heavy wrenches knock you back','Pulse orbs slow you down','Zombie pipes cause rust damage','Pistols have five shots'][plannedMap]
+ $('route').innerHTML+='<small class="streetInfo"><strong>'+(plannedMap===3?'Infected':'Civilians')+' may fight back</strong> · '+warning+'</small>'
  $('resume').textContent=loss?'RETRY LEVEL '+(wave+1)+'　›':!started||clear?'START LEVEL '+(next+1)+'　›':'RESUME LEVEL '+(wave+1)+'　›'
  $('newRun').hidden=!started
  $('resetConfirm').hidden=true
@@ -3602,6 +4095,7 @@ function snapshot(){
    return {...state,route:route?{x:route.x,z:route.z}:null,
     cut:cut?{...cut,hits:Array.from(cut.hits,q=>q.id)}:null}
   }),
+  residents,streetShots:streetShots.map(s=>({...s,p:s.p.id})),
   spears:spears.map(s=>({...s,p:s.p.id}))
  })
 }
@@ -3652,14 +4146,21 @@ function validRun(s){
     !Array.isArray(s.spears)||!s.spears.every(v=>index(v.p,actors.length)&&vec(v.pos)&&vec(v.dir)&&Number.isFinite(v.speed)&&Number.isFinite(v.age)))return false
  // Older runs stored the player and five reusable enemy slots.
  if(!Array.isArray(s.fighters)||![6,actors.length].includes(s.fighters.length))return false
- if(s.residents!==undefined&&(!Array.isArray(s.residents)||s.residents.length>1000))return false
- const savedResidentCount=Array.isArray(s.residents)?s.residents.length:0
  if(!list(s.fighters,s.fighters.length,(p,i)=>
     point(p)&&p.id===i&&p.team===actors[i].team&&index(p.kind,guns.length)&&index(p.steel,3)&&
     [p.hp,p.y,p.vy,p.yaw].every(Number.isFinite)&&list(p.ammo,guns.length)&&list(p.steelWait,3,Number.isFinite)&&
-    (!p.cut||vec(p.cut.dir)&&Array.isArray(p.cut.hits)&&p.cut.hits.every(id=>index(id,actors.length+savedResidentCount)))&&
+    (!p.cut||vec(p.cut.dir)&&Array.isArray(p.cut.hits)&&p.cut.hits.every(id=>index(id,actors.length+(s.residents?.length||0))))&&
     (!i||p.dead||list(p.kit,2,k=>index(k,items.length))&&index(p.next,22)&&
      (!p.airHammer||point(p.airHammer))&&(p.state==='patrol'||point(p.focus)))))return false
+ if(s.residents!==undefined){
+  if(!Array.isArray(s.residents)||s.residents.length>crowdSize||!s.residents.every((c,i)=>
+   point(c)&&c.id===actors.length+i&&c.team===2&&c.local===true&&
+   ['walk','ready','fight','flee'].includes(c.state)&&index(c.rounds,6)&&
+   [c.hp,c.y,c.vy,c.yaw,c.dir,c.step,c.ready,c.until,c.check,c.seen,c.turnAt,c.wind,c.stride,c.recoil].every(Number.isFinite)&&
+   (c.state==='ready'||c.state==='fight'?index(c.target,actors.length):c.target===-1)))return false
+  if(!Array.isArray(s.streetShots)||!s.streetShots.every(b=>index(b.p-actors.length,s.residents.length)&&
+   index(b.aim,actors.length)&&vec(b.dir)&&vec(b.pos)&&[b.age,b.speed,b.gravity].every(Number.isFinite)))return false
+ }
  const total=difficulty(s.wave)[1]
  return s.spawned<=total&&s.spawned-s.takedowns===s.fighters.slice(1).filter(p=>!p.dead).length&&
   (s.winner==='clear')===(s.takedowns===total)&&(s.winner==='lost')===!!s.fighters[0].dead
@@ -3733,6 +4234,10 @@ function loadRun(){
     seed,time,battleAge,pitch,combo,comboEnd,xp,bankXP,skillPoints,upgrades,slot,invSlot,
     weaponSlots,bag,charges,buffs,itemWait,turret,armed,selectedSteel,drops}=s)
  currentStage=difficulty(wave)
+ if(s.residents){
+  residents.splice(0,residents.length,...s.residents)
+  for(const shot of s.streetShots)streetShots.push({...shot,p:byId(shot.p)})
+ }
  s.fighters.forEach((state,i)=>{
   // Keep a saved aerial crossing at the same point when its cadence changes.
   const v=state.vault
@@ -3740,8 +4245,7 @@ function loadRun(){
    const old=s.cutDelay||.56,steps=v.climb+v.crossings
    v.age=min(v.age/old,steps)*enemyCutDelay+max(0,v.age-steps*old)
   }
-  if(state.cut)state.cut.hits=new Set(state.cut.hits.filter(id=>id<actors.length).map(byId))
-  delete state.rust;delete state.rustTick;delete state.rustFrom
+  if(state.cut)state.cut.hits=new Set(state.cut.hits.map(byId))
   // Retune existing fights once, keeping each surviving enemy's health percentage.
   if(i&&!state.dead){
    const maximum=enemyHP(state)
@@ -3755,6 +4259,7 @@ function loadRun(){
  for(const shot of s.spears)spears.push({...shot,p:actors[shot.p]})
  props.forEach((o,i)=>o.hp=s.coverHP[i])
  refresh();release()
+ populateStreets(!!s.residents)
  checkLoadout()
  if(!winner){
   const live=active()
@@ -3790,8 +4295,12 @@ $('mapPicker').value=String(firstMap)
 addEventListener('resize',()=>{resize();if(mode==='pause'||mode==='end')render(time)})
 resize();$('hud').hidden=true
 if(!loadRun()){roundReset();drawMenu()}
-let last=performance.now()
+let last=performance.now(),meterAt=last,frames=0
 function loop(now){
+ if(mode==='play'){
+  frames++
+  if(now-meterAt>=800){$('frameRate').textContent=round(1000*frames/(now-meterAt))+' FPS';frames=0;meterAt=now}
+ }else{frames=0;meterAt=now}
  pace(now-last)
  let dt=clamp((now-last)/1000,0,.08);last=now
  while(dt>0&&mode==='play'){let part=min(dt,1/60);step(part);dt-=part}
