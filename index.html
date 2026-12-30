@@ -1313,7 +1313,7 @@ let battleAge=0,combo=0,comboEnd=0,hurtAngle=0,hurtTimer=0,settle=0
 let mode='ready',pitch=.016,time=0,notice=0,flash=0,hitTime=0,held=false,guard=false,free=false,started=false
 function say(msg,d=1.8){$('notice').textContent=msg;notice=d}
 function reset(p){
- Object.assign(p,{pulseUntil:0,rust:0,rustTick:0,rustFrom:-1,stride:0,poseYaw:null,poseTilt:0,airPose:0,landing:0,sprint:0,drawLift:0,roofId:-1,previousRoof:-1,vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
+ Object.assign(p,{handSeconds:0,pulseUntil:0,rust:0,rustTick:0,rustFrom:-1,stride:0,poseYaw:null,poseTilt:0,airPose:0,landing:0,sprint:0,drawLift:0,roofId:-1,previousRoof:-1,vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
 }
 function spawn(team,kind){
  let id=actors.length,p={id,team,startX:0,startZ:team?23:-23,kind,name:names[id],kos:0,losses:0}
@@ -1431,6 +1431,10 @@ function damage(p,n,from){
   hitTime=.15;combo=time<comboEnd?combo+1:1;comboEnd=time+1.17
   if(n>=4)sound('hit')
  }
+ loseHealth(p,n,from)
+}
+// Self-drain shares defeat and respawn rules without generating an attacker or hit indicator.
+function loseHealth(p,n,from){
  p.hp=max(0,p.hp-n)
  if(OW&&p.boss)realm.hp[p.n]=p.hp
  if(n>=4)effect(p,shirt(p),.37)
@@ -1571,7 +1575,7 @@ const steelKit=[
  ['Katana',0x6af8f3,'Aim up and click to launch. Chain cuts in midair to reach rooftops.'],
  ['Spear',0x97fc59,'Tap left click to jab. Hold to aim, then release to throw.'],
  ['Mace',0xffbd45,'Tap Space up to five times. Land to slam, or click in the air to dive.'],
- ['Bloody Hand',0xff5167,'Hold left click to lift an enemy or civilian. Aim and release to throw.']
+ ['Bloody Hand',0xff5167,'Hold left click to lift. Release to throw. Civilians flee. Costs 1 HP per second.']
 ]
 // The relic lives outside the run so a reset cannot take it away.
 const handKey='riftfire.relic.bloody-hand.v1'
@@ -1625,7 +1629,7 @@ function handPanel(){
  const owned=handRank===2,ready=handRank===1,on=armed&&selectedSteel===3
  $('relic').hidden=tab!==3&&!ready
  $('handStatus').textContent=(handGift?(alreadyClaimed?'ALREADY UNLOCKED':'CLAIMED'):owned?'UNLOCKED':ready?'REWARD READY':'SPECIAL  /  LOCKED')+'　 ·　 8'
- $('handInfo').textContent=owned?'Hold left click to lift an enemy or civilian. Aim and release to throw.':ready?'Map cleared. Claim your reward to use it in both modes.':'Eliminate every civilian on one map.  '+civilCount+' / '+(civilTotal||crowdSize)
+ $('handInfo').textContent=owned?steelKit[3][2]:ready?'Map cleared. Claim your reward to use it in both modes.':'Eliminate every civilian on one map.  '+civilCount+' / '+(civilTotal||crowdSize)
  if(handGift&&handStored)$('handInfo').textContent='Saved in this browser. Press 8 to equip. '+$('handInfo').textContent
  if(!handStored)$('handInfo').textContent+='  Storage off · session only.'
  $('handClaim').hidden=!handRank
@@ -1776,6 +1780,18 @@ function moveGripped(a,delta,flying){
   if(flying&&y<=g)return 'ground'
  }
  return null
+}
+function handDrawn(){
+ return mode==='play'&&!ride&&!player.dead&&armed&&player.steel===3
+}
+function drainHand(dt){
+ if(!handDrawn()||winner)return
+ // Save partial seconds across weapon swaps. Each client pays for its own hand.
+ player.handSeconds=(player.handSeconds||0)+dt
+ if(player.handSeconds>=1-1e-9){
+  player.handSeconds=max(0,player.handSeconds-1)
+  loseHealth(player,1,player)
+ }
 }
 function stepGrips(dt){
  handCool=max(0,handCool-dt);handCast=max(0,handCast-dt)
@@ -2660,6 +2676,28 @@ function runFrom(c,p){
  c.routeSign=0;c.state='flee';c.pauseUntil=0;c.blockedFor=0;c.wind=0;c.target=-1;c.until=time+5+c.id%4
  c.dir=atan2(c.x-p.x,c.z-p.z)+(c.id%3-1)*.24
 }
+// The host steers the crowd. Stagger turns so pedestrians retain their own routes around obstacles.
+function fleeHand(c,casters){
+ if(c.state==='flee'&&c.handTurn>time)return
+ let nearest=casters[0],best=Infinity
+ for(const q of casters){
+  const d=(c.x-q.x)**2+(c.z-q.z)**2
+  if(d<best){best=d;nearest=q}
+ }
+ if(c.state!=='flee'||!c.handTurn){
+  runFrom(c,nearest)
+  c.idleDt=0
+ }
+ c.until=time+1.2+crowdNoise(c.id,321)
+ c.handTurn=time+.22+.21*crowdNoise(c.id,322)
+ if(c.handDetour>time&&best>9)return
+ const angle=atan2(c.x-nearest.x,c.z-nearest.z)+(crowdNoise(c.id,323)-.5)*.78
+ // Turn along the edge of the district rather than running straight back toward the caster.
+ const dx=sin(angle),dz=cos(angle),side=c.id%2?1:-1
+ if(abs(c.x)>190&&c.x*dx>0)c.dir=atan2(-Math.sign(c.x)*.28,abs(c.z)>184?-Math.sign(c.z):abs(dz)>.2?dz:side)
+ else if(abs(c.z)>190&&c.z*dz>0)c.dir=atan2(abs(c.x)>184?-Math.sign(c.x):abs(dx)>.2?dx:side,-Math.sign(c.z)*.28)
+ else c.dir=angle
+}
 function witnessFire(shooter){
  if(realm.role==='guest'||shooter===player&&buffs.veil)return
  let responders=residents.filter(c=>c.target===shooter.id&&(c.state==='ready'||fighting(c))).length
@@ -2810,6 +2848,7 @@ function walkStreet(c,a,speed,dt){
   c.blockedFor=(c.blockedFor||0)+dt
   if(c.blockedFor>.11+.19*crowdNoise(c.id,193)){
    c.dir=a;streetTurn(c,true)
+   if(c.handTurn)c.handDetour=time+.65
    if(fighting(c))c.dodge=time+.55
   }
  }else c.blockedFor=0
@@ -2868,6 +2907,8 @@ function tumble(c,dt){
 }
 function streetLife(dt){
  if(realm.role==='guest')return animateStreet(dt)
+ const viewers=party().filter(q=>!q.dead)
+ const casters=viewers.filter(q=>q===player?handDrawn():q.blade===3)
  for(let i=streetShots.length-1;i>=0;i--){
   const s=streetShots[i],hit=flySpear(s,dt)
   if(hit||s.age>2.2){
@@ -2881,10 +2922,13 @@ function streetLife(dt){
  for(const c of residents){
   if(c.dead){if(time-c.downAt<1.6)tumble(c,dt);continue}
   if(winner)continue
-  if(c.state==='walk'&&!c.vy&&(c.x-player.x)**2+(c.z-player.z)**2>116*116){
+  if(casters.length)fleeHand(c,casters)
+  else if(c.handTurn)c.handTurn=c.handDetour=0
+  // Keep full movement updates near every player, including co-op guests.
+  if((c.state==='walk'||c.handTurn)&&!c.vy&&!c.fire&&!c.stun&&!grips.has(c)&&viewers.every(q=>(c.x-q.x)**2+(c.z-q.z)**2>116*116)){
    c.idleDt+=dt
    if(time<c.nextWalk)continue
-   c.nextWalk=time+.18+.09*crowdNoise(c.id,81)
+   c.nextWalk=time+(c.handTurn?.08:.18)+.07*crowdNoise(c.id,81)
   }
   for(const f of ['slow','fire','stun','recoil'])if(c[f])c[f]=max(0,c[f]-dt)
   if(c.fire)damage(c,c.dot*dt,player);else c.dot=0
@@ -2896,8 +2940,8 @@ function streetLife(dt){
   if(c.state==='walk'||c.state==='flee'){
    if(c.state==='flee'&&time>=c.until){c.state='walk';c.turnAt=0}
    if(c.state==='walk')c.dir=sidewalk(c)
-   else if(max(abs(c.x),abs(c.z))>190)c.dir=atan2(-c.x,-c.z)
-   walkStreet(c,c.dir,factor*c.pace*(c.state==='flee'?(mapId===3?3.55:6.3):mapId===3?.84:1.42),c.state==='walk'&&c.idleDt?c.idleDt:dt)
+   else if(!c.handTurn&&max(abs(c.x),abs(c.z))>190)c.dir=atan2(-c.x,-c.z)
+   walkStreet(c,c.dir,factor*c.pace*(c.state==='flee'?(mapId===3?3.55:6.3):mapId===3?.84:1.42),c.idleDt||dt)
    c.idleDt=0
    continue
   }
@@ -2934,6 +2978,8 @@ function step(dt){
  if(winner){finishRound();return}
  if(OW)worldUpdate(dt)
  else if(realm.role!=='solo'&&!squadStep(dt))return
+ drainHand(dt)
+ if(winner){finishRound();return}
  for(let key of Object.keys(buffs))buffs[key]=max(0,buffs[key]-dt)
  itemWait=max(0,itemWait-dt);impact=max(0,impact-dt)
  for(let i=drops.length-1;i>=0;i--){
@@ -4442,6 +4488,7 @@ function hud(){
  html('enemyBar',boss?'WARDEN　·　'+stance.toUpperCase()+'　'+Math.ceil(boss.hp)+'<div><i style="width:'+100*boss.hp/boss.max+'%"></i></div>':'')
  html('quick',bag.map((id,j)=>'<div class="'+(charges[id]?'':'out')+'"><b>'+itemKeys[j]+'　×'+charges[id]+'</b>'+items[id][0]+'</div>').join('')+'<div class="'+(armed?'drawn':'')+'"><b>F</b>'+steelKit[selectedSteel][0]+'</div>')
  let buffsOn=Object.keys(buffs).filter(b=>buffs[b]).map(b=>b.toUpperCase()+' '+Math.ceil(buffs[b])+'s')
+ if(handDrawn())buffsOn.push('<span style="color:#ff8194">BLOODY HAND · −1 HP/s</span>')
  if(p.rust>0)buffsOn.push('<span style="color:#ffab61">RUST · '+p.rust+' ticks</span>')
  if(p.slow>0&&p.pulseUntil>time)buffsOn.push('PULSE SLOW '+(p.pulseUntil-time).toFixed(1)+'s')
  if(turret)buffsOn.push('TURRET '+Math.ceil(turret.life)+'s')
@@ -5695,7 +5742,7 @@ function netStatus(s){
 }
 function posePacket(){
  return {t:'pose',seat:realm.id,seq:realm.seq,joined:OW||!!realm.joined,veil:!!buffs.veil,f:realm.floor,x:player.x,y:player.y,z:player.z,yaw:player.yaw,
-  tilt:pitch,car:ride?.id??-1,v:ride?.speed??0,gun:player.kind,hp:player.hp,max:player.max,shield:shielded(player),blade:armed?player.steel:-1}
+  tilt:pitch,car:ride?.id??-1,v:ride?.speed??0,gun:player.kind,hp:player.hp,max:player.max,shield:shielded(player),blade:armed&&mode==='play'&&!ride?player.steel:-1}
 }
 function readPose(m,seat){
  if(!m||!goodSeat(seat)||seat===realm.id||m.f!==realm.floor||!netOK(m.x,-244,244)||!netOK(m.z,-244,244)||
