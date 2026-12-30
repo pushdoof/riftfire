@@ -5174,6 +5174,10 @@ const netOK=(x,a,b)=>Number.isFinite(x)&&x>=a&&x<=b
 const goodSeat=n=>Number.isInteger(n)&&n>=0&&n<4
 // Campaign co-op. The host owns the roster, level transitions and checkpoint.
 // Joining borrows the local loadout without writing over the guest's solo run.
+function squadCount(){
+ const n=realm.role==='host'?1+realm.links.size:realm.roomSeats||1
+ $('kicker').textContent='CAMPAIGN　 /　 CO-OP　 ·　 '+n+' OF 4'
+}
 function squadMenu(){
  const guest=realm.role==='guest',solo=realm.role==='solo'
  $('roomBox').hidden=false;$('destinations').hidden=true
@@ -5185,7 +5189,7 @@ function squadMenu(){
  $('resume').disabled=guest&&(!realm.ready||!realm.live)
  if(solo)return
  $('newRun').hidden=true
- $('kicker').textContent='CAMPAIGN　 /　 CO-OP　 ·　 '+(1+(guest?realm.mates.size:realm.links.size))+' OF 4'
+ squadCount()
  if(guest){
   $('mapControls').hidden=true
   $('heading').innerHTML='CO<span>-OP</span>'
@@ -5270,6 +5274,9 @@ function readCampaign(m){
     !Array.isArray(m.actors)||!Array.isArray(m.seats)||!Array.isArray(m.hp)||m.hp.length!==difficulty(m.w)[1]||
     !m.hp.every(h=>Number.isFinite(h)&&h>=0)||!Array.isArray(m.cover)||![null,'lost','clear'].includes(m.end)||
     !Number.isSafeInteger(m.score)||m.score<0)return
+ // Lobby membership is authoritative even before a player sends a pose.
+ const count=new Set(m.seats.filter(goodSeat)).size
+ if(count!==realm.roomSeats){realm.roomSeats=count;squadCount()}
  const fresh=realm.seq!==m.seq||mapId!==m.map||wave!==m.w,wasLive=realm.live
  if(fresh){
   realm.seq=m.seq;realm.joined=false;realm.mates.clear()
@@ -5449,7 +5456,7 @@ function receive(m,seat){
  if(!m||typeof m!=='object')return
  const host=realm.role==='host'
  if(!host&&m.t==='welcome'&&goodSeat(m.seat)){
-  realm.id=m.seat;realm.ready=true;realm.seq=-1
+  realm.id=m.seat;realm.ready=true;realm.seq=-1;realm.roomSeats=2
   for(const c of residents){c.dead=1;c.downAt=-5;c.net=null}
   realm.joined=false;netStatus('Connected · '+seatNames[m.seat]+(OW?' · PvP on':' · Campaign co-op'));drawMenu();return
  }
@@ -5562,7 +5569,7 @@ function dispatchLink(c,host){
   if(realm.links.get(slot)!==c)return
   realm.links.delete(slot);realm.mates.delete(slot)
   for(const c of fleet)if(c.owner===slot){c.owner=-1;c.speed=0}
-  if(!host){realm.ready=false;realm.live=false;realm.mates.clear();openMenu();netStatus('Host disconnected · Leave room to return to solo')}
+  if(!host){realm.ready=false;realm.live=false;realm.roomSeats=1;realm.mates.clear();openMenu();netStatus('Host disconnected · Leave room to return to solo')}
   else{netStatus(seatNames[slot]+' left');checkSquad()}
  })
  c.on('error',()=>netStatus('Connection interrupted · Try reconnecting'))
