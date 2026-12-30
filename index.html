@@ -1353,7 +1353,7 @@ const steelKit=[
 const spears=[]
 let armed=false,selectedSteel=0,impact=0
 const maceLevel=15,sniperLevel=7
-const cutRankCap=5,enemyCutDelay=.56
+const cutRankCap=5,enemyCutDelay=.8
 const katanaDelay=()=>(.94-.10*min(cutRankCap,upgrades[6]))
 // The loadout menu after a win equips gear for the upcoming level.
 const gearLevel=()=>wave+1+(winner==='clear'?1:0)
@@ -1410,7 +1410,7 @@ function strike(p,alternate=false){
   const climbing=user||!!p.vault
   p.steelWait[0]=user?katanaDelay():enemyCutDelay
   // Capture the camera direction on press, even if the player turns during the cut.
-  p.cut={dir,hits:new Set(),left:.29,speed:climbing?30:21,reach:3.45+bonus}
+  p.cut={dir,hits:new Set(),left:.29,speed:user?30:climbing?21:15,reach:3.45+bonus}
   p.vy=dir[1]*(climbing?20:13)+4.6
   p.vx=p.vz=0
  }else if(k===1&&alternate){
@@ -1799,14 +1799,21 @@ function perch(roof,point){
  const x=roof.x+(point.x>roof.x?w:-w),z=roof.z+(point.z>roof.z?d:-d)
  return {x,y:roof.h,z}
 }
+// A recessed corner on the south avenue has a solid building between the
+// player and the patrol loop, with an open street to the left.
+const entry={x:16,z:-175,yaw:-1.04}
+function safeStartSite(q){
+ const distance=dist(q,player)
+ return distance>=72&&(distance>115||!visible(q,player))
+}
 function placeOnRoof(p,placed){
  let best=Infinity,target
  for(let i=0;i<roofs.length;i++){
   const r=roofs[i]
   if(max(abs(r.x),abs(r.z))>160)continue
   const q=perch(r,p)
-  const score=dist(q,p)+q.y*.18+(dist(q,player)<26?90:0)
-  if(score>=best||blocked(q.x,q.z,q.y,.45)||placed.some(a=>a!==p&&a.roofId===i))continue
+  const score=dist(q,p)+q.y*.18
+  if(score>=best||blocked(q.x,q.z,q.y,.45)||placed.some(a=>a!==p&&a.roofId===i)||!safeStartSite(q))continue
   best=score;target=q;p.roofId=i
  }
  Object.assign(p,target,{vy:0,vault:null,cut:null,swing:0,route:null})
@@ -1864,7 +1871,7 @@ function crossRoofs(p,dt){
  p.y=max(v.y,v.top-11*drop*drop);p.vy=-22*drop
  if(p.y>v.y)return
  p.vy=0;p.previousRoof=p.roofId;p.roofId=v.roofId;p.vault=null
- p.travelAt=time+(p.state==='alert'?1.65:1.15)+p.id%4*.26
+ p.travelAt=time+(p.state==='alert'?2.65:2.15)+p.id%4*.26
  if(v.reason==='travel')p.next=(p.next+1)%patrol.length
 }
 // Commit to a landing point, never a live reference to a hidden player.
@@ -1930,7 +1937,7 @@ function guideVault(p,dt){
   v.launched=true
   return
  }
- if(d>.08)steer(p,v,dt,10)
+ if(d>.08)steer(p,v,dt,p.boss?10:7.5)
 }
 function highTarget(p,e){
  return e.y>p.y+4&&dist(p,e)<26
@@ -1948,7 +1955,7 @@ function ai(p,dt){
   }else{guideVault(p,dt);return}
  }
  if(p.swing>0)return
- const speed=stage()[4]*(p.slow?.38:1)*(p.gear===8?1.4:1)*(p.boss?1.04+.18*wave/(wave+8):1)
+ const speed=stage()[4]*(p.slow?.38:1)*(p.gear===8?1.4:1)*(p.boss?1.04+.18*wave/(wave+8):p.steel===0?.8:1)
  if(p.boss&&p.hp<p.max*.5&&!p.phase){
   p.phase=1;effect(p,gold,4);say('Warden enraged · Faster bursts',1.8)
  }
@@ -2021,7 +2028,8 @@ function deployEnemies(){
   const steps=Math.ceil(dist(a,b)/14)
   for(let j=0;j<steps;j++){
    const x=blend(a.x,b.x,j/steps),z=blend(a.z,b.z,j/steps)
-   if(!blocked(x,z,undefined,.65))sites.push({x,z,next})
+   const q={x,z,y:altitude(x,z),next}
+   if(!blocked(x,z,q.y,.65)&&safeStartSite(q))sites.push(q)
   }
  }
  const placed=active()
@@ -2076,10 +2084,10 @@ function roundReset(){
  feed.length=shots.length=fx.length=0
  for(let o of props)o.hp=o.durability||(o.kind==='crate'?44:105)
  refresh();pitch=[.125,.11,.21,.135,.175][mapId];itemWait=impact=0;cancelSpear();spears.length=0;buffs={};turret=null
- spawned=takedowns=0;player.startX=0;player.startZ=-region.pitch*1.12
+ spawned=takedowns=0;player.startX=entry.x;player.startZ=entry.z
  if(selectedSteel===2&&!maceReady()){selectedSteel=0;armed=false}
  checkLoadout()
- player.kind=weaponSlots[slot];reset(player);player.steel=selectedSteel;player.hp=player.max=hpMax()
+ player.kind=weaponSlots[slot];reset(player);player.yaw=entry.yaw;player.steel=selectedSteel;player.hp=player.max=hpMax()
  for(let a of actors.slice(1))a.dead=1
  charges=items.map(a=>a[2]+upgrades[4])
  deployEnemies()
@@ -3047,7 +3055,7 @@ function saveNote(message,problem=false){
 }
 function snapshot(){
  return JSON.stringify({
-  version:2,wave,mapId,firstMap,plannedMap,shuffleMaps,winner,
+  version:2,cutDelay:enemyCutDelay,wave,mapId,firstMap,plannedMap,shuffleMaps,winner,
   spawned,takedowns,seed,time,battleAge,pitch,combo,comboEnd,
   xp,bankXP,skillPoints,upgrades,slot,invSlot,weaponSlots,bag,charges,buffs,
   itemWait,turret,armed,selectedSteel,drops,
@@ -3147,7 +3155,8 @@ function loadRun(){
      p.steelWait[0]=min(enemyCutDelay,p.steelWait[0])
     }
     if(s.mapId!==4){
-     let x=0,z=-region.pitch*1.12
+     let x=entry.x,z=entry.z
+     if(!p.team)p.yaw=entry.yaw
      if(p.team){
       const q=patrol[p.next]
       x=q.x;z=q.z
@@ -3172,6 +3181,12 @@ function loadRun(){
     weaponSlots,bag,charges,buffs,itemWait,turret,armed,selectedSteel,drops}=s)
  currentStage=difficulty(wave)
  s.fighters.forEach((state,i)=>{
+  // Keep a saved aerial crossing at the same point when its cadence changes.
+  const v=state.vault
+  if(v?.roofId!=null&&s.cutDelay!==enemyCutDelay){
+   const old=s.cutDelay||.56,steps=v.climb+v.crossings
+   v.age=min(v.age/old,steps)*enemyCutDelay+max(0,v.age-steps*old)
+  }
   if(state.cut)state.cut.hits=new Set(state.cut.hits.map(id=>actors[id]))
   // Retune existing fights once, keeping each surviving enemy's health percentage.
   if(i&&!state.dead){
