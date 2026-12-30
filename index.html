@@ -764,7 +764,7 @@ register(12,[glass])
 function outpost(x,z,y){
  const id=mapId,neon=region.accent,body=[0xc39a80,0xc4764e,0xd7e1e7,0xb83d2d,0x383444][id]
  let levels=[2,2,2,3,5][id]+floor(rand()*2),h=levels*4
- solid.push({x,z,w:4.05,d:4.05,base:y-.6,h:y+h+.6})
+ solid.push({x,z,w:4.05,d:4.05,base:y-.6,h:y+h+.6,roof:true})
  group(x,y,z,0,0,0,()=>{
   box(0,h/2-.25,0,8,h+.5,8,body)
   for(let j=0;j<levels;j++){
@@ -873,7 +873,7 @@ function highrise(x,z,kind,outer){
  if(x===-20&&z===-40){floors=13;key=3;trim=0xff4385}
  if(x===20&&z===-40){floors=21;key=0;trim=0x16e8ef}
  let h=floors*3.6
- solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h})
+ solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.58,roof:true})
  group(x,y,z,0,0,0,()=>{
   let stepBack=floors>=16&&rand()<.72,top=stepBack?h-18:h
   box(0,top/2-5,0,w,top+10,d,paint)
@@ -1318,8 +1318,8 @@ function trooper(p,t){
    }
    box(0,1.16,.203,.195,.247,.042,ink)
    box(0,1.24,.228,.15,.024,.017,c,1.84)
-   if(p.swing||p.airHammer||p.cut)enemySteel(p)
-   else group(.148,1.401,.463-p.kick*.042,0,-p.tilt+(p.load?.47:0),0,()=>receiver(k,p.kick,0,false,p.kind))
+   if(p.swing||p.airHammer||p.cut||p.vault)enemySteel(p)
+   else group(.148,1.401,.463-p.kick*.042,0,-p.tilt+(p.load?.47:.7*sin(PI*p.swap/.29)),0,()=>receiver(k,p.kick,0,false,p.kind))
    if(p.elite||p.boss)for(let side of [-1,1]){
     box(side*.34,1.435,0,.231,.187,.31,p.boss?gold:0x573985)
     box(side*.34,1.45,.16,.188,.032,.021,0xffdb71,1.96)
@@ -1414,7 +1414,7 @@ function pickOtherMap(previous){
 const roles=['Ranger','Runner','Vanguard','Sentry']
 let drops=[]
 let wave=0,spawned=0,takedowns=0,xp=0,bankXP=0,winner=null,upgrades=Array(6).fill(0),skillPoints=0,tab=0,slot=0,invSlot=0
-let weaponSlots=[0,5,10,15],bag=[0,1,2,3],charges=[],buffs={},turret=null,itemWait=0
+let weaponSlots=[0,5,10,12],bag=[0,1,2,3],charges=[],buffs={},turret=null,itemWait=0
 const level=()=>1+floor(xp/150),stage=()=>currentStage,hpMax=()=>240+upgrades[0]*40+(level()-1)*6
 const active=()=>actors.slice(1).filter(a=>!a.dead)
 const hostile=(a,b)=>a.team!==b.team
@@ -1426,7 +1426,7 @@ let battleAge=0,combo=0,comboEnd=0,hurtAngle=0,hurtTimer=0,settle=0
 let mode='ready',pitch=.016,time=0,notice=0,flash=0,hitTime=0,held=false,guard=false,free=false,started=false
 function say(msg,d=1.8){$('notice').textContent=msg;notice=d}
 function reset(p){
- Object.assign(p,{steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
+ Object.assign(p,{vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
 }
 function spawn(team,kind){
  let id=actors.length,p={id,team,startX:0,startZ:team?23:-23,kind,name:names[id],kos:0,losses:0}
@@ -1435,7 +1435,7 @@ function spawn(team,kind){
 const player=spawn(0,0)
 for(let i=0;i<guns.length;i++)spawn(1,i%4).dead=1
 function choose(i){
- if(i<0||i>3||player.airHammer||player.cut)return
+ if(i<0||i>3||player.airHammer||player.cut||gunLocked(weaponSlots[i]))return
  cancelSpear()
  if(armed){armed=false;held=guard=false;player.swap=.24;player.swing=0}
  slot=i
@@ -1444,7 +1444,7 @@ function choose(i){
   if(mode==='play')sound('swap')
  }
 }
-let obstacles=[],dirty=true,revision=0
+let roofs=[],obstacles=[],dirty=true,revision=0
 function refresh(){obstacles=solid.concat(props.filter(o=>o.hp>0));indexObstacles();dirty=true;revision++}
 function inside(x,z,o,r){return abs(x-o.x)<o.w+r&&abs(z-o.z)<o.d+r}
 let cells=new Map()
@@ -1674,15 +1674,26 @@ function useItem(j){
 }
 // All fighters use the same swept strikes, projectiles and landing checks.
 const steelKit=[
- ['Katana',0x6af8f3,'Left click to cut diagonally and fly toward the crosshair.'],
+ ['Katana',0x6af8f3,'Aim up and click to launch. Chain cuts in midair to reach rooftops.'],
  ['Spear',0x97fc59,'Tap left click to jab. Hold to aim, then release to throw.'],
  ['Mace',0xffbd45,'Tap Space up to five times. Land to slam, or click in the air to dive.']
 ]
 const spears=[]
 let armed=false,selectedSteel=0,impact=0
-const maceLevel=15
+const maceLevel=15,sniperLevel=7
 // The loadout menu after a win equips gear for the upcoming level.
-const maceReady=()=>wave+1+(winner==='clear'?1:0)>=maceLevel
+const gearLevel=()=>wave+1+(winner==='clear'?1:0)
+const maceReady=()=>gearLevel()>=maceLevel
+const gunLocked=id=>id%4===3&&gearLevel()<sniperLevel
+function checkLoadout(){
+ // Early saves and restarts can have a sniper equipped in any slot.
+ for(let i=0;i<weaponSlots.length;i++){
+  if(gunLocked(weaponSlots[i]))weaponSlots[i]=[12,0,5,10,4,8,16].find(id=>!weaponSlots.includes(id))
+ }
+ if(gunLocked(player.kind)){
+  player.kind=weaponSlots[slot];player.load=player.swap=player.aim=player.kick=settle=0
+ }
+}
 function equipSteel(id){
  if(id===2&&!maceReady()){if(mode==='play')say('Mace unlocks at level '+maceLevel);return}
  if(player.airHammer||player.cut||id<0||id>2)return
@@ -1722,10 +1733,11 @@ function strike(p,alternate=false){
  const bonus=user?min(3,upgrades[3]):0
  if(k===0){
   swing(p,'cut',.43)
-  p.steelWait[0]=user?.94:2.5
+  const climbing=user||!!p.vault
+  p.steelWait[0]=climbing?.94:2.5
   // Capture the camera direction on press, even if the player turns during the cut.
-  p.cut={dir,hits:new Set(),left:.29,speed:user?30:21,reach:3.45+bonus}
-  p.vy=dir[1]*(user?20:13)+4.6
+  p.cut={dir,hits:new Set(),left:.29,speed:climbing?30:21,reach:3.45+bonus}
+  p.vy=dir[1]*(climbing?20:13)+4.6
   p.vx=p.vz=0
  }else if(k===1&&alternate){
   swing(p,'throw',.43);p.steelWait[1]=user?2.6:4.5;p.returnTime=p.steelWait[1]
@@ -1737,7 +1749,7 @@ function strike(p,alternate=false){
   sweep(p,dir,(poke?5.8:3.35)+bonus,poke?.91:.28,user?(poke?108:144):(poke?54:78),new Set())
  }
  if(user){hearShot();p.aim=0}
- sound('zap',k===1?1:2,user?.47:.2)
+ if(user||range(p,player)<44)sound('zap',k===1?1:2,user?.47:.2)
 }
 // The predictor and the live spear use the same release point and gravity.
 const spearGravity=32,holdMs=165
@@ -1814,7 +1826,14 @@ function aerialCut(p,dt){
  const cut=p.cut,u=min(dt,cut.left),[x,y,z]=cut.dir
  const slice=()=>sweep(p,cut.dir,cut.reach,.28,p===player?152:66,cut.hits)
  slice()
- move(p,x*cut.speed*u,z*cut.speed*u)
+ let stepSize=cut.speed*u
+ if(p.vault)stepSize=min(stepSize,dist(p,p.vault)/max(.001,hypot(x,z)))
+ move(p,x*stepSize,z*stepSize)
+ if(p!==player&&range(p,player)<75){
+  const at=[p.x,p.y+.96,p.z]
+  if(cut.tail)shots.push({a:cut.tail,b:at,t:.098,c:steelKit[0][1],r:.065})
+  cut.tail=at
+ }
  slice()
  if((cut.left-=dt)<=0)p.cut=null
 }
@@ -1868,13 +1887,51 @@ function landHammer(p){
  if(user){impact=.28;hearShot();say('SLAM · '+drop.toFixed(1)+' m · ×'+multiplier.toFixed(1)+' · '+power+' DMG',1.4)}
  else if(dist(p,player)<radius+2)impact=.16
 }
+// Pick a chassis by distance, then a variant to counter the visible threat.
+// Cycle within that chassis before repeating, keeping each magazine independent.
+function wardenGun(p,d,e){
+ if(p.swap||p.delay>0)return
+ const mobile=hypot(player.vx,player.vz)>7||player.cut||player.airHammer
+ const k=d>42||d>26&&e.y-p.y>6?3:d<9?2:d<21?1:0
+ // Keep a short commitment window when the player crosses a range boundary.
+ if(p.gunCycle&&time<p.switchAt)return
+ if(p.gunCycle&&time<p.gunAt&&p.kind%4===k&&p.ammo[p.kind])return
+ if(!p.gunCycle)p.gunCycle=[0,0,0,0]
+ const preferred=turret&&range(e,turret)<10?3:mobile?2:player.aim>.5?4:player.hp<player.max*.35?1:player.load||armed?5:0
+ let used=p.gunCycle[k],id=-1
+ for(let pass=0;pass<2&&id<0;pass++){
+  for(let j=0;j<lines.length;j++){
+   const family=(preferred+j)%lines.length,gun=family*4+k
+   if(!(used&(1<<family))&&p.ammo[gun]>0){id=gun;break}
+  }
+  if(id<0)used=0
+ }
+ if(id<0)id=k+preferred*4
+ p.gunCycle[k]=used|(1<<guns[id].family)
+ p.gunAt=time+(p.phase?2.1:3);p.switchAt=time+.85
+ if(p.kind!==id){
+  p.kind=id;p.load=p.kick=0;p.swap=.29
+ }
+ if(!p.ammo[id])reload(p)
+}
+function wardenMelee(p,d,e){
+ if(p.meleeAt>time||p.stun||p.delay>0||p.swap||abs(e.y-p.y)>6)return false
+ const fast=hypot(player.vx,player.vz)>7
+ if(d<=9&&!p.steelWait[0]&&(fast||p.leapWait>0))p.steel=0
+ else if(d<=24&&!p.steelWait[1]&&(d<5.2||!p.tossWait)&&(d>14||player.aim>.5||p.leapWait>0))p.steel=1
+ else if(!p.steelWait[2]&&(d<3.1||!p.leapWait&&d<=33))p.steel=2
+ else return false
+ p.meleeAt=time+(p.phase?1.8:2.6)
+ return true
+}
 function meleeAI(p,d,angle,e,dt){
+ if(p.boss&&!wardenMelee(p,d,e))return false
  if(p.delay>0||p.stun||p.swing||p.steelWait[p.steel]>0)return false
  p.yaw=angle;p.tilt=atan2(e.y-p.y-.56,max(.1,dist(e,p)))
  if(p.steel===2&&p.leapWait<=0&&d<=(p.boss?33:13)){
   startLeap(p,e);return true
  }
- if(d<[7,5.2,3.1][p.steel]){strike(p);return true}
+ if(d<[p.boss?9.1:7,5.2,3.1][p.steel]){strike(p);return true}
  if(p.steel===1&&d<25&&p.tossWait<=0){
   strike(p,true);p.tossWait=6
   return true
@@ -1898,7 +1955,7 @@ function shotDirection(yaw,tilt,r,a){
 }
 function shoot(p){
  let slotId=p.kind,k=slotId%4,g=guns[slotId],user=p===player
- if(p.dead||p.attack>0||p.load||p.swap>0||winner||user&&armed)return
+ if(p.dead||p.attack>0||p.load||p.swap>0||winner||user&&(armed||gunLocked(slotId)))return
  if(p.ammo[slotId]<=0){reload(p);return}
  if(user?buffs.unlimited:p.gear===9)p.ammo[slotId]=g.size
  else p.ammo[slotId]--
@@ -1917,10 +1974,19 @@ function shoot(p){
   let power=g.power*(user?(1+.2*upgrades[1]+(level()-1)*.04)*(buffs.power?1.35:1):stage()[3]*(p.boss?1.08+.2*wave/(wave+4):1)*(p.gear===0?1.3:1))*clamp(1-(hit.len-g.range)/g.range*.56,.42,1)
   if(hit.target){
    if(user)statusHit(hit.target,g,power)
+   else if(p.boss&&g.family===1){player.fire=1.25;player.dot=max(player.dot,power*.12)}
+   else if(p.boss&&g.family===3&&turret&&range(player,turret)<10&&visible(player,turret)){
+    arc(player,turret,g.color);turret.life-=.8
+   }
    else if(g.family===2)hit.target.slow=max(hit.target.slow,.55)
    damage(hit.target,round(power*(hit.critical?(g.family===4?2.1:1.65):1)),p)
    critical||=hit.critical
   }else if(hit.cover?.hp)breakProp(hit.cover,g.power)
+  if(p.boss&&g.family===5&&!hit.target&&i===0&&hit.len<g.reach){
+   const blast={x:hit.end[0],y:hit.end[1],z:hit.end[2]}
+   effect(blast,g.color,2.6)
+   if(range(player,blast)<3&&visible(p,player))damage(player,round(power*.35),p)
+  }
   if(user&&g.family===5&&hit.len<g.reach){
    let center={x:hit.end[0],y:hit.end[1]-.8,z:hit.end[2]}
    for(let e of active())if(e!==hit.target&&dist(center,e)<4.8)damage(e,power*.65,p)
@@ -1998,7 +2064,7 @@ function reportShot(src,dir,hit,explosive){
  for(let p of guards){
   if(!threatened.some(q=>dist(p,q)<=squadRange))continue
   p.reportUntil=time+7
-  const source={x:src[0],z:src[2]}
+  const source={x:src[0],y:src[1]-1.7,z:src[2]}
   if(p.state==='alert'){
    p.focus=source
    // A fresh report can shorten the first reaction, never a weapon cooldown.
@@ -2008,6 +2074,12 @@ function reportShot(src,dir,hit,explosive){
  }
 }
 function travel(p,goal,dt,speed,turn){
+ // Ground-level lane tests cannot route a guard off the top of a building.
+ if(p.y>altitude(p.x,p.z)+2){
+  if(turn)p.yaw=atan2(goal.x-p.x,goal.z-p.z)
+  steer(p,goal,dt,max(6,speed))
+  return
+ }
  if(!p.route||dist(p,p.route)<.5||p.routeTime<=time){
   p.route=lane(p,goal)?goal:detour(p,goal);p.routeTime=time+.55
  }
@@ -2046,10 +2118,83 @@ function useEnemyGear(p,d,dt){
  }
  effect(p,guns[p.kind].color,id===6?4:1.4)
 }
+// Commit to a landing point, never a live reference to a hidden player.
+function roofLanding(p,roof){
+ const w=roof.w-1.25,d=roof.d-1.25
+ const x=clamp(p.x,roof.x-w,roof.x+w),z=clamp(p.z,roof.z-d,roof.z+d)
+ if(!blocked(x,z,roof.h,.5))return {x,z,y:roof.h}
+ // A rock or a second building can overlap part of a roof.
+ let best=null
+ for(const u of [-w,0,w])for(const v of [-d,0,d]){
+  const q={x:roof.x+u,z:roof.z+v,y:roof.h}
+  if(!blocked(q.x,q.z,q.y,.5)&&(!best||dist(p,q)<dist(p,best)))best=q
+ }
+ return best
+}
+function startVault(p,goal,reason){
+ if(p.steelWait[0]||p.stun||p.cut||p.swing||p.airHammer||p.vault)return false
+ const fleeing=reason==='escape',chasing=reason==='pursuit'
+ const gap=dist(p,goal)
+ if(!fleeing&&!chasing&&gap<13)return false
+ const angle=atan2(goal.x-p.x,goal.z-p.z)+(fleeing?PI:0)
+ const dx=sin(angle),dz=cos(angle)
+ let best=-Infinity,landing=null
+ for(const roof of roofs){
+  const rise=roof.h-p.y
+  if(rise<2||rise>58&&!chasing)continue
+  const target=chasing&&inside(goal.x,goal.z,roof,.3)
+  // Aim inside the near lip, clear of the rooftop's central housing.
+  if(abs(p.x-roof.x)>27+roof.w||abs(p.z-roof.z)>27+roof.d)continue
+  const spot=roofLanding(p,roof)
+  if(!spot)continue
+  const {x,z}=spot
+  const d=hypot(x-p.x,z-p.z),forward=dx*(x-p.x)+dz*(z-p.z)
+  if(chasing&&!target||d>27||!chasing&&(forward<d*(fleeing?.33:.54)||!fleeing&&d>gap+3))continue
+  const score=forward-.87*d-.13*rise
+  if(score>best){best=score;landing=spot}
+ }
+ if(!landing){
+  const length=fleeing?16:min(14,gap)
+  const x=p.x+dx*length,z=p.z+dz*length
+  landing={x,y:chasing?goal.y:altitude(x,z),z}
+ }
+ p.vault={...landing,reason,until:time+3+max(0,landing.y-p.y)/10}
+ p.route=null;p.steel=0
+ if(fleeing){p.retreatAt=time+13;investigate(p,{...goal},5)}
+ guideVault(p,0)
+ return true
+}
+function guideVault(p,dt){
+ const v=p.vault,d=dist(p,v),rise=v.y-p.y
+ if(time>=v.until||p.vy===0&&v.launched&&(d<.5||rise<=.1&&v.y<=altitude(v.x,v.z)+2)){
+  p.vault=null;p.route=null;p.travelAt=time+4+p.id%4
+  if(p.boss)p.meleeAt=time+1
+  return
+ }
+ if(p.stun)return
+ p.yaw=atan2(v.x-p.x,v.z-p.z)
+ // Recast while ascending tall facades. Steer onto the roof after clearing the lip.
+ if(!p.steelWait[0]&&!p.swing&&(!v.launched||rise>.2&&max(0,p.vy)**2/44<rise+1)){
+  p.tilt=rise>9?1.16:rise>3?.87:.51
+  strike(p)
+  v.launched=true
+  return
+ }
+ if(d>.08)steer(p,v,dt,10)
+}
+function highTarget(p,e){
+ return e.y>p.y+4&&dist(p,e)<26
+}
 function ai(p,dt){
  if(p.airHammer){guideLeap(p,dt);return}
- if(p.cut||p.swing>0)return
- const speed=stage()[4]*(p.slow?.38:1)*(p.gear===8?1.4:1)*(p.boss?1.04+.18*wave/(wave+8):1),k=p.kind%4
+ if(p.cut)return
+ if(p.vault){
+  if(p.vault.reason==='travel'&&p.y>=p.vault.y&&seesPlayer(p)){
+   p.vault=null;p.travelAt=time+4;p.route=null
+  }else{guideVault(p,dt);return}
+ }
+ if(p.swing>0)return
+ const speed=stage()[4]*(p.slow?.38:1)*(p.gear===8?1.4:1)*(p.boss?1.04+.18*wave/(wave+8):1)
  if(p.boss&&p.hp<p.max*.5&&!p.phase){
   p.phase=1;effect(p,gold,4);say('Warden enraged · Faster bursts',1.8)
  }
@@ -2061,6 +2206,9 @@ function ai(p,dt){
   if(p.stun)return
   p.tilt=0
   if(p.ammo[p.kind]<guns[p.kind].size*.45)reload(p)
+  const goal=p.state==='search'?p.focus:patrol[p.next]
+  if((p.boss||p.steel===0)&&p.state==='search'&&highTarget(p,goal)&&time>=p.travelAt&&startVault(p,goal,'pursuit'))return
+  if(!p.boss&&p.steel===0&&time>=p.travelAt&&p.vy===0&&startVault(p,goal,'travel'))return
   if(p.state==='search'){
    if(dist(p,p.focus)>.85)travel(p,p.focus,dt,speed*.85,true)
    else p.yaw+=dt*1.35
@@ -2080,8 +2228,14 @@ function ai(p,dt){
  // Copy the sighting so a guard cannot follow the player behind cover.
  const e=p.focus={x:player.x,y:player.y,z:player.z}
  let d=range(p,e),angle=atan2(e.x-p.x,e.z-p.z)
- if(p.delay<=0)useEnemyGear(p,d,dt)
+ if(p.delay<=0){
+  if(!p.boss&&p.steel===0&&p.hp<=p.max*.3&&time>=p.retreatAt&&startVault(p,e,'escape'))return
+  if((p.boss||p.steel===0)&&time>=p.travelAt&&highTarget(p,e)&&startVault(p,e,'pursuit'))return
+  if(p.boss)wardenGun(p,d,e)
+  useEnemyGear(p,d,dt)
+ }
  if(meleeAI(p,d,angle,e,dt))return
+ const k=p.kind%4
  let optimal=[16,10,6,24][k],dir=sin(time*1.7+p.id*3.2)>0?1:-1
  if(d>optimal*1.3)travel(p,e,dt,speed,false)
  else{
@@ -2090,7 +2244,7 @@ function ai(p,dt){
   p.walk=.46
  }
  p.yaw=atan2(e.x-p.x,e.z-p.z);p.tilt=atan2(e.y-p.y-.48,max(.1,dist(e,p)))
- if(d<=min(guns[p.kind].reach,[55,41,21,82][k])&&p.delay<=0&&!p.attack&&!p.load&&visible(p,e)){
+ if(d<=min(guns[p.kind].reach,[55,41,21,82][k])&&p.delay<=0&&!p.attack&&!p.load&&!p.swap&&visible(p,e)){
   shoot(p)
   if((k===0||k===1)&&p.ammo[p.kind]%5===0)p.delay=p.phase?.22:.38+rand()*.35
  }
@@ -2135,6 +2289,7 @@ function deployEnemy(p,index,spot){
  p.next=spot.next
  p.yaw=atan2(patrol[p.next].x-p.x,patrol[p.next].z-p.z)
  p.steel=boss?2:(index+wave)%3
+ p.travelAt=time+1.2+(index%5)*.7
  p.leapWait=boss?.7:1.12
  p.name=boss?'WARDEN':(elite?'Elite ':roles[p.kind%4]+' ')+(index+1)
  p.max=p.hp=boss?wardenHP(wave):round(stage()[2]*(elite?1.25:1))
@@ -2149,6 +2304,7 @@ function roundReset(){
  refresh();pitch=mapId===4?.175:.016;itemWait=impact=0;cancelSpear();spears.length=0;buffs={};turret=null
  spawned=takedowns=0;player.startX=0;player.startZ=-region.pitch*1.12
  if(selectedSteel===2&&!maceReady()){selectedSteel=0;armed=false}
+ checkLoadout()
  player.kind=weaponSlots[slot];reset(player);player.steel=selectedSteel;player.hp=player.max=hpMax()
  for(let a of actors.slice(1))a.dead=1
  charges=items.map(a=>a[2]+upgrades[4])
@@ -2189,7 +2345,13 @@ function step(dt){
   if(p!==player&&p.gear>=0&&(p.gearTime-=dt)<=0)p.gear=-1
   for(let i=0;i<3;i++)p.steelWait[i]=max(0,p.steelWait[i]-dt)
   for(let key of ['swing','leapWait','tossWait','returnTime','attack','think','kick','swap','delay','slow','stun','fire'])p[key]=max(0,p[key]-dt*(key==='kick'?7.6:1))
-  if(p.fire>0){damage(p,p.dot*dt,player);if(p.dead)continue}else p.dot=0
+  if(p.fire>0){
+   if(p===player){
+    const source=actors.find(a=>a.boss&&!a.dead)
+    if(source&&time>=(p.burnAt||0)){damage(p,p.dot*.4,source);p.burnAt=time+.4}
+   }else damage(p,p.dot*dt,player)
+   if(p.dead)continue
+  }else p.dot=p.burnAt=0
   if(p.load){
    p.load=max(0,p.load-dt*(p===player?1+upgrades[2]*.2:1))
    if(!p.load){p.ammo[p.kind]=guns[p.kind].size;if(p===player)sound('swap')}
@@ -2674,7 +2836,7 @@ function changeWorld(id){
  light=unit(region.sun);lx=unit(cross([0,1,0],light));ly=cross(light,lx)
  solid.length=props.length=0
  locations=collapse();terrain();bakeTerrain();bakeSky()
- world();upload(ground);refresh();shadowTime=-10
+ world();roofs=solid.filter(o=>o.roof);upload(ground);refresh();shadowTime=-10
  patrol=[[0,-.45],[0,0],[1,0],[1,1],[2,1],[2,0],[2,-1],[1,-1],[1,-2],[-1,-2],[-1,-1],[-2,-1],[-2,0],[-2,1],[-1,1],[-1,2],[1,2],[1,1],[-1,1],[-1,0],[-1,-1],[0,-1]].map(([x,z])=>({x:x*region.pitch,z:z*region.pitch}))
  if(id===0)for(let i of [8,9,15,16])patrol[i].z*=1.25
  $('mapTitle').textContent=region.name.toUpperCase()
@@ -2848,7 +3010,8 @@ function hud(){
  const awareness=seen?'SPOTTED':searching?'SEARCHING':'HIDDEN'
  html('where','<b style="color:'+(seen?'#ff9484':searching?'#ffce74':'#c5ff65')+'">'+awareness+'</b>　 ·　 '+takedowns+' / '+stage()[1]+' DEFEATED　 ·　 '+xp+' XP')
  html('feed',feed.filter(f=>f.end>time).map(f=>'<div>'+f.name+'<b>+'+f.gained+' XP</b></div>').join(''))
- html('enemyBar',boss?'THE WARDEN　'+Math.ceil(boss.hp)+'<div><i style="width:'+100*boss.hp/boss.max+'%"></i></div>':'')
+ const stance=boss&&(boss.airHammer||boss.swing||boss.vault?steelKit[boss.steel][0]:guns[boss.kind].name)
+ html('enemyBar',boss?'WARDEN　·　'+stance.toUpperCase()+'　'+Math.ceil(boss.hp)+'<div><i style="width:'+100*boss.hp/boss.max+'%"></i></div>':'')
  html('quick',bag.map((id,j)=>'<div class="'+(charges[id]?'':'out')+'"><b>'+itemKeys[j]+'　×'+charges[id]+'</b>'+items[id][0]+'</div>').join('')+'<div class="'+(armed?'drawn':'')+'"><b>F</b>'+steelKit[selectedSteel][0]+'</div>')
  let buffsOn=Object.keys(buffs).filter(b=>buffs[b]).map(b=>b.toUpperCase()+' '+Math.ceil(buffs[b])+'s')
  if(turret)buffsOn.push('TURRET '+Math.ceil(turret.life)+'s')
@@ -2865,7 +3028,7 @@ function hud(){
   while(occupied.some(([x,y])=>abs(x-X)<191&&abs(y-Y)<57))Y-=58
   tag.style.top=max(50,Y)+'px';occupied.push([X,Y])
   const c=tagColor(o);tag.style.setProperty('--team',c)
-  const gear=o.airHammer?'SLAM':o.cut?'CUT':o.gear>=0?'⚡ '+items[o.gear][0]:o.kit.slice(o.used).map(id=>items[id][0]).join(' · ')
+  const gear=o.airHammer?'SLAM':o.vault?(o.vault.reason==='escape'?'RETREAT':'AIR CUT'):o.cut?'CUT':o.gear>=0?'⚡ '+items[o.gear][0]:o.kit.slice(o.used).map(id=>items[id][0]).join(' · ')
   tag.innerHTML='<span>'+Math.ceil(o.hp)+'</span><b>'+(o.stun?'✦ ':o.fire?'◆ ':o.slow?'❄ ':'')+o.name.toUpperCase()+'</b> '+guns[o.kind].name+'<small'+(o.gear>=0?' class="inUse"':'')+'>'+steelKit[o.steel][0]+(gear?' · '+gear:'')+'</small><div><i style="background:'+c+';width:'+100*o.hp/o.max+'%"></i></div>'
  }
  $('combo').textContent=combo>1&&time<comboEnd?combo+' HIT COMBO':''
@@ -2882,7 +3045,7 @@ function hud(){
   $('rounds').textContent=spearGuide?round(spearGuide.range)+' m':h?'×'+(1+max(0,h.peak-altitude(p.x,p.z))*.36).toFixed(1):wait?wait.toFixed(1)+'s':k===2?'5':'READY'
   $('capacity').textContent=h?(5-p.jumps)+' left':k===2&&!wait?'jumps':''
   $('ammo').style.setProperty('--gun','#'+steelKit[k][1].toString(16))
-  $('ammoState').textContent=spearGuide?'RELEASE TO THROW':h?'CLICK TO DIVE':k===1&&p.returnTime?'RETURNING':['AIM + CLICK TO CUT','TAP JAB / HOLD AIM','SPACE ×5  /  SLAM'][k]
+  $('ammoState').textContent=spearGuide?'RELEASE TO THROW':h?'CLICK TO DIVE':k===1&&p.returnTime?'RETURNING':[p.vy!==0?'CHAIN CUT · AIM + CLICK':'AIM UP + CLICK TO LAUNCH','TAP JAB / HOLD AIM','SPACE ×5  /  SLAM'][k]
   $('fill').style.width=100*(h?(5-p.jumps)/5:1-clamp(wait/(k===1&&p.returnTime?2.6:[.94,.46,.78][k]),0,1))+'%'
  }else{
  $('weapon').textContent='0'+(slot+1)+'　 /　 '+g.name.toUpperCase()
@@ -2900,6 +3063,7 @@ function hud(){
 }
 function release(){cancelSpear();held=guard=false;for(let k in keys)keys[k]=false}
 function equip(which,index){
+ if(!tab&&gunLocked(index))return
  const list=tab===0?weaponSlots:bag,old=list.indexOf(index)
  if(old>=0)list[old]=list[which]
  list[which]=index
@@ -2942,10 +3106,10 @@ function drawKit(){
    if(tab)invSlot=j;else choose(j)
    drawKit()
   }))
-  $('statline').textContent=tab?'Choose an item for '+itemKeys[selected]+'. Charges refill each level.':'Select a slot above, then pick a weapon below. Now editing slot '+(selected+1)+'.'
+  $('statline').textContent=tab?'Choose an item for '+itemKeys[selected]+'. Charges refill each level.':'Editing slot '+(selected+1)+' · '+(gearLevel()<sniperLevel?'Snipers unlock at level 7.':'Select a weapon below.')
   if(!tab)guns.forEach((g,i)=>{
-   let assigned=list.indexOf(i)
-   card(catalog,'#'+g.color.toString(16),assigned!==-1,'<i>'+lines[g.family][0].toUpperCase()+(assigned>=0?'　/　'+(assigned+1):'')+'</i>'+silhouette(i%4)+'<b>'+g.name+'</b><span>'+g.label+'<br>'+g.power+(g.n>1?'×'+g.n:'')+' DMG · '+g.size+' RDS<br>'+lines[g.family][1]+'</span>',()=>equip(slot,i))
+   let assigned=list.indexOf(i),locked=gunLocked(i)
+   card(catalog,'#'+g.color.toString(16),assigned!==-1,'<i>'+(locked?'LOCKED · LVL 7':lines[g.family][0].toUpperCase()+(assigned>=0?'　/　'+(assigned+1):''))+'</i>'+silhouette(i%4)+'<b>'+g.name+'</b><span>'+(i%4===3?'Sniper':g.label)+'<br>'+g.power+(g.n>1?'×'+g.n:'')+' DMG · '+g.size+' RDS<br>'+lines[g.family][1]+'</span>',()=>equip(slot,i),locked)
   })
   else items.forEach(([name,desc,count,icon],i)=>{
    let assigned=list.indexOf(i),n=mode==='pause'?charges[i]:count+upgrades[4]
@@ -2986,6 +3150,7 @@ function drawMenu(){
  $('kicker').textContent='ENDLESS RUN　 /　 '+(started?(shuffleMaps?'RANDOM MAPS':'SINGLE MAP'):'SOLO')
  $('heading').innerHTML=loss?'TRY <span>AGAIN</span>':started&&!clear?'PAUSED':'RIFT<span>FIRE</span>'
  $('summary').textContent=loss?'Level '+(wave+1)+' · '+takedowns+' of '+stage()[1]+' defeated. Retry this map with your saved upgrades.':clear?'Level '+(wave+1)+' won. Spend your skill point or save it for later. Your gear and XP carry over.':started?'Level '+(wave+1)+' · '+(stage()[1]-takedowns)+' enemies left · '+Math.ceil(player.hp)+' HP. Switch gear or resume.':'Defeat all enemies, including the Warden, to advance. Each level gets harder. '+(shuffleMaps?'Get a different random map each level.':'Keep the same map for every level.')
+ if(clear&&next+1===sniperLevel)$('summary').textContent='Six snipers unlocked! Equip one in the Arsenal for level 7.'
  if(clear&&next+1===maceLevel)$('summary').textContent='Mace unlocked! Press 7 in level 15 or equip it in Melee now.'
  $('mapControls').hidden=started&&!clear
  $('mapChoice').hidden=shuffleMaps
@@ -3214,6 +3379,7 @@ function loadRun(){
  for(const shot of s.spears)spears.push({...shot,p:actors[shot.p]})
  props.forEach((o,i)=>o.hp=s.coverHP[i])
  refresh();release()
+ checkLoadout()
  if(!winner)deployEnemies()
  started=true;mode=winner?'end':'pause';tab=winner==='clear'?2:0
  $('mapPicker').value=String(firstMap)
