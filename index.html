@@ -1298,10 +1298,14 @@ function damage(p,n,from){
   if(p.remote||p.boss&&realm.role==='guest')return netHit(p,n,from)
  }
  if(p.local){
-  if(!localThreat(p)||p.target!==from.id)return
-  p.hp=max(0,p.hp-n)
+  if(from!==player&&!from.remote&&(!localThreat(p)||p.target!==from.id))return
   if(from===player){hitTime=.12;if(n>=4)sound('hit')}
-  if(!p.hp){p.dead=1;effect(p,streetKit[mapId].color,.7)}
+  if(OW&&realm.role==='guest'){
+   netSend({t:'civil',id:p.id,f:0,amount:min(600,n)})
+   return
+  }
+  if(p.state==='walk')runFrom(p,from)
+  hurtWalker(p,n,atan2(p.x-from.x,p.z-from.z))
   return
  }
  if(p===player){
@@ -1371,9 +1375,10 @@ function trace(src,dir,reach,who,characters=true,aim=who?.target){
   let t=rayBox(src,dir,o.x,base+h,o.z,o.w,h,o.d,len)
   if(t<len){len=t;cover=o}
  }
- const candidates=!characters?[]:who.local?[actors[aim]]:who===player?threats():OW&&who.boss?[player,...realm.mates.values()]:actors
+ const candidates=!characters?[]:who.local?[streetTarget(aim)]:who===player?directTargets(src,reach):OW&&who.boss?[player,...realm.mates.values()]:actors
  for(let o of candidates){
   if(!o||o.dead||!hostile(who,o))continue
+  if(o.local&&(abs(o.x-src[0])>len+.5||abs(o.z-src[2])>len+.5||abs((o.x-src[0])*dir[2]-(o.z-src[2])*dir[0])>.54))continue
   let t=rayBox(src,dir,o.x,o.y+.765,o.z,.39,.765,.342,len)
   let high=rayBox(src,dir,o.x,o.y+1.72,o.z,.22,.205,.224,len)
   if(min(t,high)<len){len=min(t,high);target=o;critical=high<t;cover=null}
@@ -1476,7 +1481,7 @@ function swing(p,type,duration){
  p.attack=max(p.attack,duration)
 }
 function sweep(p,dir,reach,wide,base,hits){
- for(let q of p===player?threats():[player]){
+ for(let q of p===player?directTargets():[player]){
   if(q.dead||hits.has(q))continue
   const v=sub([q.x,q.y+1.2,q.z],[p.x,p.y+1.2,p.z]),d=hypot(...v)
   if(d>reach||d>1.1&&dot(v,dir)<d*wide||!visible(p,q))continue
@@ -1644,7 +1649,7 @@ function landHammer(p){
  swing(p,'smash',.49)
  effect(p,user?0xffcd58:0xff6742,radius)
  sound('hit',0,1)
- for(const q of user?threats():[player]){
+ for(const q of user?directTargets():[player]){
   if(q.dead||range(p,q)>radius||!visible(p,q))continue
   damage(q,power,p)
   if(q!==player&&!q.dead){q.vy=max(q.vy,5);q.stun=max(q.stun,q.boss?.16:.62)}
@@ -1758,7 +1763,7 @@ function shoot(p){
   }
   if(user&&g.family===5&&hit.len<g.reach){
    let center={x:hit.end[0],y:hit.end[1]-.8,z:hit.end[2]}
-   for(let e of threats())if(e!==hit.target&&dist(center,e)<4.8)damage(e,power*.65,p)
+   for(let e of directTargets())if(!e.dead&&e!==hit.target&&dist(center,e)<4.8&&(!e.local||visible(center,e)))damage(e,power*.65,p)
    if(i===0)effect(center,g.color,3.8)
   }
   let start=add(src,scale(facing(yaw,tilt),user?.86:.95))
@@ -2203,6 +2208,19 @@ const streetKit=[
 ]
 const fighting=c=>!c.dead&&c.state==='fight'
 const localThreat=c=>!c.dead&&c.target===0&&(c.state==='fight'||c.state==='ready'&&time>=c.armedAt)
+function directTargets(src,reach){
+ const list=active()
+ if(OW)list.push(...realm.mates.values())
+ if(OW&&realm.floor)return list
+ // Each short segment of the spear trajectory only needs its local cells.
+ if(src&&reach<4&&abs(src[0])<232&&abs(src[2])<232){
+  const k=crowdCell(src[0],src[2]),n=Math.ceil((reach+2.5)/2)
+  for(let row=k-n*256;row<=k+n*256;row+=256)for(let m=row-n;m<=row+n;m++)
+   for(let i=occupiedCells[m];i>=0;i=nextResident[i])list.push(residents[i])
+  return list
+ }
+ return list.concat(residents)
+}
 const threats=()=>active().concat(OW?[...realm.mates.values()].filter(p=>!p.dead):[],OW&&realm.floor?[]:residents.filter(localThreat))
 const byId=id=>actors[id]||residents[id-actors.length]
 const crowdSize=1000
@@ -2239,7 +2257,8 @@ function populateStreets(restore=false){
   const slot=(i*1543+seed+slots)%slots,lane=slot>>7,horizontal=lane<14
   const across=(floor((lane%14)/2)-3)*60+(lane%2?1:-1)*(7.3+crowdNoise(slot,22)*1.74)
   const along=(slot%128-63.5)*2.91+crowdNoise(slot,98)-.5
-  const x=i<0?(i===-2?6:-6):horizontal?along:across
+  if(i>=0&&abs(streetOffset(along))<7.5)continue
+   const x=i<0?(i===-2?8:-8):horizontal?along:across
   const z=i<0?(i===-2?-172:-170):horizontal?across:along
   if(nearbyResident(x,z)||blocked(x,z,undefined,.56)||actors.some(a=>!a.dead&&(a.x-x)**2+(a.z-z)**2<4))continue
   const id=actors.length+residents.length,yaw=(horizontal?PI/2:0)+(crowdNoise(id,69)<.5?PI:0)
@@ -2249,59 +2268,109 @@ function populateStreets(restore=false){
   placeResident(c,residents.length);residents.push(c)
  }
  for(const c of residents){
+  c.cornerCount=c.cornerCount||0
   c.pace=.74+.53*crowdNoise(c.id,79)
   c.gait=2.4+.62*crowdNoise(c.id,26)
   c.idleDt=0;c.nextWalk=time+.22*crowdNoise(c.id,190)
  }
 }
 function runFrom(c,p){
- c.state='flee';c.pauseUntil=0;c.blockedFor=0;c.wind=0;c.target=-1;c.until=time+5+c.id%4
+ c.routeSign=0;c.state='flee';c.pauseUntil=0;c.blockedFor=0;c.wind=0;c.target=-1;c.until=time+5+c.id%4
  c.dir=atan2(c.x-p.x,c.z-p.z)+(c.id%3-1)*.24
 }
 function witnessFire(shooter){
- if(shooter===player&&buffs.veil)return
+ if(OW&&realm.role==='guest'||shooter===player&&buffs.veil)return
  let responders=residents.filter(c=>c.target===shooter.id&&(c.state==='ready'||fighting(c))).length
  for(const c of residents){
   if(c.dead||c.state!=='walk'||(c.x-shooter.x)**2+(c.z-shooter.z)**2>1444||range(c,shooter)>38||!visible(c,shooter))continue
-  if(!c.brave||responders>=2||mapId===4&&!c.rounds){runFrom(c,shooter);continue}
+  if(!c.brave||responders>=2||(OW?district(c.x,c.z):mapId)===4&&!c.rounds){runFrom(c,shooter);continue}
   responders++
   c.target=shooter.id;c.state='ready';c.armedAt=time+.2;c.ready=time+1.65+(c.id%5)*.22
   c.until=c.ready+14;c.seen=time;c.check=0;c.clear=true
  }
 }
 function streetImpact(c,p){
+ const zone=OW?district(c.x,c.z):mapId
  if(!p||p.dead||winner)return
- damage(p,streetKit[mapId].damage,c)
+ damage(p,streetKit[zone].damage,c)
+ if(p.remote)return
  if(p.dead)return
- if(mapId===3){if(!p.rust)p.rustTick=time+1;p.rust=5;p.rustFrom=c.id}
- if(mapId===2){p.slow=max(p.slow,1.9);if(p===player)p.pulseUntil=time+1.9}
- if(mapId===1){
+ if(zone===3){if(!p.rust)p.rustTick=time+1;p.rust=5;p.rustFrom=c.id}
+ if(zone===2){p.slow=max(p.slow,1.9);if(p===player)p.pulseUntil=time+1.9}
+ if(zone===1){
   const a=atan2(p.x-c.x,p.z-c.z)
   for(let i=0;i<10;i++)move(p,.22*sin(a),.22*cos(a))
   if(p===player)impact=.18
  }
 }
 function respond(c,p){
- const kit=streetKit[mapId],d=range(c,p)
+ const zone=OW?district(c.x,c.z):mapId
+ const kit=streetKit[zone],d=range(c,p)
  if(d>kit.reach||!visible(c,p)||winner)return
  c.recoil=.32;c.ready=time+kit.delay
  const pos=[c.x+.28*cos(c.yaw),c.y+1.34,c.z-.28*sin(c.yaw)]
  const v=sub([p.x,p.y+1.15,p.z],pos)
- if(mapId===4){
+ if(zone===4){
   if(!c.rounds)return
   c.rounds--
   const hit=trace(pos,unit(v),kit.reach,c)
   shots.push({a:pos,b:hit.end,c:kit.color,r:.022,t:.11})
   if(hit.target)streetImpact(c,hit.target)
   if(!c.rounds)runFrom(c,p)
- }else if(mapId===0||mapId===2){
-  const flight=max(.09,hypot(...v)/(mapId===0?21:16)),gravity=mapId===0?18:0
+ }else if(zone===0||zone===2){
+  const flight=max(.09,hypot(...v)/(zone===0?21:16)),gravity=zone===0?18:0
   v[1]+=.5*gravity*flight*flight
   streetShots.push({p:c,aim:p.id,pos,dir:unit(v),speed:hypot(...v)/flight,age:0,gravity})
  }else streetImpact(c,p)
- if(range(c,player)<38)sound(mapId===4||mapId===2?'zap':'hit',1,.26)
+ if(range(c,player)<38)sound(zone===4||zone===2?'zap':'hit',1,.26)
+}
+// Street shader draws the curb 7 m from each centre line, on a 60 m grid.
+const streetOffset=v=>v-60*round(v/60)
+function crossClear(c,h,sign){
+ if(!OW)return true
+ for(const list of [traffic,fleet])for(const v of list){
+  if(v.owner===-1)continue
+  const dx=v.x-c.x,dz=v.z-c.z,toward=sign*(h?dx:dz)
+  if(toward< -2||toward>18)continue
+  const lateral=h?dz:dx,rate=(h?cos(v.yaw):sin(v.yaw))*v.speed
+  if(abs(lateral)<4||rate*lateral<0&&abs(lateral)<abs(rate)*5.4+4)return false
+ }
+ return true
+}
+function sidewalk(c){
+ if(!c.routeSign){
+  const x=streetOffset(c.x),z=streetOffset(c.z)
+  c.eastWest=abs(z)<abs(x)
+  const off=c.eastWest?z:x
+  c.curb=(c.eastWest?c.z:c.x)-off+(off<0?-1:1)*(7.9+crowdNoise(c.id,409)*1.42)
+  c.routeSign=(c.eastWest?sin(c.dir):cos(c.dir))<0?-1:1
+  c.pastCorner=false
+ }
+ const h=c.eastWest,along=h?c.x:c.z,across=h?c.z:c.x
+ const off=streetOffset(along),s=c.routeSign
+ if(abs(off)>11)c.pastCorner=false
+ if(!c.pastCorner&&s*off<0&&abs(off)<=8.55){
+  c.pastCorner=true
+  const salt=++c.cornerCount*3109
+  const canCross=abs(along-off)<180&&crowdNoise(c.id,salt)<.085&&crossClear(c,h,s)
+  if(!canCross){
+   c.routeSign=streetOffset(c.curb)>0?1:-1
+   c.curb=along-off-s*(7.95+1.23*crowdNoise(c.id,salt+5))
+   c.eastWest=!h
+   if(crowdNoise(c.id,salt+29)<.11)c.pauseUntil=time+.45+crowdNoise(c.id,salt+42)
+   return c.routeSign>0?(h?0:PI/2):(h?PI:-PI/2)
+  }
+ }
+ if(abs(along)>190&&s*along>0)c.routeSign=-s
+ const correction=clamp((c.curb-across)*.91,-2,2)
+ return h?atan2(c.routeSign,correction):atan2(correction,c.routeSign)
 }
 function streetTurn(c,blockedAhead){
+ if(c.state==='walk'){
+  c.routeSign=-c.routeSign;c.pastCorner=true;c.blockedFor=0;c.pauseUntil=0
+  c.dir=sidewalk(c)
+  return
+ }
  // Randomness follows each walker's own decisions, independent of frame rate.
  c.trip=(c.trip||0)+1
  const salt=Math.imul(c.trip,7919)
@@ -2313,10 +2382,6 @@ function streetTurn(c,blockedAhead){
   if(blocked(c.x+sin(a)*1.1,c.z+cos(a)*1.1,undefined,.46)||
      blocked(c.x+sin(a)*2.8,c.z+cos(a)*2.8,undefined,.46))continue
   c.dir=a;break
- }
- if(c.state==='walk'){
-  c.turnAt=time+6+crowdNoise(c.id,salt+37)*14
-  if(!blockedAhead&&crowdNoise(c.id,salt+89)<.18)c.pauseUntil=time+.6+crowdNoise(c.id,salt+1)*2.15
  }
  c.blockedFor=0
 }
@@ -2346,13 +2411,14 @@ function walkStreet(c,a,speed,dt){
   if(cars)for(const o of cars){
    const dx=c.x-o.x,dz=c.z-o.z,u=cos(o.yaw),v=sin(o.yaw)
    const side=dx*u-dz*v,along=dx*v+dz*u
-   if(abs(along)<3.5&&abs(side)<1.9){
+   if(abs(along)<(o.speed?5:3.5)&&abs(side)<1.9){
     let push=(side<0?-1:1)*(1.95-abs(side))*2.4
     px+=u*push;pz-=v*push
    }
   }
  }
  vx+=px;vz+=pz
+ if(c.state==='walk'&&abs(streetOffset(c.eastWest?c.x:c.z))<7.3)speed*=1.65
  const norm=1/max(1,sqrt(vx*vx+vz*vz)),step=speed*dt,oldX=c.x,oldZ=c.z
  const turn=atan2(vx,vz)-c.yaw
  c.yaw+=clamp(atan2(sin(turn),cos(turn)),-dt*7,dt*7)
@@ -2368,7 +2434,58 @@ function walkStreet(c,a,speed,dt){
  c.stride+=min(1,dt*10)*(min(1,moved/(4*dt)+.2)-c.stride)
  c.step+=moved*c.gait
 }
+// A car covers a swept rectangle between simulation updates, including guest poses.
+function roadContacts(){
+ if(realm.floor||realm.role==='guest')return
+ for(const pool of [fleet,traffic])for(const v of pool){
+  const x0=v.lastX??v.x,z0=v.lastZ??v.z,dx=v.x-x0,dz=v.z-z0
+  v.lastX=v.x;v.lastZ=v.z
+  const speed=abs(v.speed),step=hypot(dx,dz)
+  if(speed<.8||step<.0001||step>14||v.owner===-1)continue
+  const b=sin(v.yaw),a=cos(v.yaw)
+  const mx=(x0+v.x)*.5,mz=(z0+v.z)*.5
+  const w=1.24+abs(dx*a-dz*b)*.5,l=2.51+abs(dx*b+dz*a)*.5
+  const pad=Math.ceil((3.3+step*.5)/2),k=crowdCell(mx,mz)
+  for(let line=k-256*pad;line<=k+256*pad;line+=256)for(let cell=line-pad;cell<=line+pad;cell++)
+   for(let i=occupiedCells[cell];i>=0;i=nextResident[i]){
+    const c=residents[i]
+    if(c.dead||c.y>altitude(v.x,v.z)+1.46)continue
+    const x=c.x-mx,z=c.z-mz
+    if(abs(x*a-z*b)>w||abs(x*b+z*a)>l)continue
+    const key=pool===traffic?100+v.phase:v.id
+    const ongoing=c.lastCar===key&&c.touchUntil>time
+    c.lastCar=key;c.touchUntil=time+.48
+    if(ongoing)continue
+    const push=min(13,speed*.68+1.8),sgn=v.speed<0?-1:1
+    c.bumpX=b*push*sgn;c.bumpZ=a*push*sgn;c.vy=min(4,speed*.22)
+    c.stun=.22+min(.55,speed*.039);c.stride=0
+    runFrom(c,{x:c.x-b*sgn,z:c.z-a*sgn})
+    const loss=max(1,round(.84*speed*speed))
+    hurtWalker(c,loss,v.yaw+(sgn<0?PI:0))
+    if(v===ride||dist(c,player)<16){sound('hit',0,.42);if(v===ride)impact=.085}
+   }
+ }
+}
+function hurtWalker(c,n,yaw){
+ if(c.dead)return
+ c.hp=max(0,c.hp-n)
+ if(!c.hp){
+  c.dead=1;c.downAt=time;c.yaw=yaw;c.stride=c.wind=c.recoil=0;c.state='walk';c.target=-1
+ }else c.recoil=.25
+ if(OW&&realm.role==='host'&&(n>=1||c.dead))
+  netSend({t:'injury',f:0,id:c.id,h:c.hp,x:c.x,z:c.z,yaw:c.yaw,v:c.vy,dx:c.bumpX||0,dz:c.bumpZ||0})
+}
+function tumble(c,dt){
+ if(c.bumpX||c.bumpZ){
+  move(c,c.bumpX*dt,c.bumpZ*dt)
+  const drag=Math.exp(-dt*4.4)
+  c.bumpX*=drag;c.bumpZ*=drag
+  if(abs(c.bumpX)+abs(c.bumpZ)<.05)c.bumpX=c.bumpZ=0
+ }
+ if(c.vy||c.y>altitude(c.x,c.z)+.04)fall(c,dt)
+}
 function streetLife(dt){
+ if(OW&&realm.role==='guest')return animateStreet(dt)
  for(let i=streetShots.length-1;i>=0;i--){
   const s=streetShots[i],hit=flySpear(s,dt)
   if(hit||s.age>2.2){
@@ -2380,7 +2497,8 @@ function streetLife(dt){
  occupiedCells.fill(-1)
  for(let i=0;i<residents.length;i++)if(!residents[i].dead)placeResident(residents[i],i)
  for(const c of residents){
-  if(c.dead||winner)continue
+  if(c.dead){if(time-c.downAt<1.6)tumble(c,dt);continue}
+  if(winner)continue
   if(c.state==='walk'&&!c.vy&&(c.x-player.x)**2+(c.z-player.z)**2>116*116){
    c.idleDt+=dt
    if(time<c.nextWalk)continue
@@ -2389,19 +2507,19 @@ function streetLife(dt){
   for(const f of ['slow','fire','stun','recoil'])if(c[f])c[f]=max(0,c[f]-dt)
   if(c.fire)damage(c,c.dot*dt,player);else c.dot=0
   if(c.dead)continue
-  if(c.vy||c.y>altitude(c.x,c.z)+.04)fall(c,dt)
+  tumble(c,dt)
   c.stride*=Math.exp(-3*dt)
   if(c.stun){c.wind=0;continue}
   let factor=c.slow?.45:1
   if(c.state==='walk'||c.state==='flee'){
    if(c.state==='flee'&&time>=c.until){c.state='walk';c.turnAt=0}
-   if(max(abs(c.x),abs(c.z))>190)c.dir=atan2(-c.x,-c.z)
-   else if(c.state==='walk'&&time>=c.turnAt)streetTurn(c,false)
+   if(c.state==='walk')c.dir=sidewalk(c)
+   else if(max(abs(c.x),abs(c.z))>190)c.dir=atan2(-c.x,-c.z)
    walkStreet(c,c.dir,factor*c.pace*(c.state==='flee'?(mapId===3?3.55:6.3):mapId===3?.84:1.42),c.state==='walk'&&c.idleDt?c.idleDt:dt)
    c.idleDt=0
    continue
   }
-  const p=actors[c.target],kit=streetKit[mapId]
+  const p=streetTarget(c.target),kit=streetKit[OW?district(c.x,c.z):mapId]
   if(!p||p.dead||time>c.until||time-c.seen>2.75||range(c,p)>46){runFrom(c,p||player);continue}
   if(time>=c.check){
    c.check=time+.14;c.clear=!(p===player&&buffs.veil)&&visible(c,p)
@@ -2503,6 +2621,7 @@ function step(dt){
   p.step+=dt*p.stride*(p===player?9.1+2.1*p.sprint:9.6)
   if(winner)break
  }
+ if(OW)roadContacts()
  for(let i=shots.length-1;i>=0;i--)if((shots[i].t-=dt)<=0)shots.splice(i,1)
  for(let i=fx.length-1;i>=0;i--)if((fx[i].t-=dt)<=0)fx.splice(i,1)
  if(winner)finishRound()
@@ -3509,7 +3628,8 @@ function pedestrian(c,t,D){
  const sw=sin(c.step)*c.stride,near=D<27||armed&&D<41
  const raise=c.wind?clamp((c.wind-time)*3,0,1):0,hit=c.recoil/.32
  const bob=.052*c.stride*sin(c.step)**2+.009*sin(t*3+c.id)
- group(c.x,c.y+bob,c.z,c.yaw,0,0,()=>{
+ const down=c.dead?smooth(0,.42,time-c.downAt):0
+ group(c.x,c.y+bob+.29*down,c.z,c.yaw,down*PI*.5,0,()=>{
   for(let s of [-1,1]){
    const foot=[s*.133,.095+.14*max(0,cos(c.step)*s)*c.stride-bob,sw*s*.39]
    const hip=[s*.126,.855,0],knee=[s*.128,.47+.06*abs(sw),.092+sw*s*.19]
@@ -3645,7 +3765,7 @@ function drawResidents(t){
  visibleResidents.length=0
  const limit=sighted(player)?105:74
  for(const c of residents){
-  if(c.dead)continue
+  if(c.dead&&!(time-c.downAt<1.6))continue
   const dx=c.x-eye[0],dy=c.y+1-eye[1],dz=c.z-eye[2],d2=dx*dx+dy*dy+dz*dz
   if(d2>limit*limit)continue
   const z=dx*fw[0]+dy*fw[1]+dz*fw[2]
@@ -3655,7 +3775,7 @@ function drawResidents(t){
   visibleResidents.push(c)
   const localMap=mapId
   if(OW)mapId=district(c.x,c.z)
-  if(d<(performanceMode?12:18)*zoomOf(player)||c.target>=0)pedestrian(c,t,d)
+  if(c.dead||d<(performanceMode?12:18)*zoomOf(player)||c.target>=0)pedestrian(c,t,d)
   else distantWalker(c)
   if(OW)mapId=localMap
  }
@@ -3895,10 +4015,10 @@ function localLabels(occupied){
   tag.style.top=max(48,y)+'px';occupied.push([x,y]);count++
   const hostile=alert&&c.target===0
   tag.className='localTag'+(hostile?' danger':'')
-  const msg=alert?(hostile?'! ':'VS GUARD · ')+streetKit[mapId].name.toUpperCase()+
+  const msg=alert?(hostile?'! ':OW?'! ':'VS GUARD · ')+streetKit[mapId].name.toUpperCase()+
    (c.state==='ready'?' · '+max(0,c.ready-time).toFixed(1)+'s':mapId===4?' · '+c.rounds+'/5':c.wind?' · !':''):
    (mapId===3?'INFECTED':'CIVILIAN')+(c.state==='flee'?' · FLEEING':'')
-  const label=msg+(localThreat(c)?'<i style="--left:'+clamp(100*c.hp/c.max,0,100)+'%"></i>':'')
+  const label=msg+(localThreat(c)||c.hp<c.max?'<i style="--left:'+clamp(100*c.hp/c.max,0,100)+'%"></i>':'')
   if(tag.last!==label){tag.innerHTML=label;tag.last=label}
  }
  for(let i=count;i<residentTags.length;i++)residentTags[i].hidden=true
@@ -4489,7 +4609,7 @@ function streets(){
  for(let x=-150;x<=150;x+=60)for(let z=-150;z<=150;z+=60){
   if(x>60&&z>0)continue
   const id=traffic.length
-  traffic.push({cx:x,cz:z,paint:id%3?enamel[(id*5)%6]:0xf89f26,taxi:id%3===0,laps:28+(id*11)%14,phase:(id*.619)%1})
+  traffic.push({cx:x,cz:z,paint:id%3?enamel[(id*5)%6]:0xf89f26,taxi:id%3===0,laps:19+(id*11)%15,phase:(id*.619)%1})
  }
 }
 function motor(on){
@@ -4613,7 +4733,7 @@ function refreshRoad(){
   const side=44+3*PI,u=((realm.clock*c.laps/24+c.phase)%1)*4,k=floor(u),s=(u-k)*side
   const a=k*PI/2,b=max(0,s-44)/6,x=s<44?s-22:22+6*sin(b),z=22+6*cos(b)
   c.x=c.cx+x*cos(a)+z*sin(a);c.z=c.cz+z*cos(a)-x*sin(a);c.yaw=a+b+PI/2
-  c.wheel=u*side/.36
+  c.wheel=u*side/.36;c.speed=4*side*c.laps/720
  }
  for(const pool of [fleet,traffic])for(const c of pool){
   if(abs(c.x-player.x)>130||abs(c.z-player.z)>130)continue
@@ -4808,7 +4928,10 @@ function enterZone(f,at){
   solid.length=0;solid.push(...realm.outside);realm.doors=[];realm.walls=[];refresh()
  }
  worldSpawn(at)
- if(!f)refreshRoad()
+ if(!f){
+  refreshRoad()
+  for(const v of traffic){v.lastX=v.x;v.lastZ=v.z}
+ }
  shadowTime=-10
  if(changed){realm.seq++;realm.mates.clear()}
  if(started)say(f?'KURENAI KEEP · FLOOR '+f+' / 10':region.name.toUpperCase(),2)
@@ -4935,7 +5058,7 @@ function readPose(m,seat){
  let q=realm.mates.get(seat)
  if(!q){
   q={startX:m.x,startZ:m.z,team:0,kind:m.gun}
-  reset(q);q.remote=true;q.seat=seat;q.name=seatNames[seat]
+  reset(q);q.remote=true;q.seat=seat;q.id=guestActor(seat);q.name=seatNames[seat]
   realm.mates.set(seat,q)
  }
  if(!q.goal||dist(q,m)>12||abs(q.y-m.y)>8){q.x=m.x;q.y=m.y;q.z=m.z}
@@ -4949,6 +5072,63 @@ function readPose(m,seat){
 function netSend(m,except=-1){
  if(realm.role==='solo')return
  for(const [seat,c] of realm.links)if(seat!==except&&c.open)try{c.send(m)}catch{}
+}
+// Only stream the streets in view range. The host owns movement, HP and collisions.
+const crowdStates=['walk','flee','ready','fight']
+const guestActor=seat=>actors.length+crowdSize+seat
+function streetTarget(id){
+ return actors[id]||(OW?realm.mates.get(id-guestActor(0)):undefined)
+}
+function sendStreet(link,q){
+ if(!link?.open||realm.floor)return
+ const rows=[]
+ for(let i=0;i<residents.length;i++){
+  const c=residents[i]
+  if(c.dead||(c.x-q.x)**2+(c.z-q.z)**2>119*119)continue
+  const state=crowdStates.indexOf(c.state)
+  const row=[i,round(c.x*50),round(c.z*50),round(atan2(sin(c.yaw),cos(c.yaw))*100),Math.ceil(c.hp),state]
+  if(state>1)row.push(+(c.target===guestActor(q.seat)),c.rounds,round(10*max(0,c.ready-time)))
+  if(c.vy||c.y>1)row[9]=round(c.y*50)
+  rows.push(row)
+ }
+ try{link.send({t:'crowd',f:0,rows})}catch{}
+}
+function guestStreet(m){
+ if(m.t==='injury'){
+  const c=Number.isInteger(m.id)&&residents[m.id-actors.length]
+  if(!c||![m.dx,m.dz,m.v,m.yaw,m.h,m.x,m.z].every(Number.isFinite)||!netOK(m.h,0,c.max)||!netOK(m.x,-245,245)||!netOK(m.z,-245,245))return
+  c.hp=m.h;c.x=m.x;c.z=m.z;c.bumpX=m.dx;c.bumpZ=m.dz;c.vy=m.v;c.recoil=.25
+  if(!m.h){c.dead=1;c.yaw=m.yaw;c.downAt=time;c.wind=c.stride=c.recoil=0;c.state='walk';c.net=null}
+  return
+ }
+ if(!Array.isArray(m.rows)||m.rows.length>crowdSize)return
+ const serial=realm.streetSerial=(realm.streetSerial||0)+1
+ for(const row of m.rows){
+  if(!Array.isArray(row)||row.length<6||row.length>10)continue
+  const [i,u,v,a,h,s,mine,ammo,wait,y]=row,c=residents[i]
+  if(!Number.isInteger(i)||!c||!Number.isInteger(s)||!crowdStates[s]||!netOK(u,-12200,12200)||!netOK(v,-12200,12200)||!netOK(a,-315,315)||!netOK(h,1,c.max))continue
+  const x=u/50,z=v/50
+  if(c.dead||!c.net||hypot(c.x-x,c.z-z)>5){c.x=x;c.z=z;c.yaw=a/100;c.y=altitude(x,z)}
+  c.net={x,z,a:a/100,y:netOK(y,-50,2000)?y/50:altitude(x,z),serial}
+  c.hp=h;c.dead=0;c.state=crowdStates[s];c.target=s>1?mine?0:1:-1
+  c.rounds=netOK(ammo,0,5)?ammo:5;c.ready=time+(netOK(wait,0,500)?wait/10:0);c.armedAt=0;c.clear=true
+ }
+ for(const c of residents)if(!c.dead&&c.net?.serial!==serial){c.dead=1;c.downAt=-5;c.net=null}
+}
+function animateStreet(dt){
+ occupiedCells.fill(-1)
+ const k=1-Math.exp(-dt*11)
+ for(const c of residents){
+  if(c.dead){if(time-c.downAt<1.6)tumble(c,dt);continue}
+  const n=c.net
+  if(!n)continue
+  const dx=(n.x-c.x)*k,dz=(n.z-c.z)*k,d=hypot(dx,dz)
+  c.x+=dx;c.z+=dz;c.y+=(n.y-c.y)*k
+  c.yaw+=atan2(sin(n.a-c.yaw),cos(n.a-c.yaw))*k
+  c.stride+=(min(1,d/max(.001,dt*1.7))-c.stride)*k
+  c.step+=d*c.gait;c.recoil=max(0,c.recoil-dt)
+  placeResident(c,c.id-actors.length)
+ }
 }
 function syncWorld(){
  if(realm.role!=='host')return
@@ -4974,6 +5154,7 @@ function receive(m,seat){
  const host=realm.role==='host'
  if(!host&&m.t==='welcome'&&goodSeat(m.seat)){
   realm.id=m.seat;realm.ready=true;realm.seq=-1
+  for(const c of residents){c.dead=1;c.downAt=-5;c.net=null}
   netStatus('Connected · '+seatNames[m.seat]+' · PvP on');drawMenu();return
  }
  if(!host&&!realm.ready)return
@@ -5013,6 +5194,12 @@ function receive(m,seat){
  }
  if(m.f!==realm.floor)return
  const q=realm.mates.get(host?seat:m.from)
+ if(!realm.floor&&!host&&(m.t==='crowd'||m.t==='injury'))return guestStreet(m)
+ if(!realm.floor&&host&&m.t==='civil'&&q&&!q.dead&&Number.isInteger(m.id)&&netOK(m.amount,0,600)){
+  const c=residents[m.id-actors.length]
+  if(c&&!c.dead&&range(q,c)<121&&visible(q,c))damage(c,m.amount,q)
+  return
+ }
  if(!realm.floor&&Number.isInteger(m.car)&&fleet[m.car]){
   const c=fleet[m.car]
   if(host&&m.t==='drive'&&q&&!q.dead&&c.owner===-1&&dist(q.goal,c)<5&&!fleet.some(o=>o.owner===seat)){
@@ -5039,7 +5226,7 @@ function receive(m,seat){
  }
  if(m.t==='fire'&&q&&Array.isArray(m.end)&&m.end.length===3&&m.end.every(n=>netOK(n,-650,650))){
   q.kick=1;shots.push({a:originOf(q),b:m.end,t:.098,r:.021,c:seatPaint[q.seat]})
-  if(host)netSend({...m,from:seat},seat)
+  if(host){if(!realm.floor)witnessFire(q);netSend({...m,from:seat},seat)}
  }
 }
 function dispatchLink(c,host){
@@ -5072,7 +5259,10 @@ function dispatchLink(c,host){
 function heartbeat(){
  if(!realm.links.size)return
  netSend(posePacket())
- if(realm.role==='host')syncWorld()
+ if(realm.role==='host'){
+  syncWorld()
+  if(!realm.floor)for(const [id,q] of realm.mates)if(!q.lastCrowd||time-q.lastCrowd>=.205){sendStreet(realm.links.get(id),q);q.lastCrowd=time}
+ }
 }
 function loadNetwork(){
  if(typeof Peer!=='undefined')return Promise.resolve()
@@ -5090,7 +5280,7 @@ async function online(host){
  netStatus(host?'Starting server…':'Joining room…')
  try{
   await loadNetwork()
-  const prefix='riftfire-keep-v2-'
+  const prefix='riftfire-keep-v3-'
   const peer=realm.peer=new Peer(host?prefix+code:undefined,{secure:true,debug:0})
   peer.on('connection',c=>{if(host&&realm.role==='host')dispatchLink(c,true);else c.close()})
   peer.on('error',e=>{
