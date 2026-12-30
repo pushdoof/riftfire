@@ -263,6 +263,16 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #atlasBox.big{width:min(70vh,80vw,620px);left:50%;top:50%;transform:translate(-50%,-50%)}
 #atlas{display:block;position:static;width:100%;height:auto}#mapTip,#mapKeys{font:700 12px/1.36 Arial;padding:7px 9px;color:#ffd183}#mapKeys{padding-top:0;color:#adbfce;font-size:11px}
 @media(max-width:800px){#atlasBox:not(.big){width:118px;left:7px;top:110px}#mapKeys{display:none}}
+#relic{margin:12px 0 0;position:relative;border:1px solid #8b394f;border-radius:6px;overflow:hidden;background:radial-gradient(ellipse at 5% 0,#74233788,transparent 65%),linear-gradient(112deg,#301422,#160f1d);padding:13px 14px;align-items:center;gap:14px;color:#fff4ed}
+#relic:not([hidden]){display:flex}
+#relic svg{width:66px;flex:none;filter:drop-shadow(0 0 7px #ff204b80)}
+#relic b{display:block;font:900 20px Arial;letter-spacing:-.6px}
+#handStatus{font:900 10px Arial;letter-spacing:1.7px;color:#ff8796}
+#handInfo{display:block;margin-top:4px;color:#efcbd6;font:500 12px/1.4 Arial}
+#handClaim{margin-left:auto;padding:11px 14px;border-radius:4px;background:#ff697e;color:#230718;font:900 13px Arial;text-decoration:none;white-space:nowrap}
+#handClaim:hover,#handClaim:focus-visible{background:#ffabb3}
+#handLine{position:absolute;bottom:0;left:0;height:3px;background:#ff5575;box-shadow:0 0 10px #ff002b}
+@media(max-width:580px){#relic svg{display:none}#relic{gap:7px;padding:12px 9px}}
 </style></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
@@ -327,7 +337,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 <button id="newRun" hidden>New run</button>
 <div id="resetConfirm" hidden>Restart at level 1? You keep your rank, XP and gun unlocks. Skills reset.<button id="confirmRun">Reset</button><button id="cancelRun">Cancel</button></div>
 <div id="desktopHint">Play on a computer with a keyboard and mouse.</div>
-<p id="guide">WASD move　·　Hold V to sprint　·　Space jump<br>Left click fire　·　Shift toggles aim　·　R reload<br>Drag or use arrows if mouse capture is off<br>1–4 guns　·　5 Katana　·　6 Spear　·　F toggle melee<br>7 Mace from rank 30　·　Hold left click to aim spear<br>Q E X Z items　·　Tab gear　·　Esc pause</p>
+<p id="guide">WASD move　·　Hold V to sprint　·　Space jump<br>Left click fire　·　Shift toggles aim　·　R reload<br>Drag or use arrows if mouse capture is off<br>1–4 guns　·　5 Katana　·　6 Spear　·　F toggle melee<br>7 Mace from rank 30　·　8 Bloody Hand<br>Q E X Z items　·　Tab gear　·　Esc pause</p>
 <nav id="music" aria-label="Background music on YouTube">
 <strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-9v14M12 2v20m5-16v12m4-8v4"/></svg>YouTube music</strong>
 <a href="https://www.youtube.com/watch?v=oC10iYnJlt0" target="_blank" rel="noopener noreferrer" aria-label="Open Level 2 by Juhani Junkala on YouTube in a new tab">Level 2</a>
@@ -337,6 +347,15 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 </section>
 <section id="kit"><div id="profile"></div><div id="xp"><i id="xpFill"></i></div>
 <div id="nav"><button id="arsenal">ARSENAL　24</button><button id="items">ITEMS　16</button><button id="skillsTab">SKILLS</button><button id="steelTab">MELEE</button></div>
+<div id="relic" hidden>
+<svg viewBox="0 0 84 84" aria-hidden="true">
+<g fill="none" stroke="#ff7b88"><circle cx="42" cy="42" r="38" stroke-dasharray="32 5 3 5"/><path d="M42 0 84 42 42 84 0 42Z" opacity=".5"/></g>
+<path fill="#ff4f68" stroke="#ffb6ba" stroke-width="1.3" d="M30 72 28 60 14 43 14 36 21 39 29 47 21 19 25 16 35 39 33 11 38 8 43 37 47 11 52 12 51 39 61 20 65 24 60 50 53 61 53 72 42 77Z"/>
+<path fill="#4b1022" d="M28 50 42 41 57 50 42 60Z"/><path fill="#fff3dc" d="M42 42 46 50 42 59 38 50Z"/>
+</svg>
+<div><div id="handStatus"></div><b>Bloody Hand</b><span id="handInfo"></span></div>
+<a id="handClaim" href="?claim=bloody-hand" hidden>Claim ›</a><i id="handLine"></i>
+</div>
 <div id="belt"></div><div id="statline"></div><div id="catalog"></div>
 </section></article></div>
 <script>
@@ -1048,9 +1067,76 @@ function enemySteel(p){
  if(p.steel===1&&p.returnTime)return
  group(.18,1.28,.34,0,p.airHammer?.12:p.steel===1?1.36:1.64*swing, -.45+(p.steel===0?1.9:.6)*swing,()=>forged(p.steel))
 }
+// A segmented gauntlet. Phalanges curl inward while the seal stays facing the camera.
+function handView(p,t){
+ const f=handFlex,cast=sin(handCast/.36*PI),beat=.5+.5*sin(6*t)
+ const x=.272-.055*f-.09*cast+.008*cos(p.step)*p.stride
+ const y=-.198+.046*f+.049*cast+.004*sin(t*3)-.18*p.drawLift-.03*p.sprint
+ const z=.54+.06*f+.19*cast,metal=0x381426,blood=0xaa1839,edge=0xf95563
+ const wrist=[x+.029,y-.082,z-.06],elbow=[.425,-.46,.08]
+ limb(elbow,wrist,.097,.067,0x150f1e,12)
+ for(let i=0;i<4;i++){
+  const at=s=>add(elbow,scale(sub(wrist,elbow),s)),r=.084-i*.004
+  rod(at(.48+i*.129),at(.595+i*.129),r,i%2?metal:0x611631,r-.005,10)
+  rod(at(.58+i*.129),at(.598+i*.129),r,edge,r-.002,10,1.9)
+ }
+ group(x,y,z,-.27,.44+cast*.59,-.23-.17*f,()=>{
+  oval(0,0,0,.073,.091,.046,metal,12)
+  oval(0,.002,-.018,.067,.073,.037,blood,10)
+  for(let i=0;i<4;i++){
+   const s=i-1.5,l=[.118,.133,.121,.096][i]
+   let a=[s*.033,.058-abs(s)*.006,-.002]
+   rod([0,-.028,-.05],[a[0],a[1],-.032],.004,edge,.003,5,2)
+   for(let j=0;j<3;j++){
+    const bend=.08+j*.19+f*(.53+j*.75)-cast*.25+.035*sin(4*t+i)
+    const len=l*[.42,.32,.26][j]
+    const b=add(a,[len*s*(.21-.18*f),len*cos(bend),len*sin(bend)])
+    rod(a,b,.017-j*.002,j===1?blood:metal,.014-j*.002,8)
+    oval(...a,.017-j*.002,.016,.016-j*.002,blood,7)
+    rod(add(a,[0,0,-.014+j*.002]),add(b,[0,0,-.013+j*.002]),.004,edge,.002,5,2)
+    if(j===2)rod(b,add(b,[0,.024*cos(bend+.4),.024*sin(bend+.4)]),.011,0xff9e8c,.001,6,1.85)
+    a=b
+   }
+  }
+  const knuckle=[-.089+.027*f,.002,.029+.028*f]
+  limb([-.044,-.047,0],knuckle,.03,.022,blood,8)
+  rod(knuckle,[-.11+.064*f,.059,.055+.034*f],.023,metal,.012,8)
+  for(let i=0;i<8;i++){
+   const point=j=>[.039*cos(j*PI/4+t*.55),.039*sin(j*PI/4+t*.55)-.008,-.054]
+   rod(point(i),point(i+.8),.0029,edge,.002,5,2)
+  }
+  gem(0,-.008,-.06,.017+.006*f,.061,handHue,2)
+  gem(0,-.008,-.076,.007+.004*beat,.033,0xffdcc1,2)
+ })
+}
+function handEffects(t){
+ for(const [a,h] of grips){
+  if(a.dead)continue
+  const end=torso(a)
+  if(h.v){
+   const tail=Array.isArray(h.v)?scale(h.v,-.047):[0,.85,0]
+   rod(end,add(end,tail),.13,handHue,.002,6,2)
+   continue
+  }
+  const start=h.q===player?add(add(eye,scale(fw,.76)),add(scale(rt,.26),scale(up,-.09))):add(originOf(h.q),[0,-.33,0])
+  for(let j=0;j<2;j++){
+   let prev=start
+   for(let i=1;i<=12;i++){
+    const u=i/12,v=u*9-t*7+j*PI,r=.13*sin(u*PI)
+    const next=add(add(start,scale(sub(end,start),u)),[r*cos(v),r*sin(v),r*sin(v*.7)])
+    rod(prev,next,.012,j?handHue:0xff8590,.011,4,2);prev=next
+   }
+   for(let i=0;i<12;i++){
+    const at=n=>{const k=t*(j?3:-3)+n*TAU/12;return add(end,[.65*cos(k),.24*sin(k)+(j?-.39:.38),.65*sin(k)])}
+    rod(at(i),at(i+.82),.022,handHue,.009,4,2)
+   }
+  }
+ }
+}
+
 function hands(t){
  const p=player,k=p.kind%4,a=smooth(0,1,p.aim),g=guns[p.kind],kick=smooth(0,.2,1-p.kick)*smooth(0,.85,p.kick)
- if(armed){steelView(p,t);return}
+ if(armed){if(p.steel===3)handView(p,t);else steelView(p,t);return}
  if(scoped(p))return
  const phase=1-p.load/g.load
  const r=smooth(0,.29,phase)*(1-smooth(.61,1,phase)),swap=smooth(0,.29,p.swap)
@@ -1108,7 +1194,8 @@ function trooper(p,t){
    }
    box(0,1.16,.203,.195,.247,.042,ink)
    box(0,1.24,.228,.15,.024,.017,c,1.84)
-   if(p.swing||p.airHammer||p.cut||p.vault)enemySteel(p)
+   if(p.remote&&p.blade===3)gem(.19,1.32,.41,.08,.18,handHue,2)
+   else if(p.swing||p.airHammer||p.cut||p.vault)enemySteel(p)
    else group(.148,1.401,.463-p.kick*.042,0,-p.poseTilt+(p.load?.47:.7*sin(PI*p.swap/.29)),0,()=>receiver(k,p.kick,0,false,p.kind))
    if(p.elite||p.boss)for(let side of [-1,1]){
     box(side*.34,1.435,0,.231,.187,.31,p.boss?gold:0x573985)
@@ -1236,7 +1323,7 @@ const player=spawn(0,0)
 for(let i=0;i<guns.length*campaignFactor;i++)spawn(1,i%4).dead=1
 function choose(i){
  if(i<0||i>3||player.airHammer||player.cut||gunLocked(weaponSlots[i]))return
- cancelSpear()
+ cancelGrip();cancelSpear()
  if(armed){armed=false;held=guard=false;player.swap=.24;player.swing=0}
  slot=i
  if(player.kind!==weaponSlots[i]){
@@ -1480,8 +1567,214 @@ function useItem(j){
 const steelKit=[
  ['Katana',0x6af8f3,'Aim up and click to launch. Chain cuts in midair to reach rooftops.'],
  ['Spear',0x97fc59,'Tap left click to jab. Hold to aim, then release to throw.'],
- ['Mace',0xffbd45,'Tap Space up to five times. Land to slam, or click in the air to dive.']
+ ['Mace',0xffbd45,'Tap Space up to five times. Land to slam, or click in the air to dive.'],
+ ['Bloody Hand',0xff5167,'Hold left click to lift an enemy. Aim and release to throw.']
 ]
+// The relic lives outside the run so a reset cannot take it away.
+const handKey='riftfire.relic.bloody-hand.v1',handLink=typeof location!=='undefined'&&new URLSearchParams(location.search).get('claim')==='bloody-hand'
+let handRank=0,handStored=true,civilCount=0,civilTotal=0
+function readHand(){
+ try{
+  const v=localStorage.getItem(handKey)
+  if(v==='claimed'||v==='earned')handRank=max(handRank,v==='claimed'?2:1)
+ }catch{}
+}
+readHand()
+function setHand(rank){
+ readHand()
+ if(handRank>=rank)return
+ handRank=rank
+ try{localStorage.setItem(handKey,rank===2?'claimed':'earned')}
+ catch{handStored=false}
+ if(rank===1){
+  tab=3
+  say('Bloody Hand earned  ·  Tab → Claim',7)
+  sound('score')
+  if(mode!=='play')drawKit()
+ }
+}
+function countStreets(){
+ civilTotal=residents.length
+ civilCount=realm.role==='guest'?0:residents.reduce((sum,c)=>sum+Number(!!c.dead),0)
+ if(civilTotal&&civilCount===civilTotal)setHand(1)
+}
+function streetDown(){
+ if(++civilCount!==civilTotal)return
+ setHand(1)
+ // Send the achievement once to participating players, never to later spectators.
+ if(realm.role==='host')for(const [seat,link] of realm.links){
+  if(link.open&&realm.mates.get(seat)?.joined)try{link.send({t:'handClear',seq:realm.seq,total:civilTotal})}catch{}
+ }
+}
+function claimHand(){
+ readHand()
+ if(!handRank)return
+ setHand(2)
+ if(!player.airHammer&&!player.cut)equipSteel(3)
+ tab=3;drawKit()
+}
+function handPanel(){
+ const owned=handRank===2,ready=handRank===1,on=armed&&selectedSteel===3
+ $('relic').hidden=tab!==3&&!ready
+ $('handStatus').textContent=(owned?'UNLOCKED':ready?'REWARD READY':'SPECIAL  /  LOCKED')+'　 ·　 8'
+ $('handInfo').textContent=owned?'Hold left click to lift an enemy. Aim and release to throw.':ready?'Map cleared. Claim your reward to use it in both modes.':'Eliminate every civilian on one map.  '+civilCount+' / '+(civilTotal||crowdSize)
+ if(!handStored)$('handInfo').textContent+='  Storage off · session only.'
+ $('handClaim').hidden=!handRank
+ $('handClaim').textContent=ready?'Claim ›':on?'Equipped':'Equip ›'
+ $('handLine').style.width=(handRank?100:100*civilCount/(civilTotal||crowdSize))+'%'
+}
+$('handClaim').onclick=e=>{e.preventDefault();claimHand()}
+addEventListener('storage',e=>{if(e.key===handKey){readHand();handPanel()}})
+
+// One tether per caster. Only the host simulates enemy movement and impact.
+const grips=new Map(),handHue=0xff304e,handDelay=1.6
+let clutch=false,handCool=0,handFlex=0,handCast=0
+const torso=p=>[p.x,p.y+1,p.z]
+const gripTime=p=>p.boss?2.2:5
+function handTarget(q,yaw,tilt,reach,skip){
+ const src=originOf(q),dir=facing(yaw,tilt)
+ let best=Infinity,chosen
+ for(const a of actors){
+  if(!a.team||a.dead||a===skip||grips.has(a))continue
+  const v=sub(torso(a),src),d=dot(v,dir)
+  if(d<.2||d>reach)continue
+  const u=sub(v,scale(dir,d)),r=.68+.013*d
+  const miss=(u[0]**2+u[2]**2)/r**2+u[1]**2/(r+.64)**2
+  if(miss>1||d+miss*6>=best||!visible(q,a))continue
+  best=d+miss*6;chosen=a
+ }
+ return chosen
+}
+function grasp(q,a){
+ if(!a||a.dead||!a.team||grips.has(a)||q.dead||time<(q.gripUntil||0))return false
+ for(const h of grips.values())if(h.q===q)return false
+ Object.assign(a,{airHammer:null,cut:null,vault:null,roofId:-1,route:null,vy:0,swing:0,walk:0,jumps:0,kick:0})
+ grips.set(a,{q,seat:q.remote?q.seat:0,age:0,v:null})
+ effect(a,handHue,.78)
+ return true
+}
+function dropGrip(a,h){
+ grips.delete(a)
+ if(!h.v&&h.q===player)clutch=false
+ if(!h.v&&h.q.remote)try{realm.links.get(h.seat)?.send({t:'missGrip',seq:realm.seq,f:realm.floor})}catch{}
+ if(!a.dead){
+  a.stun=max(a.stun,.48);a.vy=0
+  if(!OW)investigate(a,{x:h.q.x,y:h.q.y,z:h.q.z},4)
+ }
+}
+function castEnemy(a,h,yaw,tilt){
+ const q=h.q,target=handTarget(q,yaw,tilt,76,a)
+ const goal=target?torso(target):add(originOf(q),scale(facing(yaw,tilt),46))
+ const offset=sub(goal,torso(a)),flight=hypot(...offset)/48
+ offset[1]+=5*flight*flight
+ h.v=scale(unit(offset),48);h.age=0
+ q.gripUntil=time+handDelay
+ if(q.remote)try{realm.links.get(q.seat)?.send({t:'handCast',seq:realm.seq,f:realm.floor})}catch{}
+ if(q===player){clutch=false;handCast=.36;handCool=handDelay;sound('zap',2)}
+}
+function pressGrip(){
+ if(clutch||handCool||winner||handRank!==2||player.stun)return
+ const a=handTarget(player,player.yaw,pitch,42)
+ if(!a){say('Aim at an enemy within 42 m',1);return}
+ if(realm.role==='guest'){
+  netSend(posePacket())
+  netSend({t:'grasp',seq:realm.seq,id:a.id,f:realm.floor,yaw:player.yaw,tilt:pitch})
+ }else if(!grasp(player,a))return
+ clutch=true;sound('jump')
+}
+function endGrip(throwing){
+ if(!clutch)return
+ clutch=false
+ if(realm.role==='guest'){
+  if(throwing){handCast=.36;handCool=handDelay;sound('zap',2)}
+  netSend({t:throwing?'cast':'drop',seq:realm.seq,f:realm.floor,yaw:player.yaw,tilt:pitch})
+ }else for(const [a,h] of grips)if(h.q===player&&!h.v){
+  if(throwing)castEnemy(a,h,player.yaw,pitch);else dropGrip(a,h)
+ }
+}
+function cancelGrip(){endGrip(false)}
+function clearGrips(){
+ grips.clear();clutch=false;handCool=handCast=handFlex=player.gripUntil=0
+}
+function gripCommand(m,q){
+ if(!q||q.dead||winner||(!OW&&mode!=='play')||m.seq!==realm.seq||!netOK(m.yaw,-1e7,1e7)||!netOK(m.tilt,-1.25,1.25))return
+ if(m.t==='grasp'){
+  const a=Number.isInteger(m.id)&&actors[m.id]
+  if(q.blade===3&&a&&a.team&&range(q,a)<45&&visible(q,a)&&
+   dot(unit(sub(torso(a),originOf(q))),facing(m.yaw,m.tilt))>.78&&grasp(q,a))return
+  try{realm.links.get(q.seat)?.send({t:'missGrip',seq:realm.seq,f:realm.floor})}catch{}
+ }else for(const [a,h] of grips)if(h.q===q&&!h.v){
+  if(m.t==='cast')castEnemy(a,h,m.yaw,m.tilt);else dropGrip(a,h)
+ }
+}
+function gripRows(){
+ return Array.from(grips,([a,h])=>[a.id,h.seat,+!!h.v,round(h.age*100)])
+}
+function readGrips(rows){
+ grips.clear()
+ if(!Array.isArray(rows)||rows.length>4)return
+ for(const row of rows){
+  if(!Array.isArray(row))continue
+  const [i,seat,flying,age]=row,a=actors[i]
+  if(!Number.isInteger(i)||!a?.team||a.dead||!goodSeat(seat)||!netOK(age,0,600))continue
+  const q=seat===realm.id?player:realm.mates.get(seat)
+  if(q)grips.set(a,{q,seat,v:!!flying,age:age/100})
+ }
+}
+function handImpact(a,h,other){
+ const power=round(385+stage()[2]*.9)
+ effect(a,handHue,4.7)
+ if(h.q===player){sound('hit');impact=.14}
+ dropGrip(a,h)
+ for(const b of active()){
+  if(b===a||range(a,b)>5.4||!visible(a,b))continue
+  const hit=b===other
+  b.stun=max(b.stun,hit?1.25:.68)
+  damage(b,round(power*(hit?1.3:.55)*(b.boss?.64:1)),h.q)
+ }
+ damage(a,round(power*(a.boss?.62:1)),h.q)
+}
+function moveGripped(a,delta,flying){
+ const steps=max(1,Math.ceil(hypot(...delta)/.22))
+ for(let i=0;i<steps;i++){
+  const x=a.x+delta[0]/steps,z=a.z+delta[2]/steps,y=a.y+delta[1]/steps,g=altitude(x,z)
+  if(abs(x)>221||abs(z)>221||OW&&realm.floor&&y>realm.y+16.35||blocked(x,z,max(y,g),.39,1.93)||flying&&y<=g)return false
+  a.x=x;a.z=z;a.y=max(g,y)
+ }
+ return true
+}
+function stepGrips(dt){
+ handCool=max(0,handCool-dt);handCast=max(0,handCast-dt)
+ handFlex+=((clutch?1:0)-handFlex)*(1-Math.exp(-14*dt))
+ if(realm.role==='guest')return
+ for(const [a,h] of grips){
+  const q=h.q
+  if(a.dead||q.remote&&realm.mates.get(q.seat)!==q){dropGrip(a,h);continue}
+  h.age+=dt;a.vy=0;a.walk=0;a.stride=0
+  if(!h.v){
+   if(q.dead||q.remote&&q.blade!==3||q===player&&(!clutch||ride)){dropGrip(a,h);continue}
+   const tilt=q===player?pitch:q.lookPitch||0,dir=facing(q.yaw,tilt)
+   if(h.age>=gripTime(a)){castEnemy(a,h,q.yaw,tilt);continue}
+   // Offset the captive so the player still has a clear line of sight.
+   const side=[cos(q.yaw),0,-sin(q.yaw)]
+   const goal=add(add(originOf(q),scale(dir,4.6)),scale(side,1.28))
+   goal[1]+=.49+.12*sin(5*h.age)
+   const delta=sub(goal,torso(a)),n=hypot(...delta)
+   if(!moveGripped(a,scale(delta,min(1-Math.exp(-dt*14),dt*68/(n||1))),false)){
+    dropGrip(a,h);if(q===player)say('Grip blocked',.9);continue
+   }
+   a.yaw=a.poseYaw=q.yaw+PI
+  }else{
+   h.v[1]-=10*dt
+   const moved=moveGripped(a,scale(h.v,dt),true)
+   let other
+   for(const b of actors)if(b.team&&a!==b&&!b.dead&&abs(a.y-b.y)<1.84&&dist(a,b)<1.16&&visible(a,b)){other=b;break}
+   if(!moved||other||h.age>1.9)handImpact(a,h,other)
+  }
+  if(winner)break
+ }
+}
+
 const spears=[]
 let armed=false,selectedSteel=0,impact=0
 const maceRank=30,sniperRank=7
@@ -1491,6 +1784,7 @@ const katanaDelay=()=>(.94-.10*min(cutRankCap,upgrades[6]))
 const maceReady=()=>OW||level()>=maceRank
 const gunLocked=id=>id%4===3&&level()<sniperRank
 function checkLoadout(){
+ if(handRank!==2&&(selectedSteel===3||player.steel===3)){selectedSteel=player.steel=0;armed=false}
  // Early saves and restarts can have a sniper equipped in any slot.
  for(let i=0;i<weaponSlots.length;i++){
   if(gunLocked(weaponSlots[i]))weaponSlots[i]=[12,0,5,10,4,8,16].find(id=>!weaponSlots.includes(id))
@@ -1501,7 +1795,9 @@ function checkLoadout(){
 }
 function equipSteel(id){
  if(id===2&&!maceReady()){if(mode==='play')say('Mace unlocks at rank '+maceRank);return}
- if(player.airHammer||player.cut||id<0||id>2)return
+ if(id===3&&handRank!==2){say(handRank?'Tab · Claim the Bloody Hand':'Bloody Hand locked · '+civilCount+' / '+civilTotal+' civilians');return}
+ if(player.airHammer||player.cut||id<0||id>3)return
+ cancelGrip()
  cancelSpear()
  selectedSteel=id;player.steel=id;player.drawLift=1;armed=true;guard=held=false
  player.load=player.swap=player.aim=player.kick=settle=0
@@ -2226,6 +2522,7 @@ function deployEnemy(p,index,spot,gun,boss){
  p.delay=0
 }
 function roundReset(){
+ clearGrips()
  if(realm.role==='host'){realm.seq++;realm.mates.clear();realm.spawn=time+3}
  currentStage=difficulty(wave)
  changeWorld(plannedMap)
@@ -2322,6 +2619,7 @@ function populateStreets(restore=false){
   c.gait=2.4+.62*crowdNoise(c.id,26)
   c.idleDt=0;c.nextWalk=time+.22*crowdNoise(c.id,190)
  }
+ countStreets()
 }
 function runFrom(c,p){
  c.routeSign=0;c.state='flee';c.pauseUntil=0;c.blockedFor=0;c.wind=0;c.target=-1;c.until=time+5+c.id%4
@@ -2519,7 +2817,7 @@ function hurtWalker(c,n,yaw){
  if(c.dead)return
  c.hp=max(0,c.hp-n)
  if(!c.hp){
-  c.dead=1;c.downAt=time;c.yaw=yaw;c.stride=c.wind=c.recoil=0;c.state='walk';c.target=-1
+  c.dead=1;streetDown();c.downAt=time;c.yaw=yaw;c.stride=c.wind=c.recoil=0;c.state='walk';c.target=-1
  }else c.recoil=.25
  if(realm.role==='host'&&(n>=1||c.dead))
   netSend({t:'injury',f:0,id:c.id,h:c.hp,x:c.x,z:c.z,yaw:c.yaw,v:c.vy,dx:c.bumpX||0,dz:c.bumpZ||0})
@@ -2617,6 +2915,7 @@ function step(dt){
  }
  drawAmount=clamp(drawAmount+dt*(aimingSpear()?6:-8),0,1)
  advanceSpears(dt)
+ stepGrips(dt)
  if(!OW||!realm.floor)streetLife(dt)
  if(turret){
   turret.life-=dt;turret.attack-=dt
@@ -2644,6 +2943,7 @@ function step(dt){
    }else damage(p,p.dot*dt,player)
    if(p.dead)continue
   }else p.dot=p.burnAt=0
+  if(grips.has(p))continue
   if(p.load){
    p.load=max(0,p.load-dt*(p===player?1+upgrades[2]*.2:1))
    if(!p.load){p.ammo[p.kind]=guns[p.kind].size;if(p===player)sound('swap')}
@@ -3844,6 +4144,7 @@ function drawResidents(t){
  }
 }
 function models(t){
+ handEffects(t)
  if(!OW)for(const q of realm.mates.values())if(!q.dead)trooper(q,t)
  if(OW){
   if(!realm.floor)drawMotors()
@@ -4121,8 +4422,8 @@ function hud(){
   if(sighted(p)&&abs(X-innerWidth/2)<86&&Y>innerHeight/2-30&&Y<innerHeight/2+78)Y=innerHeight/2-30
   while(occupied.some(([x,y])=>abs(x-X)<191&&abs(y-Y)<57))Y-=58
   tag.style.top=max(50,Y)+'px';occupied.push([X,Y])
-  const c=tagColor(o);tag.style.setProperty('--team',c)
-  const gear=o.airHammer?'SLAM':o.vault?(o.vault.reason==='escape'?'RETREAT':'AIR CUT'):o.cut?'CUT':o.gear>=0?'⚡ '+items[o.gear][0]:o.kit.slice(o.used).map(id=>items[id][0]).join(' · ')
+  const c=grips.has(o)?'#ff506a':tagColor(o);tag.style.setProperty('--team',c)
+  const gear=grips.has(o)?grips.get(o).v?'HURLED':'LIFTED':o.airHammer?'SLAM':o.vault?(o.vault.reason==='escape'?'RETREAT':'AIR CUT'):o.cut?'CUT':o.gear>=0?'⚡ '+items[o.gear][0]:o.kit.slice(o.used).map(id=>items[id][0]).join(' · ')
   const label='<span>'+Math.ceil(o.hp)+'</span><b>'+(o.stun?'✦ ':o.fire?'◆ ':o.slow?'❄ ':'')+o.name.toUpperCase()+'</b> '+guns[o.kind].name+'<small'+(o.gear>=0?' class="inUse"':'')+'>'+steelKit[o.steel][0]+(gear?' · '+gear:'')+'</small><div><i style="background:'+c+';width:'+100*o.hp/o.max+'%"></i></div>'
   if(tag.last!==label){tag.innerHTML=label;tag.last=label}
  }
@@ -4138,13 +4439,14 @@ function hud(){
  $('crest').textContent='+';$('name').textContent='HEALTH'
  $('ammo').classList.toggle('steel',armed)
  if(armed){
-  const k=p.steel,wait=p.steelWait[k],h=p.airHammer
+  const k=p.steel,wait=k===3?handCool:p.steelWait[k],h=p.airHammer
   $('weapon').textContent=(k+5)+'　 /　 '+steelKit[k][0].toUpperCase()
-  $('rounds').textContent=spearGuide?round(spearGuide.range)+' m':h?'×'+(1+max(0,h.peak-altitude(p.x,p.z))*.36).toFixed(1):wait?wait.toFixed(1)+'s':k===2?'5':'READY'
-  $('capacity').textContent=h?(5-p.jumps)+' left':k===2&&!wait?'jumps':''
+  $('rounds').textContent=k===3&&clutch?'HELD':spearGuide?round(spearGuide.range)+' m':h?'×'+(1+max(0,h.peak-altitude(p.x,p.z))*.36).toFixed(1):wait?wait.toFixed(1)+'s':k===2?'5':'READY'
+  const tether=k===3&&clutch?[...grips].find(([,h])=>h.q===player&&!h.v):null
+  $('capacity').textContent=tether?max(0,gripTime(tether[0])-tether[1].age).toFixed(1)+'s':h?(5-p.jumps)+' left':k===2&&!wait?'jumps':''
   $('ammo').style.setProperty('--gun','#'+steelKit[k][1].toString(16))
-  $('ammoState').textContent=spearGuide?'RELEASE TO THROW':h?'CLICK TO DIVE':k===1&&p.returnTime?'RETURNING':[p.vy!==0?'CHAIN CUT · AIM + CLICK':'AIM UP + CLICK TO LAUNCH','TAP JAB / HOLD AIM','SPACE ×5  /  SLAM'][k]
-  $('fill').style.width=100*(h?(5-p.jumps)/5:1-clamp(wait/(k===1&&p.returnTime?2.6:[katanaDelay(),.46,.78][k]),0,1))+'%'
+  $('ammoState').textContent=k===3?(clutch?'RELEASE TO THROW':'HOLD TO GRAB  /  42 M'):spearGuide?'RELEASE TO THROW':h?'CLICK TO DIVE':k===1&&p.returnTime?'RETURNING':[p.vy!==0?'CHAIN CUT · AIM + CLICK':'AIM UP + CLICK TO LAUNCH','TAP JAB / HOLD AIM','SPACE ×5  /  SLAM'][k]
+  $('fill').style.width=100*(h?(5-p.jumps)/5:1-clamp(wait/(k===1&&p.returnTime?2.6:[katanaDelay(),.46,.78,handDelay][k]),0,1))+'%'
  }else{
  $('weapon').textContent='0'+(slot+1)+'　 /　 '+g.name.toUpperCase()
  $('rounds').textContent=String(p.ammo[k]).padStart(2,'0')
@@ -4160,7 +4462,7 @@ function hud(){
  $('prompt').classList.toggle('danger',!!danger)
  $('prompt').textContent=danger?(danger.boss?'WARDEN':'MACE')+' SLAM · MOVE OUT!':p.dead||armed?'':p.load?'Reloading…':p.ammo[k]<=g.size*.22?'R　 RELOAD':''
 }
-function release(){cancelSpear();held=guard=false;for(let k in keys)keys[k]=false}
+function release(){cancelGrip();cancelSpear();held=guard=false;for(let k in keys)keys[k]=false}
 function equip(which,index){
  if(!tab&&gunLocked(index))return
  const list=tab===0?weaponSlots:bag,old=list.indexOf(index)
@@ -4177,6 +4479,7 @@ function spend(i){
  drawKit()
 }
 function drawKit(){
+ handPanel()
  $('profile').innerHTML='<strong>RANK '+level()+'</strong><b>'+(xp-rankFloor(level()))+' / '+rankCost(level())+' XP　 /　 '+hpMax()+' HP　 /　 +'+((level()-1)*4+20*upgrades[1])+'% DMG</b>'
  $('xpFill').style.width=100*(xp-rankFloor(level()))/rankCost(level())+'%'
  $('skillsTab').textContent='SKILLS'+(skillPoints?'　+'+skillPoints:'')
@@ -4192,7 +4495,7 @@ function drawKit(){
  if(tab===3){
   $('statline').textContent='Press '+(maceReady()?'5–7':'5 or 6')+' in combat. F switches between melee and your last gun.'
   const art=['M17 32Q46 28 72 6Q63 23 21 37ZM17 27l6 14M8 41l11-6','M6 41 55 17M14 39l-3-6M49 17l16-10 10-2-8 9-14 8Z','M15 40 47 20M19 32l5 8M38 18l9-13 17 4 5 14-12 11Z M47 5l10 29M38 18l31 5']
-  steelKit.forEach(([name,color,desc],i)=>card(catalog,'#'+color.toString(16),armed&&selectedSteel===i,
+  steelKit.slice(0,3).forEach(([name,color,desc],i)=>card(catalog,'#'+color.toString(16),armed&&selectedSteel===i,
    '<i>'+(i+5)+(i===2&&!maceReady()?'　LOCKED':armed&&selectedSteel===i?'　EQUIPPED':'　MELEE')+'</i><svg viewBox="0 0 80 46"><path d="'+art[i]+'"/></svg><b>'+name+'</b><span>'+(i===2&&!maceReady()?'Unlocks at rank 30.':desc)+'</span>',()=>{
     if(player.airHammer||player.cut){$('statline').textContent='Finish your current attack before switching.';return}
     equipSteel(i);drawKit()
@@ -4350,13 +4653,15 @@ addEventListener('keydown',e=>{
  if(k==='Space')jumpHero()
  if(k==='KeyR'&&!armed)reload()
  if(k==='KeyF'){if(armed)choose(slot);else equipSteel(selectedSteel)}
- if(/^Digit[5-7]$/.test(k))equipSteel(+k.slice(-1)-5)
+ if(/^Digit[5-8]$/.test(k))equipSteel(+k.slice(-1)-5)
  if(itemKeys.includes(k.slice(3)))useItem(itemKeys.indexOf(k.slice(3)))
 })
 addEventListener('wheel',e=>{
  if(ride||mode!=='play'||!e.deltaY)return
- const count=maceReady()?7:6
- const i=((armed?4+selectedSteel:slot)+(e.deltaY>0?1:count-1))%count
+ const wheel=[0,1,2,3,4,5]
+ if(maceReady())wheel.push(6)
+ if(handRank===2)wheel.push(7)
+ const i=wheel[(wheel.indexOf(armed?4+selectedSteel:slot)+(e.deltaY>0?1:-1)+wheel.length)%wheel.length]
  if(i<4)choose(i);else equipSteel(i-4)
 })
 addEventListener('keyup',e=>keys[e.code]=false)
@@ -4367,6 +4672,7 @@ canvas.onmousedown=e=>{
  if(ride||player.dead||!OW&&realm.role==='guest'&&!realm.live)return
  if(e.button!==0)return
  if(armed){
+  if(selectedSteel===3)return pressGrip()
   if(selectedSteel===1){
    if(spearPressed<0&&!player.steelWait[1]&&!player.swing)spearPressed=performance.now()
   }else strike(player)
@@ -4377,12 +4683,13 @@ canvas.onmousedown=e=>{
 addEventListener('mouseup',e=>{
  if(e.button!==0)return
  held=false
+ if(clutch)endGrip(mode==='play'&&!winner&&!player.dead)
  if(spearPressed<0)return
  const aim=aimingSpear()
  cancelSpear()
  if(mode==='play'&&armed&&player.steel===1&&!player.dead&&!winner)strike(player,aim)
 })
-canvas.onmouseleave=()=>{if(free){held=false;cancelSpear()}}
+canvas.onmouseleave=()=>{if(free){held=false;cancelGrip();cancelSpear()}}
 addEventListener('mousemove',e=>{
  if(ride||mode!=='play'||(free?!(e.buttons&3):!locked()))return
  let dx=e.movementX||0,dy=e.movementY||0
@@ -4452,7 +4759,7 @@ function validRun(s){
     ![s.wave,s.spawned,s.takedowns,s.xp,s.bankXP,s.skillPoints,s.seed].every(nat)||
     ![s.pitch,s.time,s.battleAge,s.itemWait].every(Number.isFinite)||
     ![s.mapId,s.plannedMap,s.firstMap].every(i=>index(i,maps.length))||
-    !index(s.slot,4)||!index(s.invSlot,4)||!index(s.selectedSteel,3)||
+    !index(s.slot,4)||!index(s.invSlot,4)||!index(s.selectedSteel,4)||
     !list(s.weaponSlots,4,i=>index(i,guns.length))||!list(s.bag,4,i=>index(i,items.length))||
     !list(s.upgrades,skills.length)||!list(s.charges,items.length)||
     !s.buffs||!Object.values(s.buffs).every(Number.isFinite)||
@@ -4462,7 +4769,7 @@ function validRun(s){
  // Older runs stored the player and five reusable enemy slots.
  if(!Array.isArray(s.fighters)||![6,25,actors.length].includes(s.fighters.length))return false
  if(!list(s.fighters,s.fighters.length,(p,i)=>
-    point(p)&&p.id===i&&p.team===actors[i].team&&index(p.kind,guns.length)&&index(p.steel,3)&&
+    point(p)&&p.id===i&&p.team===actors[i].team&&index(p.kind,guns.length)&&index(p.steel,i?3:4)&&
     [p.hp,p.y,p.vy,p.yaw].every(Number.isFinite)&&list(p.ammo,guns.length)&&list(p.steelWait,3,Number.isFinite)&&
     (!p.cut||vec(p.cut.dir)&&Array.isArray(p.cut.hits)&&p.cut.hits.every(id=>index(id,actors.length+(s.residents?.length||0))))&&
     (!i||p.dead||list(p.kit,2,k=>index(k,items.length))&&index(p.next,22)&&
@@ -4709,6 +5016,7 @@ function freeCar(){
  return best
 }
 function takeCar(c){
+ cancelGrip()
  if(ride||player.dead||realm.floor)return
  c.owner=realm.id;c.moved=true;ride=c;release();guard=false;player.aim=0
  player.cut=player.airHammer=null;player.vy=player.vx=player.vz=0
@@ -5021,6 +5329,7 @@ function worldSpawn(point){
 }
 function placesToPoint(i){return {x:places[i][1],z:places[i][2]}}
 function enterZone(f,at){
+ clearGrips()
  parkCar(true)
  for(const c of fleet){c.owner=-1;c.speed=0}
  const changed=realm.floor!==f
@@ -5257,7 +5566,7 @@ function syncCampaign(){
   if(h)r.push(round(h.x*32),round(h.z*32),round(h.age*100),h.count)
   return r
  })
- const packet={t:'round',seq:realm.seq,w:wave,map:mapId,next:plannedMap,live:playing,end:winner,hp,
+ const packet={t:'round',hands:gripRows(),seq:realm.seq,w:wave,map:mapId,next:plannedMap,live:playing,end:winner,hp,
    cover:props.map(o=>round(o.hp)),score:xp,seats:[0,...realm.links.keys()]}
  for(const [id,link] of realm.links){
   if(!link.open)continue
@@ -5316,6 +5625,7 @@ function readCampaign(m){
   p.gear=gear;p.stun=stun/10;p.swing=swing/100;p.swingMax=max(.5,p.swing)
   p.airHammer=r.length===19?{x:hx/32,z:hz/32,age:age/100,count,radius:p.boss?5.6:4.2}:null
  }
+ readGrips(m.hands)
  if(m.end&&!winner){
   winner=m.end
   if(realm.joined&&mode==='play')finishRound()
@@ -5350,7 +5660,7 @@ function netStatus(s){
 }
 function posePacket(){
  return {t:'pose',seat:realm.id,seq:realm.seq,joined:OW||!!realm.joined,veil:!!buffs.veil,f:realm.floor,x:player.x,y:player.y,z:player.z,yaw:player.yaw,
-  car:ride?.id??-1,v:ride?.speed??0,gun:player.kind,hp:player.hp,max:player.max,shield:shielded(player),blade:armed?player.steel:-1}
+  tilt:pitch,car:ride?.id??-1,v:ride?.speed??0,gun:player.kind,hp:player.hp,max:player.max,shield:shielded(player),blade:armed?player.steel:-1}
 }
 function readPose(m,seat){
  if(!m||!goodSeat(seat)||seat===realm.id||m.f!==realm.floor||!netOK(m.x,-244,244)||!netOK(m.z,-244,244)||
@@ -5367,7 +5677,8 @@ function readPose(m,seat){
   if(c&&c.owner===seat){c.x=m.x;c.z=m.z;c.yaw=m.yaw;c.speed=m.v;c.moved=true}
  }
  q.goal={x:m.x,y:m.y,z:m.z};q.yaw=m.yaw;q.kind=m.gun;q.hp=m.hp;q.max=m.max
- q.joined=OW||!!m.joined;q.veil=!!m.veil;q.dead=+(!q.hp||!q.joined);q.shield=!!m.shield;q.blade=[0,1,2].includes(m.blade)?m.blade:-1
+ q.joined=OW||!!m.joined;q.veil=!!m.veil;q.dead=+(!q.hp||!q.joined);q.shield=!!m.shield;q.blade=[0,1,2,3].includes(m.blade)?m.blade:-1
+ q.lookPitch=netOK(m.tilt,-1.25,1.25)?m.tilt:0
 }
 function netSend(m,except=-1){
  if(realm.role==='solo')return
@@ -5392,7 +5703,7 @@ function sendStreet(link,q){
   if(c.vy||c.y>1)row[9]=round(c.y*50)
   rows.push(row)
  }
- try{link.send({t:'crowd',f:0,rows})}catch{}
+ try{link.send({t:'crowd',seq:realm.seq,f:0,rows,down:civilCount,total:civilTotal})}catch{}
 }
 function guestStreet(m){
  if(m.t==='injury'){
@@ -5403,6 +5714,10 @@ function guestStreet(m){
   return
  }
  if(!Array.isArray(m.rows)||m.rows.length>crowdSize)return
+ if(Number.isInteger(m.down)&&Number.isInteger(m.total)&&m.total>0&&m.total<=crowdSize&&m.down>=0&&m.down<=m.total){
+  civilCount=m.down;civilTotal=m.total
+  if(mode!=='play')handPanel()
+ }
  const serial=realm.streetSerial=(realm.streetSerial||0)+1
  for(const row of m.rows){
   if(!Array.isArray(row)||row.length<6||row.length>10)continue
@@ -5434,7 +5749,7 @@ function animateStreet(dt){
 function syncWorld(){
  if(realm.role!=='host')return
  if(!OW)return syncCampaign()
- netSend({t:'world',hx:player.x,hz:player.z,clock:realm.clock,f:realm.floor,seq:realm.seq,hp:realm.hp,
+ netSend({t:'world',hands:gripRows(),hx:player.x,hz:player.z,clock:realm.clock,f:realm.floor,seq:realm.seq,hp:realm.hp,
   cars:fleet.filter(c=>c.owner>=0||c.moved).map(c=>[c.id,c.owner,c.x,c.z,c.yaw,c.speed]),
   actors:active().map(a=>[a.id,a.x,a.z,a.yaw,a.kind,a.kick,a.y,a.vy,a.tilt,a.swing,a.swingMax||1,
     a.airHammer?.x??0,a.airHammer?.z??0,a.airHammer?.age??-1,a.jumps]),seats:[0,...realm.links.keys()]})
@@ -5461,6 +5776,9 @@ function receive(m,seat){
   realm.joined=false;netStatus('Connected · '+seatNames[m.seat]+(OW?' · PvP on':' · Campaign co-op'));drawMenu();return
  }
  if(!host&&!realm.ready)return
+ if(!host&&m.t==='handClear'&&m.seq===realm.seq&&m.total===residents.length&&m.total>0){
+  civilCount=civilTotal=m.total;setHand(1);return
+ }
  if(!OW){
   if(!host&&m.t==='round')return readCampaign(m)
   if(m.seq!==realm.seq||m.t==='world')return
@@ -5485,6 +5803,7 @@ function receive(m,seat){
    realm.seq=m.seq
    if(mode!=='play')drawMenu()
   }
+  readGrips(m.hands)
   if(!realm.floor&&Array.isArray(m.cars)){
    for(const c of fleet)if(c!==ride)c.owner=-1
    for(const row of m.cars){
@@ -5509,6 +5828,9 @@ function receive(m,seat){
  }
  if(m.f!==realm.floor)return
  const q=realm.mates.get(host?seat:m.from)
+ if(host&&['grasp','cast','drop'].includes(m.t))return gripCommand(m,q)
+ if(!host&&m.t==='handCast'){if(clutch){clutch=false;handCast=.36;handCool=handDelay;sound('zap',2)}return}
+ if(!host&&m.t==='missGrip'){clutch=false;handCool=0;say('Target out of reach',1);return}
  if(!realm.floor&&!host&&(m.t==='crowd'||m.t==='injury'))return guestStreet(m)
  if(!realm.floor&&host&&m.t==='civil'&&q&&!q.dead&&Number.isInteger(m.id)&&netOK(m.amount,0,600)){
   const c=residents[m.id-actors.length]
@@ -5630,7 +5952,7 @@ function frontierMenu(){
  $('mapControls').hidden=$('newRun').hidden=$('resetConfirm').hidden=true
  $('roomBox').hidden=false
  $('modeLink').href='./';$('modeLink').textContent='Return to campaign'
- $('guide').innerHTML='G drive / exit　·　M map　·　E gate / lift　·　Tab gear<br>WASD move　·　V sprint　·　Space jump<br>Click fire　·　Shift aim　·　R reload<br>1–4 guns　·　5–7 melee　·　F switch<br>Q E X Z items · E uses gates first'
+ $('guide').innerHTML='G drive / exit　·　M map　·　E gate / lift　·　Tab gear<br>WASD move　·　V sprint　·　Space jump<br>Click fire　·　Shift aim　·　R reload<br>1–4 guns　·　5–8 melee　·　F switch<br>Q E X Z items · E uses gates first'
  $('route').innerHTML='<div class="current"><b>'+(f?'Kurenai Keep · F'+f:region.name)+'<em>'+realm.hp.filter(v=>v<=0).length+' / 50 Wardens defeated</em></b><span>'+worldHour()+'<br>'+ (realm.code||'SOLO')+'</span></div>'
  $('saveNote').textContent=guest?'The host saves this world':'World checkpoint separate from campaign'
  $('resume').textContent=started?'RESUME WORLD':'ENTER WORLD'
@@ -5759,6 +6081,11 @@ addEventListener('resize',()=>{resize();if(mode==='pause'||mode==='end')render(t
 resize();$('hud').hidden=true
 setupRooms()
 if(OW)setupFrontier();else if(!loadRun()){roundReset();drawMenu()}
+if(handLink){
+ tab=3
+ if(handRank===1)claimHand();else drawKit()
+ $('relic').scrollIntoView?.({block:'nearest'})
+}
 let last=performance.now(),meterAt=last,frames=0
 function loop(now){
  if(mode==='play'){
