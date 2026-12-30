@@ -428,7 +428,10 @@ function field(x,z){
  let u=x-i,v=z-j;u=u*u*(3-2*u);v=v*v*(3-2*v)
  return blend(blend(lattice[c+a],lattice[c+b],u),blend(lattice[d+a],lattice[d+b],u),v)
 }
+// The fortress deck replaces the hillside beneath the east wall.
+let floorPlane=null
 function altitude(x,z){
+ if(floorPlane!==null)return floorPlane
  x=clamp(x+mid,0,W-1.001);z=clamp(z+mid,0,W-1.001)
  let i=floor(x),j=floor(z),k=j*W+i
  return blend(blend(heights[k],heights[k+1],x-i),blend(heights[k+W],heights[k+W+1],x-i),z-j)
@@ -1270,7 +1273,6 @@ function move(p,dx,dz){
  if(walking)p.y=altitude(p.x,p.z)
 }
 function fall(p,dt){
- if(OW&&realm.floor&&p.y>realm.y+3.42){p.y=realm.y+3.42;p.vy=min(0,p.vy)}
  if(p.vault?.roofId!=null){crossRoofs(p,dt);return}
  let g=altitude(p.x,p.z)
  if(OW&&p===player&&!realm.floor){
@@ -1279,6 +1281,12 @@ function fall(p,dt){
  }
  for(let o of nearby(p.x,p.z))if(inside(p.x,p.z,o,.4)&&o.h<=p.y+.04)g=max(g,o.h)
  p.vy-=22*dt;p.y+=p.vy*dt
+ if(OW&&realm.floor){
+  let limit=realm.y+16.35
+  // Under an open screen the transom is the ceiling. In the court all five jumps fit.
+  for(const o of nearby(p.x,p.z))if(o.base>realm.y&&inside(p.x,p.z,o,.4))limit=min(limit,o.base-1.96)
+  if(p.y>limit){p.y=limit;p.vy=min(0,p.vy)}
+ }
  if(p.airHammer)p.airHammer.peak=max(p.airHammer.peak,p.y)
  if(p.y<=g){p.y=g;p.vy=0;if(p.airHammer)landHammer(p)}
 }
@@ -1649,10 +1657,10 @@ function landHammer(p){
  swing(p,'smash',.49)
  effect(p,user?0xffcd58:0xff6742,radius)
  sound('hit',0,1)
- for(const q of user?directTargets():[player]){
+ for(const q of user?directTargets():OW?[player,...realm.mates.values()]:[player]){
   if(q.dead||range(p,q)>radius||!visible(p,q))continue
   damage(q,power,p)
-  if(q!==player&&!q.dead){q.vy=max(q.vy,5);q.stun=max(q.stun,q.boss?.16:.62)}
+  if(q!==player&&!q.remote&&!q.dead){q.vy=max(q.vy,5);q.stun=max(q.stun,q.boss?.16:.62)}
  }
  if(user){impact=.28;hearShot();say('SLAM · '+drop.toFixed(1)+' m · ×'+multiplier.toFixed(1)+' · '+power+' DMG',1.4)}
  else if(dist(p,player)<radius+2)impact=.16
@@ -4540,10 +4548,12 @@ addEventListener('storage',e=>{
 })
 
 // Open World • one continuous outdoor map, with separately streamed tower interiors.
+// One 20 m clear interior plus the deck. A five-jump mace chain rises about 15 m.
+const storey=21,gateHeight=8,keepFloors=10,perFloor=5,wardenTotal=keepFloors*perFloor
 const fort={x:156,z:104,w:66,d:66},gate={x:85,z:104},dojo={},worldKey='riftfire.frontier.v1'
 const places=[['Sakura Ward',0,104],['Old Foundry',-120,104],['Skyport',-120,-106],['Ashfall',120,-106],['Neon Heights',0,-106],['Kurenai Keep',85,104]]
 const wardMax=i=>320+22*i+7*floor(i/5)**2
-const realm={floor:0,clock:8.5,day:1,light:[1,1,1],hp:Array.from({length:50},(_,i)=>wardMax(i)),outside:[],walls:[],doors:[],big:false,spawn:0,back:0,
+const realm={floor:0,clock:8.5,day:1,light:[1,1,1],hp:Array.from({length:wardenTotal},(_,i)=>wardMax(i)),outside:[],walls:[],doors:[],big:false,spawn:0,back:0,
  role:'solo',code:'',id:0,mates:new Map(),links:new Map(),last:0,seq:0,kills:0,death:0,message:'',doorTime:0}
 const district=(x,z)=>z>=0?(x< -80?1:0):(x< -80?2:x>80?3:4)
 const cedar=0x512521, vermilion=0xbc3226, paper=0xf6d8a1, charcoal=0x202338, brass=0xeeb856
@@ -4565,28 +4575,32 @@ function arch(x,y,z,w,rot=0){
 }
 function buildKeep(){
  const {x,z}=fort
- solid.push({...fort,h:74,kind:'keep'})
+ const top=4+keepFloors*storey
+ solid.push({...fort,h:top+15,kind:'keep'})
  group(x,0,z,0,0,0,()=>{
   box(0,2.1,0,132,4.2,132,0x625f5f)
-  for(let l=0;l<10;l++){
-   const h=4+l*6
-   box(0,h+2.8,0,132,5.6,132,l%2?0xb04932:0x9b2d23)
-   eaves(h+6,133,133)
+  for(let l=0;l<keepFloors;l++){
+   const h=4+l*storey
+   box(0,h+storey/2,0,132,storey,132,l%2?0xb04932:0x9b2d23)
+   eaves(h+storey,134,134)
    for(let j=0;j<4;j++)group(0,h,0,j*PI/2,0,0,()=>{
-    box(0,2.72,66.12,131,2.18,.19,paper)
-    box(0,1.36,66.23,132,.24,.41,brass)
+    for(const b of [5.75,14.25]){
+     box(0,b,66.12,131,5.4,.19,paper)
+     box(0,b-2.82,66.24,132,.27,.41,brass)
+    }
+    box(0,10,66.24,132,.68,.51,cedar)
     for(let m=-5;m<=5;m++){
-     box(12*m,2.52,66.25,.54,5.3,.6,cedar)
-     if((l+m)%2===0)tube(12*m,2.42,66.91,.47,.46,1.38,0xff8026,7,2)
+     box(12*m,10,66.25,.7,20,.6,cedar)
+     if((l+m)%2===0)tube(12*m,7.27,67.14,.55,.55,1.78,0xff8026,7,2)
     }
    })
   }
   for(let l=0;l<3;l++){
    const w=53-l*12
-   box(0,66+l*5,0,w,5,w,vermilion);eaves(69+l*5,w+4,w+4)
+   box(0,top+2+l*5,0,w,5,w,vermilion);eaves(top+5+l*5,w+4,w+4)
   }
-  tube(0,78,0,1.04,.025,12,brass)
-  gem(0,84,0,1.88,4,brass,2)
+  tube(0,top+14,0,1.04,.025,12,brass)
+  gem(0,top+20,0,1.88,4,brass,2)
   box(-66.55,4.8,0,1,9.6,12,charcoal)
   for(let s of [-1,1])box(-67,4.4,s*2.59,.22,8.8,4.9,cedar)
  })
@@ -4796,21 +4810,29 @@ function mazeFor(level){
   if(!next.length){stack.pop();continue}
   const b=next[dice(next.length)];link(a,b);seen.add(b);stack.push(b)
  }
+ // Carve five separate 3 by 3 courts out of the maze, retaining every approach.
+ const corner=(x,z)=>x+dice(2)+11*(z+dice(2))
+ const posts=[corner(1,1),corner(1,8),60,corner(8,1),corner(8,8)]
+ const court=new Int16Array(121).fill(-1)
+ for(const post of posts)for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)court[post+dz*11+dx]=post
  for(let k=0;k<121;k++){
   const {x,z}=roomPos(k)
   if(k%11===0)walls.push({x:x-6,z,vertical:true})
   if(k<11)walls.push({x,z:z-6,vertical:false})
   for(const vertical of [true,false]){
    const edge=vertical?k%11===10:k>=110,b=k+(vertical?1:11)
-   if(!edge&&!paths[k].includes(b)&&dice(6)===0)link(k,b)
+   if(!edge&&court[k]>=0&&court[k]===court[b]){
+     if(!paths[k].includes(b))link(k,b)
+     continue
+    }
+    if(!edge&&!paths[k].includes(b)&&dice(6)===0)link(k,b)
    const passage=!edge&&paths[k].includes(b)
    const wall={x:x+(vertical?6:0),z:z+(vertical?0:6),vertical,passage}
    walls.push(wall)
    if(passage)doors.push({...wall,open:0,hold:0})
   }
  }
- const posts=[14,91,60,31,107].map(k=>k+dice(2)+11*dice(2))
- return {paths,walls,doors,posts}
+ return {paths,walls,doors,posts,court}
 }
 function roomBox(w,shift,height,length,thickness,col,glow=1){
  box(w.x+(w.vertical?0:shift),height[0],w.z+(w.vertical?shift:0),w.vertical?thickness:length,height[1],w.vertical?length:thickness,col,glow)
@@ -4818,35 +4840,59 @@ function roomBox(w,shift,height,length,thickness,col,glow=1){
 function makeHall(level){
  Object.assign(realm,mazeFor(level))
  solid.length=0
- const y=(level-1)*6;realm.y=y
+ const y=realm.y
  box(156,y-.16,104,132,.32,132,0xb99760)
  solid.push({...fort,base:y-.32,h:y})
- box(156,y+5.7,104,132,.32,132,cedar)
+ box(156,y+20.2,104,132,.4,132,cedar)
+ solid.push({...fort,base:y+20,h:y+storey})
  for(const w of realm.walls){
-  const barrier=(shift,len)=>solid.push({x:w.x+(w.vertical?0:shift),z:w.z+(w.vertical?shift:0),base:y,h:y+6,w:w.vertical?.16:len/2,d:w.vertical?len/2:.16})
+  const barrier=(shift,len,base=y)=>solid.push({x:w.x+(w.vertical?0:shift),z:w.z+(w.vertical?shift:0),base,h:y+storey,w:w.vertical?.16:len/2,d:w.vertical?len/2:.16})
   for(const side of w.passage?[-1,1]:[0]){
-   const offset=side*3.94,len=side?4.12:12
+   const offset=side*4.5,len=side?3:12
    barrier(offset,len)
-   roomBox(w,offset,[y+2.92,5.32],len,.232,paper)
-   roomBox(w,offset,[y+.47,.94],len,.29,cedar)
+   roomBox(w,offset,[y+4,8],len,.232,paper)
+   roomBox(w,offset,[y+.57,1.14],len,.29,cedar)
   }
-  roomBox(w,0,[y+5,.96],12,.42,cedar)
-  roomBox(w,-6,[y+2.8,5.6],.43,.43,vermilion)
-  if(w.passage){
-   for(let s of [-1,1])roomBox(w,s*1.94,[y+2.4,4.8],.22,.46,cedar)
-   roomBox(w,0,[y+4.18,.63],4,.44,vermilion)
-  }
+  // Clerestory windows and cedar trusses above the sliding screens.
+  if(w.passage)barrier(0,6,y+gateHeight)
+  roomBox(w,0,[y+14,12],12,.232,paper)
+  roomBox(w,0,[y+8.36,.78],12,.49,cedar)
+  roomBox(w,0,[y+8.04,.1],12,.54,brass)
+  roomBox(w,0,[y+14,.48],12,.5,vermilion)
+  roomBox(w,0,[y+19.5,1],12,.65,charcoal)
+  roomBox(w,-6,[y+10,20],.47,.54,vermilion)
+  for(const s of [-1,1])roomBox(w,s*3.04,[y+10,20],.23,.46,cedar)
+  if(w.passage)roomBox(w,0,[y+8.42,.62],7,.65,vermilion)
  }
  for(const d of realm.doors){
-  d.hit={x:d.x,z:d.z,base:y,h:y+4,w:d.vertical?.1:1.86,d:d.vertical?1.86:.1}
+  d.hit={x:d.x,z:d.z,base:y,h:y+gateHeight,w:d.vertical?.1:3,d:d.vertical?3:.1}
   solid.push(d.hit)
  }
  for(let k=0;k<121;k++){
   const {x,z}=roomPos(k)
-  box(x,y+5.4,z,12,.33,.27,charcoal)
-  box(x,y+5.4,z,.27,.33,12,charcoal)
-  tube(x,y+4.01,z,.39,.39,1.16,0xffb046,8,1.96)
-  for(const j of [3.94,5.14])tube(x,y+j,z,.44,.44,.12,cedar)
+  box(x,y+19.84,z,12,.34,.29,charcoal)
+  box(x,y+19.84,z,.29,.34,12,charcoal)
+  tube(x,y+18.43,z,.49,.49,1.19,0xffb046,8,1.96)
+  for(const j of [18.36,19.59])tube(x,y+j,z,.54,.54,.12,cedar)
+ }
+ // Flush inlaid rings mark each Warden's fighting court from the ground and in midair.
+ for(const post of realm.posts){
+  const {x,z}=roomPos(post)
+  group(x,y,z,0,0,0,()=>{
+   for(const r of [15.8,15.25])for(const s of [-1,1]){
+    box(s*r,.014,0,.14,.022,r*2,cedar)
+    box(0,.014,s*r,r*2,.022,.14,cedar)
+   }
+   tube(0,.005,0,6.3,6.3,.013,vermilion,48)
+   tube(0,.018,0,6,6,.013,brass,48)
+   tube(0,.031,0,5.86,5.86,.014,cedar,48)
+   for(let i=0;i<8;i++)group(0,0,0,i*PI/4,0,0,()=>{
+    box(0,.055,3.17,.28,.018,3.5,brass)
+    group(0,.056,4.42,PI/4,0,0,()=>box(0,0,0,1.17,.023,1.17,brass))
+   })
+   tube(0,.045,0,1.86,1.86,.023,brass,32)
+   tube(0,.068,0,1.61,1.61,.012,vermilion,32)
+  })
  }
  for(const k of [55,65]){
   const p=roomPos(k)
@@ -4857,22 +4903,23 @@ function makeHall(level){
  upload(dojo);refresh()
 }
 function doorStep(dt){
- const team=[player,...realm.mates.values()]
+ const team=[player,...realm.mates.values(),...active()]
  for(const d of realm.doors){
-  if(team.some(p=>!p.dead&&(p.x-d.x)**2+(p.z-d.z)**2<16))d.hold=time+1.2
+  if(team.some(p=>!p.dead&&(p.x-d.x)**2+(p.z-d.z)**2<25))d.hold=time+1.2
   const step=clamp(dt*4.8,0,1)
   d.open=clamp(d.open+(d.hold>time?step:-step),0,1)
-  d.hit.h=d.open>.63?d.hit.base:realm.y+4
+  d.hit.h=d.open>.63?d.hit.base:realm.y+gateHeight
  }
 }
 function drawDoors(){
  for(const d of realm.doors){
   if((player.x-d.x)**2+(player.z-d.z)**2>3600)continue
   for(const side of [-1,1]){
-   const shift=side*(.94+1.89*d.open)
-   roomBox(d,shift,[realm.y+1.96,3.91],1.89,.14,paper,1.28)
-   roomBox(d,shift-side*.89,[realm.y+1.96,3.91],.112,.23,brass)
-   roomBox(d,shift-side*.69,[realm.y+1.32,.39],.096,.25,cedar)
+   const shift=side*(1.5+3*d.open)
+   roomBox(d,shift,[realm.y+4,7.98],3,.14,paper,1.28)
+   roomBox(d,shift-side*1.44,[realm.y+4,7.98],.12,.23,brass)
+   roomBox(d,shift,[realm.y+.43,.86],3,.18,cedar)
+   roomBox(d,shift-side*1.16,[realm.y+1.32,.43],.1,.25,cedar)
   }
  }
 }
@@ -4911,18 +4958,18 @@ function enterZone(f,at){
  parkCar(true)
  for(const c of fleet){c.owner=-1;c.speed=0}
  const changed=realm.floor!==f
- realm.floor=f;realm.y=f?(f-1)*6:0
+ realm.floor=f;realm.y=f?(f-1)*storey:0;floorPlane=f?realm.y:null
  wave=f?f-1:0;currentStage=difficulty(wave)
  for(const a of actors.slice(1))a.dead=1
  streetShots.length=shots.length=fx.length=drops.length=spears.length=0
  if(f){
   makeHall(f)
-  for(let i=0;i<5;i++){
-   const p=actors[i+1],n=(f-1)*5+i,spot=roomPos(realm.posts[i])
+  for(let i=0;i<perFloor;i++){
+   const p=actors[i+1],n=(f-1)*perFloor+i,spot=roomPos(realm.posts[i])
    p.startX=spot.x;p.startZ=spot.z;p.kind=(n*5)%24;reset(p)
    p.goal=null;p.y=realm.y;p.boss=true;p.n=n;p.max=wardMax(n);p.hp=realm.hp[n];p.dead=+!p.hp
    p.name='Warden '+(n+1);p.steel=2;p.state='patrol';p.team=1;p.yaw=-PI/2;p.delay=.65
-   p.baseX=spot.x;p.baseZ=spot.z;p.next=0;equipEnemy(p,i)
+   p.baseX=spot.x;p.baseZ=spot.z;p.post=realm.posts[i];p.leapWait=2.3+i*.39;equipEnemy(p,i)
   }
  }else{
   solid.length=0;solid.push(...realm.outside);realm.doors=[];realm.walls=[];refresh()
@@ -4937,13 +4984,15 @@ function enterZone(f,at){
  if(started)say(f?'KURENAI KEEP · FLOOR '+f+' / 10':region.name.toUpperCase(),2)
 }
 function worldAI(p,dt){
+ if(p.airHammer){guideLeap(p,dt);return}
  if(p.stun)return
  const targets=[player,...realm.mates.values()].filter(q=>!q.dead&&!shielded(q)&&range(p,q)<32&&visible(p,q)).sort((a,b)=>dist(p,a)-dist(p,b))
  const q=targets[0]
  if(!q){
   p.state='patrol'
-  const angle=time*.43+p.n*1.73,b={x:p.baseX+sin(angle)*2.9,z:p.baseZ+cos(angle)*2.9}
-  p.yaw=atan2(b.x-p.x,b.z-p.z);steer(p,b,dt,1.48)
+  const angle=time*(.19+.009*(p.n%5))+p.n*1.73
+  const b={x:p.baseX+sin(angle)*12.8,z:p.baseZ+cos(angle*1.5)*11.8}
+  p.yaw=atan2(b.x-p.x,b.z-p.z);steer(p,b,dt,2.65+.017*p.n)
   if(p.ammo[p.kind]<guns[p.kind].size*.4)reload(p)
   return
  }
@@ -4952,11 +5001,19 @@ function worldAI(p,dt){
  const d=range(p,q),angle=atan2(q.x-p.x,q.z-p.z)
  p.yaw=angle;p.tilt=atan2(q.y-p.y-.5,max(.1,d))
  p.phase=+(p.hp<p.max*.43)
+ if(!p.leapWait&&!p.swing&&!p.delay&&d>=4&&d<22&&abs(q.y-realm.y)<4&&
+    realm.court[roomIndex(q)]===p.post&&max(abs(q.x-p.baseX),abs(q.z-p.baseZ))<16.5){
+  startLeap(p,q);return
+ }
  if(d<2.9){
   if(!p.attack&&!p.delay){swing(p,'smash',.7);damage(q,18+floor(p.n*.64),p);effect(p,gold,2.9)}
   return
  }
- if(d>11&&dist(p,{x:p.baseX,z:p.baseZ})<4.3)steer(p,q,dt,2.1+.043*p.n)
+ // Advance or circle the target while keeping each Warden in its own chamber.
+ const side=sin(time*.74+p.n*1.29)*6.2,away=d>11?5.8:9.7
+ const dst={x:clamp(q.x-sin(angle)*away+cos(angle)*side,p.baseX-15.7,p.baseX+15.7),
+  z:clamp(q.z-cos(angle)*away-sin(angle)*side,p.baseZ-15.7,p.baseZ+15.7)}
+ if(!p.swing&&dist(p,dst)>.4)steer(p,dst,dt,2.9+.038*p.n)
  if(!p.attack&&!p.load&&!p.swap&&!p.delay){
   wardenGun(p,d,q)
   if(!p.swap){shoot(p);p.attack*=1.35-.011*p.n}
@@ -4994,10 +5051,10 @@ function openFrontier(){
  player.x=0;player.z=104
  populateStreets()
  let f=0,at
- if(saved&&Array.isArray(saved.hp)&&saved.hp.length===50&&saved.hp.every((h,i)=>Number.isFinite(h)&&h>=0&&h<=wardMax(i))){
+ if(saved&&Array.isArray(saved.hp)&&saved.hp.length===wardenTotal&&saved.hp.every((h,i)=>Number.isFinite(h)&&h>=0&&h<=wardMax(i))){
   realm.hp=saved.hp
   if(Number.isFinite(saved.clock))realm.clock=saved.clock%24
-  if(Number.isInteger(saved.floor)&&saved.floor>=0&&saved.floor<=10)f=saved.floor
+  if(Number.isInteger(saved.floor)&&saved.floor>=0&&saved.floor<=keepFloors)f=saved.floor
   if(!f&&Array.isArray(saved.spot)&&saved.spot.length===2&&saved.spot.every(x=>Number.isFinite(x)&&abs(x)<=225)&&!blocked(...saved.spot))at={x:saved.spot[0],z:saved.spot[1]}
   for(const [list,limit,target] of [[saved.gun,24,weaponSlots],[saved.bag,16,bag]])
    if(Array.isArray(list)&&list.length===4&&list.every(i=>Number.isInteger(i)&&i>=0&&i<limit))target.splice(0,4,...list)
@@ -5013,7 +5070,7 @@ function worldInteraction(){
   enterZone(1)
  }else if(dist(player,roomPos(65))<4.5){
   if(active().length)return say('Defeat all five Wardens on this floor')
-  if(f===10){enterZone(0,gate);say('KURENAI CONQUERED · All 50 Wardens defeated',6)}
+  if(f===keepFloors){enterZone(0,gate);say('KURENAI CONQUERED · All 50 Wardens defeated',6)}
   else enterZone(f+1)
  }else if(dist(player,roomPos(55))<4.5){
   if(f===1)enterZone(0,gate)
@@ -5033,7 +5090,10 @@ function worldUpdate(dt){
   q.kick=max(0,q.kick-6*dt)
  }
  if(realm.role==='guest'&&realm.floor)for(const a of active())if(a.goal){
-  const k=1-Math.exp(-dt*18);a.x+=k*(a.goal.x-a.x);a.z+=k*(a.goal.z-a.z)
+  const k=1-Math.exp(-dt*18),d=dist(a,a.goal)
+  a.x+=k*(a.goal.x-a.x);a.z+=k*(a.goal.z-a.z);a.y+=k*(a.goal.y-a.y)
+  a.walk=min(1,d*3.5);animatePose(a,dt,a.vy);a.step+=dt*9.6*a.stride
+  a.swing=max(0,a.swing-dt)
  }
  if(!realm.floor&&mapId!==district(player.x,player.z))districtNow()
 }
@@ -5134,7 +5194,8 @@ function syncWorld(){
  if(realm.role!=='host')return
  netSend({t:'world',hx:player.x,hz:player.z,clock:realm.clock,f:realm.floor,seq:realm.seq,hp:realm.hp,
   cars:fleet.filter(c=>c.owner>=0||c.moved).map(c=>[c.id,c.owner,c.x,c.z,c.yaw,c.speed]),
-  actors:active().map(a=>[a.id,a.x,a.z,a.yaw,a.kind,a.kick]),seats:[0,...realm.links.keys()]})
+  actors:active().map(a=>[a.id,a.x,a.z,a.yaw,a.kind,a.kick,a.y,a.vy,a.tilt,a.swing,a.swingMax||1,
+    a.airHammer?.x??0,a.airHammer?.z??0,a.airHammer?.age??-1,a.jumps]),seats:[0,...realm.links.keys()]})
 }
 function netHit(p,n,from){
  const fromSeat=from.remote?from.seat:from===player?realm.id:-1
@@ -5164,7 +5225,7 @@ function receive(m,seat){
   if(host&&realm.mates.has(id))netSend({...m,seat:id},id)
   return
  }
- if(!host&&m.t==='world'&&Number.isInteger(m.f)&&netOK(m.f,0,10)&&Array.isArray(m.hp)&&m.hp.length===50&&
+ if(!host&&m.t==='world'&&Number.isInteger(m.f)&&netOK(m.f,0,keepFloors)&&Array.isArray(m.hp)&&m.hp.length===wardenTotal&&
   m.hp.every((h,i)=>netOK(h,0,wardMax(i)))&&netOK(m.clock,0,24)&&Array.isArray(m.actors)&&Array.isArray(m.seats)&&Number.isSafeInteger(m.seq)){
   realm.hp=m.hp.slice();realm.clock=m.clock
   if(realm.seq!==m.seq||realm.floor!==m.f){
@@ -5185,10 +5246,13 @@ function receive(m,seat){
   for(const id of realm.mates.keys())if(!m.seats.includes(id))realm.mates.delete(id)
   for(const p of active())if(realm.hp[p.n]===0)p.dead=1
   for(const row of m.actors){
-   if(!Array.isArray(row)||!row.every(Number.isFinite)||row.length!==6)continue
-   const [i,x,z,yaw,k,kick]=row,p=actors[i]
-   if(!p||!p.boss||!guns[k]||i<1||i>5)continue
-   p.goal={x,z};p.yaw=yaw;p.kind=k;p.kick=kick;p.hp=realm.hp[p.n];p.dead=+!p.hp
+   if(!Array.isArray(row)||!row.every(Number.isFinite)||row.length!==15)continue
+   const [i,x,z,yaw,k,kick,y,vy,tilt,swing,duration,hx,hz,age,jumps]=row,p=actors[i]
+   if(!p||!p.boss||!guns[k]||i<1||i>perFloor)continue
+   if(p.airHammer&&age<0)effect({x:hx||x,z:hz||z,y:realm.y},0xff6742,5.6)
+   p.airHammer=age<0?null:{x:hx,z:hz,age,radius:5.6,count:5}
+   p.vy=vy;p.tilt=tilt;p.swing=swing;p.swingMax=duration;p.jumps=jumps
+   p.goal={x,y,z};p.yaw=yaw;p.kind=k;p.kick=kick;p.hp=realm.hp[p.n];p.dead=+!p.hp
   }
   return
  }
@@ -5280,7 +5344,7 @@ async function online(host){
  netStatus(host?'Starting server…':'Joining room…')
  try{
   await loadNetwork()
-  const prefix='riftfire-keep-v3-'
+  const prefix='riftfire-keep-v4-'
   const peer=realm.peer=new Peer(host?prefix+code:undefined,{secure:true,debug:0})
   peer.on('connection',c=>{if(host&&realm.role==='host')dispatchLink(c,true);else c.close()})
   peer.on('error',e=>{
@@ -5307,7 +5371,7 @@ function frontierMenu(){
  const f=realm.floor,guest=realm.role==='guest'
  $('kicker').textContent='OPEN WORLD　 /　 PvP　 ·　 '+(realm.mates.size+1)+' OF 4'
  $('heading').innerHTML='RIFT<span>FIRE</span>'
- $('summary').textContent='Drive across five connected districts. Press G by a parked car. Cross the red gates east of Sakura Ward and clear ten floors of Kurenai Keep. The host leads everyone through the lifts.'
+ $('summary').textContent='Drive across five connected districts. Press G by a parked car. Cross the red gates east of Sakura Ward to fight 50 Wardens across ten floors of Kurenai Keep. The host leads everyone through the lifts.'
  $('mapControls').hidden=$('newRun').hidden=$('resetConfirm').hidden=true
  $('roomBox').hidden=false
  $('modeLink').href='./';$('modeLink').textContent='Return to campaign'
@@ -5340,7 +5404,7 @@ function worldAtlas(){
   for(const w of realm.walls){
    let dx=w.vertical?0:1,dz=w.vertical?1:0
    for(const s of [-1,1]){
-    let n=w.passage?2:0
+    let n=w.passage?3:0
     line(w.x+s*dx*n,w.z+s*dz*n,w.x+s*dx*6,w.z+s*dz*6,'#d4b388',3)
    }
   }
@@ -5370,10 +5434,10 @@ function worldAtlas(){
 }
 function frontierHud(){
  const f=realm.floor,n=realm.hp.filter(h=>!h).length
- $('blue').textContent=realm.mates.size+1;$('red').textContent=f?active().length:50-n
+ $('blue').textContent=realm.mates.size+1;$('red').textContent=wardenTotal-n
  $('leftSide').textContent='ONLINE';$('rightSide').textContent='WARDENS'
  html('goal','<span>'+worldHour()+'　·　PvP</span>'+(f?'FLOOR '+f+' / 10':'OPEN WORLD'))
- html('where',seatNames[realm.id].toUpperCase()+'　·　'+realm.kills+' K / '+realm.death+' D　·　'+(realm.code||'SOLO')+'　·　'+n+'/50')
+ html('where',seatNames[realm.id].toUpperCase()+'　·　'+realm.kills+' K / '+realm.death+' D　·　'+(realm.code||'SOLO')+'　·　'+(f?active().length+' LEFT ON F'+f:n+'/50 DEFEATED'))
  $('mark').style.display='none'
  const boss=active().sort((a,b)=>dist(a,player)-dist(b,player))[0]
  html('enemyBar',boss?'WARDEN '+(boss.n+1)+'　·　'+round(dist(boss,player))+' m　·　'+Math.ceil(boss.hp)+' HP<div><i style="width:'+100*boss.hp/boss.max+'%"></i></div>':'')
