@@ -259,7 +259,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
   <path d="M-295 0H-255M255 0H295M0 295V255" stroke="#c9ff69" stroke-width="4"/>
  </g>
 </svg>
-<div id="readout"></div></div><div id="brand">RIFT<span>FIRE</span><br><small id="mapTitle">SUNFALL PASS</small></div>
+<div id="readout"></div></div><div id="brand">RIFT<span>FIRE</span><br><small id="mapTitle">SAKURA WARD</small></div>
 <div class="center" id="score"><div class="team"><span id="leftSide">BLUE</span><b id="blue">0</b></div><div id="goal"></div><div class="team"><b id="red">0</b><span id="rightSide">RED</span></div></div>
 <button id="help">TAB　 GEAR</button><div class="center" id="where"></div><div id="incoming"></div><div id="markers"></div><div id="feed"></div><div id="mark"></div><div id="ret"><i style="--a:0deg"></i><i style="--a:90deg"></i><i style="--a:180deg"></i><i style="--a:270deg"></i></div><div class="center" id="combo"></div>
 <div class="center" id="notice"></div><div class="center" id="prompt"></div>
@@ -286,7 +286,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
   <button id="fixedMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>Single map</button>
   <button id="shuffleMode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-3m4-6c1-1 2-3 4-3h3m-3-3 3 3-3 3"/></svg>Random maps</button>
  </div>
- <label id="mapChoice">Map <select id="mapPicker" aria-label="Map"><option value="0">Sunfall Pass</option><option value="1">Sable Canyon</option><option value="2">Frostline</option><option value="3">Petal Basin</option><option value="4">Neon Heights</option></select></label>
+ <label id="mapChoice">Map <select id="mapPicker" aria-label="Map"><option value="0">Sakura Ward</option><option value="1">Old Foundry</option><option value="2">Skyport</option><option value="3">Ashfall</option><option value="4">Neon Heights</option></select></label>
 </div>
 <div id="route"></div>
 <button id="resume">START LEVEL 1　›</button>
@@ -376,278 +376,15 @@ function rod(a,b,r,c,R=r,n=7,k=1){
 }
 function gem(x,y,z,r,h,c,k=1){tube(x,y-h/2,z,.001,r,h/2,c,6,k);tube(x,y,z,r,.001,h/2,c,6,k)}
 
-// Sunfall Pass. A single immutable batch holds the valley and fortifications.
+// City blocks are batched once on map change.
 const colors=[0x285caa,0xc02e39],deep=[0x192d55,0x741e30],gold=0xffbc48,cream=0xffedca,wall=0xe6c7a2,slate=0x354769,ink=0x172039,steel=0x9cc5d8,ice=0x68efff
-const solid=[],props=[],bases=[{x:0,z:-74,y:20},{x:0,z:74,y:20}]
-function collider(x,z,w,d,h){solid.push({x,z,w:w/2,d:d/2,h})}
-function banner(x,y,z,w,h,c){
- box(x,y,z,w,h,.07,c)
- face([[x-w/2,y-h/2,z-.03],[x+w/2,y-h/2,z-.03],[x,y-h*.74,z-.03]],c)
- for(let s of [-1,1])box(x+s*w*.41,y,z-.05,.045,h,.022,gold)
- rod([x-w*.6,y+h/2,z],[x+w*.6,y+h/2,z],.065,gold)
- gem(x,y,z-.06,w*.27,w*.84,cream,1.35)
-}
-function tower(x,z,r,h,t,roof=true){
- tube(x,0,z,r*1.14,r,h*.24,0xb09e98,12)
- tube(x,h*.22,z,r,r,h*.78,wall,12)
- for(let q of [.25,.76,.95])tube(x,h*q,z,r*1.05,r*1.06,.22,0xc39a80,12)
- tube(x,h-.15,z,r,r*1.18,.48,slate,12)
- tube(x,h+.33,z,r*1.18,r*1.18,.52,cream,12)
- for(let j=0;j<12;j++)group(x,0,z,j*TAU/12,0,0,()=>{
-  if(j%2===0){box(0,h*.66,r*.972,.34,1.38,.085,ink);box(0,h*.66,r*.998,.12,1.06,.04,0xffb446,1.45)}
-  if(!roof)box(0,h+1,r*1.055,r*.35,.93,r*.27,wall)
- })
- if(roof){
-  let H=r*2.35
-  tube(x,h+.82,z,r*1.26,r*.71,H*.31,deep[t],12)
-  tube(x,h+.82+H*.28,z,r*.85,.04,H*.72,colors[t],12)
-  tube(x,h+.79,z,r*1.29,r*1.29,.13,gold,12)
-  gem(x,h+.84+H,z,.2,.75,gold)
-  rod([x,h+H+.8,z],[x,h+H+2.55,z],.045,slate)
-  face([[x,h+H+2.5,z],[x+1.45,h+H+2.2,z],[x+2.8,h+H+2.48,z],[x+1.6,h+H+1.62,z],[x,h+H+1.75,z]],colors[t],null,1.25)
- }
-}
-const H=5,TOP=H*4,Z=74
-
-const sign=t=>t?1:-1
-function local(t,x,z,y=0){let s=sign(t);return {x:x*s,z:s*(Z+z),y}}
-function greatHall(t){
- const oak=0x513625,iron=0x292a2b,brass=0xb08649,stone=0x9b9081,cloth=t?0x822637:0x233e68
- for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++)box(i*1.95,-.061,j*1.95,1.952,.25,1.952,stone)
- box(0,.087,-3,4.32,.036,19.75,cloth)
- for(let s of [-1,1]){
-  for(let x of [1.87,2.06])box(s*x,.11,-3,.046,.013,19.72,brass)
-  for(let j=-12;j<7;j++)for(let q of [-1,1])
-    rod([s*1.88,.119,j+.26*q],[s*2.04,.119,j],.016,brass,.016,4)
-  // Moulded stone piers frame the exit.
-  for(let z of [-11.89,-5.55,1.9,9.04]){
-   let x=s*5.94
-   tube(x,0,z,.66,.55,.37,0x625f5f,8)
-   tube(x,.37,z,.46,.394,3.53,stone,12)
-   for(let y of [.45,3.7,3.94])tube(x,y,z,.507,.517,.134,0x746357,12)
-   box(x,4.16,z,1.26,.46,1.26,stone)
-   rod([x,3.19,z],[s*4.51,4.42,z],.195,oak,.174,6)
-   box(x,4.37,z,.45,.45,5.1,oak)
-  }
-  for(let j=0;j<5;j++)box(s*4.4,.46+.92*j,-12.28,.82,.89,.66,stone)
-  box(s*8.5,4.13,-12.38,4.83,.29,.37,oak)
-  for(let side of [-1,1])box(s*8.5+side*2.19,2,-12.42,.19,4,.21,stone)
-  for(let z of [-11.6,-5.54,1.92,9.04]){
-   let x=s*5.32
-   rod([s*5.93,1.57,z],[x,2.09,z],.065,iron,.086)
-   tube(x,2.02,z,.11,.255,.31,iron,9)
-   tube(x,2.28,z,.266,.266,.072,brass,9)
-  }
- }
- for(let z of [-11.85,-5.55,1.9,9.04]){
-  box(0,4.37,z,12,.49,.42,oak)
-  for(let x of [-4,-2,2,4])box(x,4.35,z,.116,.53,.46,iron)
- }
- for(let j=-6;j<=6;j++)box(.94*j,4.56,0,.21,.201,25,oak)
- for(let z of [-9,6.9]){
-  rod([0,4.63,z],[0,3.76,z],.038,iron)
-  for(let j=0;j<8;j++){
-   let a=j*PI/4,x=sin(a)*1.12,v=z+cos(a)*1.12
-   rod([x,3.28,v],[sin(a+PI/4)*1.12,3.28,z+cos(a+PI/4)*1.12],.056,iron)
-   if(j%2===0)rod([0,3.92,z],[x,3.28,v],.023,brass)
-   tube(x,3.29,v,.073,.073,.202,cream,7)
-   gem(x,3.59,v,.055,.225,0xffb740,2)
-  }
- }
- for(let s of [-1,1]){
-  for(let j=0;j<6;j++){
-   let a=(j+.5)*PI/12
-   group(4.21*s*cos(a),2.61+1.82*sin(a),-12.47,0,0,s*atan2(1.82*sin(a),4.21*cos(a)),()=>box(0,0,0,1.14,1.16,.8,stone))
-  }
- }
-}
-function fires(t){
- let s=player.z>0?1:-1
- if(abs(player.z-s*Z)>38||player.y>6)return
- for(let a of [-1,1])for(let b of [-11.6,-5.54,1.92,9.04]){
-  let x=a*5.32,z=s*(Z+b),q=t*9+x+z
-  for(let j=0;j<3;j++){
-   let w=.154-j*.04
-   let base=[x+.06*sin(q+j),2.32,z+.08*cos(q+j)]
-   rod(base,[x+.102*sin(q*1.7+j),2.87-j*.12+.13*sin(q+j),z+.09*cos(2*q)],w,j===0?0xff660a:0xffd477,.005,7,1.84)
-   gem(x+.142*sin(q+j*17),2.58+((t*1.28+j*.33)%1),z+.16*cos(q+j*9),.013,.043,0xffb93e,1.88)
-  }
- }
-}
-function keep(t){
- const s=sign(t),C=colors[t],D=deep[t],rock=0x576589,trim=0xffdb85
- const block=(x,z,w,d,h=20,base=0)=>solid.push({...local(t,x,z),w:w/2,d:d/2,h,base})
- group(0,0,s*Z,t?0:PI,0,0,()=>{
-  greatHall(t);fortify(t,block)
-  // Continuous outer walls, a gate through the ground storey, and an open roof exit.
-  for(let x of [-5.94,5.94])for(let z of [-11.89,-5.55,1.9,9.04])block(x,z,.95,.95,4.55)
-  block(0,13,26,1,21);block(0,-13,8,1,20,4.55)
-  for(let a of [-1,1]){
-   block(13*a,0,1,26,21,4);block(a*8.5,-13,9,1,21,4)
-   for(let b of [-1,1])block(13*a,7.8*b,1,10.4,4)
-   breach(t,13*a,0,1,5.2)
-   for(let x of [5.15,11.85])block(a*x,-13,2.3,1,4)
-   breach(t,a*8.5,-13,4.4,1)
-   for(let b of [-1,1]){
-    tower(15*a,15*b,3.55,b>0?27:22,t)
-    block(15*a,15*b,6,6,31)
-    tower(24*a,11*b,2.85,b>0?19:14,t,false)
-    block(24*a,11*b,5,5,17)
-    box(a*20,3.4,b*11,8,6.8,1.55,wall);block(20*a,11*b,8,1.55,7.6)
-    for(let j=0;j<4;j++)box(a*(17+2*j),7.1,b*11,1.04,1.14,1.61,cream)
-   }
-   for(let b of [-1,1]){box(a*24,3,b*6.8,1.44,6,8.4,0xbb9891);block(a*24,b*6.8,1.44,8.4,7)}
-   box(a*24,5,0,1.44,2,5.2,0xbb9891);block(a*24,0,1.44,5.2,7,4)
-   breach(t,24*a,0,1.44,5.2)
-   for(let j=-4;j<=4;j++)box(a*24,6.35,j*2.25,1.5,1.1,1.22,cream)
-   banner(a*15,14,-18.55,3.35,8.1,C)
-   banner(a*24,9.2,-13.85,2.3,5.4,C)
-   tower(a*8.9,20,2.9,31,t);block(a*8.9,20,5.7,5.7,32)
-   for(let j=0;j<5;j++){
-    box(a*4.48,.46+j*.93,-13.27,1.09,.89,1.8,cream)
-    let b=(j+.5)*PI/10
-    group(a*4.52*cos(b),4.66+3.48*sin(b),-13.85,0,0,a*b,()=>box(0,0,0,1.19,1.49,1,trim))
-   }
-   for(let j=0;j<4;j++){
-    box(a*(5.75+j*2),20.51,-13,1.05,1.25,1,wall)
-    box(a*13,20.51,-10+j*6.5,1,1.25,1.45,wall)
-   }
-   for(let z of [-10,10]){
-    box(a*12.2,20.46,z,1,1,1,rock);gem(a*12.2,21.6,z,.41,1.72,0xffac37,1.65)
-   }
-   banner(a*8.54,13.75,-13.91,3.67,8.58,C)
-   for(let x of [5.6,11.4]){
-    box(a*x,10,-13.65,.74,20,1.04,0xbca9a2)
-    tube(a*x,19.98,-13.65,.65,.02,2.1,D,4)
-   }
-  }
-  for(let i=0;i<4;i++){
-   let y=i*H
-   for(let j=0;j<4;j++)group(0,y,0,-j*PI/2,0,0,()=>{
-    if(j===0&&i===0){
-     for(let a of [-1,1]){
-      for(let x of [5.15,11.85])box(a*x,2,-13,2.3,4,1,wall)
-      box(a*8.5,4.5,-13,9,1,1,wall)
-     }
-    }else if(i===0&&j%2===1){
-     for(let a of [-1,1])box(a*7.8,2,-13,10.4,4,1,wall)
-     box(0,4.5,-13,26,1,1,wall)
-    }
-    else{
-     box(0,.54,-13,26,1.08,1,wall)
-     box(0,4.53,-13,26,1,1,wall)
-     for(let k=-3;k<=3;k++)box(3.75*k,2.56,-13,2.06,3.02,1,wall)
-     for(let k=-3;k<3;k++){
-      let X=k*3.75+1.875
-      box(X,2.52,-13,.084,2.97,.1,gold);box(X,3.17,-13,1.76,.098,.1,gold)
-      box(X,1,-13,2.01,.16,1.44,rock)
-     }
-    }
-    box(0,4.86,-13,26.25,.34,1.72,rock)
-    box(0,4.6,-13.61,26,.092,.2,trim)
-    for(let a of [-1,1]){
-     box(a*11.64,2.45,-12,.57,4.9,.57,rock)
-     box(a*11.64,3.1,-11.68,.25,1.14,.14,0xffbf52,1.48)
-    }
-   })
-   upperDeck(i,y+H)
-   group(0,y,0,-i*PI/2,0,0,()=>{
-    for(let j=0;j<(i===3?6:20);j++){
-     let h=(j+1)*.25,z=-5.7+j*.6
-     // Alternating stone and timber half-treads share a straight center line.
-     for(let a of [-1,1]){
-      let offset=(j%2?1:-1)*a*.158,front=z-.3+offset,back=z+.3-offset
-      if(j===0)front=-6
-      if(j===(i===3?5:19))back=z+.3
-      let mid=(front+back)*.5,w=back-front,x=9+a
-      box(x,h/2,mid,2,h,w+.005,rock)
-      box(x,h-.029,mid,1.99,.064,w-.008,w>.66?0xedca96:0xb0784a)
-      box(x,h-.072,front-.006,1.98,.078,.027,w>.66?trim:D,1.25)
-      if(w>.66)box(x,h+.007,front+.08,1.87,.009,.036,0xb08649)
-     }
-    }
-    if(i===3){
-     box(9,2.5,5.3,4,5,1.4,rock)
-     box(9,5.01,5.3,4,.08,1.4,0xedca96)
-     for(let z of [-2.48,4.68])box(9,z<0?1.52:5.065,z,3.98,.032,.139,gold,1.45)
-     for(let a of [-1,1]){
-      rod([9+a*1.92,1,-6],[9+a*1.92,2.5,-2.4],.076,gold)
-      box(9+a*1.92,1.99,-2.4,.14,1.04,.14,rock)
-      box(9+a*1.94,2.54,4.6,.09,5,.09,0xffac37,1.58)
-     }
-    }else for(let a of [-1,1]){
-     rod([9+a*1.93,1,-6],[9+a*1.93,6,6],.087,gold)
-     for(let j=0;j<=4;j++)box(9+a*1.93,.5+j*1.25,-6+j*3,.135,1,.135,D)
-    }
-    for(let j=0;j<3;j++)for(let a of [-1,1])
-     rod([9+a*.86,.066,-9.75+j*.85],[9,.066,-9.15+j*.85],.061,0xffdd62,.061,5,1.45)
-    banner(9,3.2,-12.35,2.3,2,C)
-   })
-   if(!i)box(0,y+.031,0,11,.045,11,D)
-   else box(0,y+.031,0,6.22,.045,6.22,D)
-   for(let a of [-1,1]){
-    box(3.01*a,y+.062,0,.1,.02,6.13,trim);box(0,y+.062,3.01*a,6.13,.02,.1,trim)
-   }
-   for(let j=0;j<=i;j++)gem((j-i/2)*.86,y+.09,0,.4,.11,trim,1.3)
-   tube(0,y+4,0,1.13,1.13,.12,gold,12);gem(0,y+3.97,0,.68,1.33,0xffcf6a,1.45)
-  }
-  banner(0,13.68,-13.92,4.38,6.26,C)
-  for(let a of [-1,1]){
-   box(13*a,20.25,0,1,.55,26,wall)
-   box(8.5*a,20.25,-13,9,.55,1,wall)
-  }
-  box(0,20.25,13,26,.55,1,wall)
-  for(let j=-5;j<=5;j++)box(j*2.28,20.7,13,1,1.12,1,wall)
-  tube(0,20,0,4.28,4.23,.12,D,16)
-  tube(0,20.12,0,3.52,3.42,.085,gold,16)
-  tube(0,20.205,0,3.17,3.09,.09,C,16)
-  for(let j=0;j<12;j++)gem(3.88*sin(j*PI/6),20.33,3.88*cos(j*PI/6),.17,.43,trim,1.45)
- })
-}
-function tree(x,z,h,autumn){
- // Separate foliage randomness from the seeded placement of playable objects.
- let seed0=seed;seed=(abs(x*71+z*129)*977)|0
- rod([x,0,z],[x,h*.83,z],h*.035,0x754531,h*.008)
- if(autumn){
-  for(let i=0;i<8;i++){
-   let a=i*2.4,X=x+h*.24*cos(a),Z=z+h*.24*sin(a),Y=h*(.55+.053*i)
-   rod([x,h*.31,z],[X,Y,Z],h*.021,0x754531,.034,5)
-   let c=[0x984022,0xb54e1d,0xc77227,0xe39527][floor(rand()*4)]
-   for(let j=0;j<4;j++){
-    let A=j*2.4+i,r=(.105+.101*rand())*h,px=X+cos(A)*h*.13,pz=Z+sin(A)*h*.13
-    let edge=Array.from({length:8},(_,k)=>{
-     let u=k*PI/4,R=r*(.68+.65*rand())
-     return [px+R*cos(u),Y+r*(rand()-.46),pz+R*sin(u)]
-    })
-    for(let k=0;k<8;k++){
-     let e=edge[k],b=edge[(k+1)%8]
-     face([e,b,[px,Y+r,pz]],c,[px,Y,pz],1.08)
-     face([e,b,[px,Y-r*.77,pz]],c,[px,Y,pz],.89)
-    }
-   }
-  }
- }else for(let j=0;j<10;j++){
-  let r=h*(.239-j*.022),Y=h*(.2+j*.081),C=[0x194f40,0x23604c,0x307553,0x487e55][floor(j/3)]
-  let center=[x,Y+.38*r,z],tip=[x,Y+.21*h,z]
-  const ring=Array.from({length:20},(_,k)=>{
-   let a=k*PI/10+j,R=r*(k%2?.42:.88+rand()*.46)
-   return [x+R*sin(a),Y+r*(k%2?.35:-.25*rand()),z+R*cos(a)]
-  })
-  for(let k=0;k<20;k++){
-   let u=ring[k],v=ring[(k+1)%20]
-   face([u,v,tip],C,center)
-   if(k%2===0)face([u,v,[x,Y-.035*h,z]],C,center,.8)
-  }
- }
- seed=seed0
- if(autumn)for(let j=0;j<6;j++)rand()
-}
+const solid=[],props=[]
 // A map has a 512 m erosion domain with a 1 m sample interval.
 const maps=[
- {name:'Sunfall Pass',biome:'Castle valley',seed:970,sun:[-.52,.54,.9],warm:[1,.85,.62],land:[0x76924b,0xaf945d,0x686b62,0xc2ad80],accent:0xffc563,pitch:48},
- {name:'Sable Canyon',biome:'Sandstone mesas',seed:2281,sun:[.7,.29,.71],warm:[1,.61,.32],land:[0xc87545,0xe9aa6e,0x8b4935,0xf1be83],accent:0x5ce4db,pitch:54},
- {name:'Frostline',biome:'Glacial outpost',seed:4873,sun:[-.6,.39,.87],warm:[.86,.94,1],land:[0xdcebef,0xadccd9,0x57657a,0x9fabb2],accent:0xff6f25,pitch:51},
- {name:'Petal Basin',biome:'Highland shrines',seed:6729,sun:[.28,.44,.9],warm:[1,.79,.71],land:[0x668448,0xa67f74,0x585b50,0xb4a292],accent:0xff8176,pitch:45},
+ {name:'Sakura Ward',biome:'Cherry blossom avenues',seed:970,sun:[-.38,.64,.79],warm:[1,.78,.72],land:[0x6e685f,0x948077,0x504956,0xb3a292],accent:0xff778d,pitch:60},
+ {name:'Old Foundry',biome:'Brick mills and water towers',seed:2281,sun:[.7,.36,.71],warm:[1,.69,.38],land:[0x877059,0xb69677,0x554838,0xe9c09a],accent:0xffb445,pitch:60},
+ {name:'Skyport',biome:'Solar towers and skybridges',seed:4873,sun:[-.54,.71,.53],warm:[.87,.97,1],land:[0x526176,0x8291a8,0x435472,0xdbe8f3],accent:0x44eeff,pitch:60},
+ {name:'Ashfall',biome:'Ruined towers in a dust storm',seed:6729,sun:[.28,.32,.9],warm:[1,.54,.25],land:[0x886249,0xb58b57,0x604935,0xd4975c],accent:0xff8e3a,pitch:60},
  {name:'Neon Heights',biome:'Downtown at dusk',seed:9059,sun:[-.056,.255,1],warm:[1,.605,.41],land:[0x394453,0x566377,0x3b4352,0x535865],accent:0x2dfcff,pitch:60}
 ]
 const W=513,mid=256,heights=new Float32Array(W*W),wash=new Float32Array(W*W)
@@ -692,11 +429,11 @@ function erode(){
 // before each minimum-entropy collapse. Open ground is compatible with all tiles.
 function collapse(){
  const n=17,N=n*n,choices=new Uint8Array(N),compatible=[31,7,23,17,29]
- let weights=[[9,8,3,3,3],[7,2,10,4,4],[9,7,5,4,3],[6,11,3,4,5],[2,2,7,11,5]][mapId]
+ let weights=[[4,7,3,6,3],[8,2,6,5,3],[2,2,3,14,6],[6,6,9,3,4],[2,2,7,11,5]][mapId]
  let coords=[],step=region.pitch/3
  for(let k=0;k<N;k++){
   let i=k%n-8,j=floor(k/n)-8,x=i*step,z=j*step
-  let reserve=i%3===0||j%3===0||(!mapId&&abs(x)<38&&abs(abs(z)-74)<31)
+  let reserve=i%3===0||j%3===0
   coords.push({x,z});choices[k]=reserve?1:31
  }
  // Guarantee at least one inhabited facade in the opening vista.
@@ -751,76 +488,10 @@ function terrain(){
   }
  }
  // Grade the city grid, leaving the eroded foothills beyond the last avenue.
- if(mapId===4)for(let z=-mid,k=0;z<=mid;z++)for(let x=-mid;x<=mid;x++,k++)
+ for(let z=-mid,k=0;z<=mid;z++)for(let x=-mid;x<=mid;x++,k++)
   heights[k]*=smooth(212,265,max(abs(x),abs(z)))
- if(!mapId)for(let z=-mid,k=0;z<=mid;z++)for(let x=-mid;x<=mid;x++,k++){
-  let river=smooth(3,21,abs(z)),yard=smooth(26,44,max(abs(x),abs(abs(z)-74)))
-  heights[k]*=river*yard
- }
 }
-// Painted steel, adobe, timber and obsidian facades share mapped rooms.
-const glass=0x547d92
-register(12,[glass])
-function outpost(x,z,y){
- const id=mapId,neon=region.accent,body=[0xc39a80,0xc4764e,0xd7e1e7,0xb83d2d,0x383444][id]
- let levels=[2,2,2,3,5][id]+floor(rand()*2),h=levels*4
- solid.push({x,z,w:4.05,d:4.05,base:y-.6,h:y+h+.6,roof:true})
- group(x,y,z,0,0,0,()=>{
-  box(0,h/2-.25,0,8,h+.5,8,body)
-  for(let j=0;j<levels;j++){
-   let t=j*4
-   box(0,t+.12,0,8.4,.35,8.4,ink)
-   for(let side of [-1,1]){
-    for(let i of [-1,0,1]){
-     box(i*2.5,t+2.11,4.02*side,1.98,2.08,.085,glass)
-     box(4.02*side,t+2.11,i*2.5,.085,2.08,1.98,glass)
-    }
-    for(let a of [-1,1])box(side*3.9,t+2,a*3.9,.45,4,.45,id===3?0x6e261c:slate)
-   }
-   if(id===3||id===0&&j===levels-1){
-    box(0,t+3.72,0,10.1,.24,10.1,0x513625)
-    tube(0,t+3.83,0,7.2,j===levels-1?.16:5.35,j===levels-1?3.75:.62,0x233e68,4)
-    for(let a of [-1,1])for(let b of [-1,1])gem(a*4.53,t+3.27,b*4.53,.26,.82,gold,1.92)
-   }else{
-    box(0,t+3.65,0,8.34,.42,8.34,id===1?body:steel)
-    box(0,t+3.46,0,8.37,.095,8.37,neon,1.82)
-   }
-  }
-  if(id===1)for(let a of [-1,1])for(let b of [-1,1])tube(a*3.5,h,b*3.5,.54,.38,1.35,body,8)
-  if(id===4||id===2){
-   box(.84,h+.73,0,3,1.5,3,slate);tube(.84,h,0,.14,.06,6,steel)
-   gem(.84,h+6,0,.23,.56,neon,2)
-   for(let a of [-1,1])box(3.86*a,h*.5,4.21,.11,h,.1,neon,1.85)
-  }
- })
-}
-function grove(x,z,h){
- let y=altitude(x,z),id=mapId
- solid.push({x,z,w:.35,d:.35,base:y-.5,h:y+h*.7})
- group(x,y-.36,z,0,0,0,()=>{
-  if(id===1){
-   tube(0,0,0,.86,.27,h*.72,0x754531,7)
-   for(let i=0;i<6;i++){let a=i*2.4;rod([0,h*.55,0],[2*cos(a),h*.78,2*sin(a)],.13,0x754531,.06);gem(2*cos(a),h*.8,2*sin(a),1.7,1.65,0x94a34b)}
-  }else if(id===3){
-   tube(0,0,0,.51,.18,h*.7,0x513625,8)
-   for(let i=0;i<9;i++){
-    let a=i*2.4,X=cos(a)*h*.24,Z=sin(a)*h*.24,Y=h*(.65+i*.034)
-    rod([0,h*.43,0],[X,Y,Z],.16,0x513625,.063,5)
-    gem(X,Y,Z,h*.25,h*.34,[0xce5b7d,0xf099b4,0xffcbd0][i%3])
-   }
-  }else if(id===4){
-   for(let i=0;i<4;i++)gem(cos(i*2),h*.27,sin(i*2),.86,h*(.6+rand()*.6),i?0x564761:0xf85c2b,i?1:1.82)
-  }else{
-   tube(0,0,0,.35,.12,h*.86,0x513625,6)
-   for(let i=0;i<5;i++){
-    let r=h*(.24-i*.032),Y=h*(.16+i*.145)
-    tube(0,Y,0,r,.05,h*.36,0x23604c,8)
-    if(id===2)tube(0,Y+.074*h,0,r*.94,.04,h*.31,0xe0f3ff,8)
-   }
-  }
- })
-}
-// Neon Heights. One atlas for the entire district, including rooftop branding.
+// Each district has its own architecture, skyline and street materials.
 const facadePaint=[0x364465,0x254968,0x326775,0x514861,0x6b7082,0x5b414a]
 register(13,facadePaint)
 const ads=[
@@ -863,6 +534,129 @@ function citySign(w,h,k){
   vertex(...a,.002+u*.996,(k+.02+.96*v)/8,0,14)
  }
 }
+const paints=[
+ [0xa93d36,0xebccb0,0x825044,0xd4ac86,0x855346],
+ [0x934b38,0x8a4638,0xb57858,0xa05939,0x603834],
+ [0xa4cee4,0xabdbed,0x7596b8,0xcad6df,0x7183ac],
+ [0x786c5a,0x735946,0x645749,0x94806c,0x5a4a40]]
+register(13,paints.flat())
+function eaves(y,w,d){
+ for(let side of [-1,1]){
+  const z=side*d/2,x=side*w/2
+  face([[-w/2,y,z],[w/2,y,z],[w/2+1,y-.8,z+side],[-w/2-1,y-.8,z+side]],0x263045,[0,y-2,0])
+  face([[x,y,-d/2],[x,y,d/2],[x+side,y-.8,d/2+1],[x+side,y-.8,-d/2-1]],0x394052,[0,y-2,0])
+  box(0,y-.87,z+side,w+2,.15,.21,0xbc3634)
+  box(x+side,y-.87,0,.21,.15,d+2,0xbc3634)
+ }
+}
+function districtBlock(x,y,z,w,d,h,key,outer){
+ const style=mapId,paint=paints[style][key%5],cap=[0x3e4052,0x5c504b,0xcde8ff,0x857560][style]
+ solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.5,roof:true})
+ group(x,y,z,0,0,0,()=>{
+  box(0,h/2-5,0,w,h+10,d,paint)
+  box(0,h+.17,0,w+.4,.66,d+.4,cap)
+  if(outer)return
+  const side=Math.sign(z-round(z/60)*60)
+  if(style===0){
+   for(let t=h;t>2;t-=7.2)eaves(t,w,d)
+   for(let s of [-1,1]){
+    box(s*(w*.5-.42),h*.5,0,.4,h,d+.35,0x743328)
+    box(0,h*.5,s*(d*.5-.42),w+.35,h,.4,0x743328)
+   }
+   group(0,0,0,side>0?0:PI,0,0,()=>{
+    box(0,3.28,-d/2-.35,w,.34,.84,0x5c2627)
+    for(let i=-2;i<=2;i++){
+     tube(i*2.8,2.24,-d/2-.74,.36,.38,.83,i%2?0xff6536:0xffcb8e,8,1.85)
+     box(i*2.8,2.22,-d/2-.74,.41,.11,.6,ink)
+    }
+   })
+  }else if(style===1){
+   for(let t=3.6;t<h;t+=7.2)box(0,t,0,w+.54,.34,d+.54,0xcb9a6d)
+   for(let s of [-1,1]){
+    box(s*(w/2-.55),h/2,0,.72,h,d+.57,0xb88359)
+    box(0,h/2,s*(d/2-.55),w+.57,h,.72,0xb88359)
+    box(0,3,s*(d/2+.66),w-3,.42,1.4,key%2?0x2d6658:0xad4436)
+   }
+   if(key%2){
+    tube(0,h,0,1.18,.75,7,0x87432d,10)
+    for(let t of [5.5,6.7])tube(0,h+t,0,.95,.95,.22,0xe0ac78,10)
+   }else{
+    for(let s of [-1,1])box(s*1.36,h+1.43,0,.23,3,.24,ink)
+    tube(0,h+2.4,0,2,2,2.9,0x754531,12)
+    tube(0,h+5.3,0,2.32,.05,1.22,0x337469,12)
+   }
+  }else if(style===2){
+   const halo=[0x22efff,0x365dff,0xff974a,0x69fbd3][key%4]
+   for(let s of [-1,1]){
+    box(w*.48*s,h*.5,0,.85,h,d+1,0xd6e3f2)
+    box(w*.48*s,h*.54,0,.29,h*.86,d+1.12,halo,2)
+   }
+   for(let t=h;t>0;t-=18){
+    box(0,t-.64,0,w+.95,1.23,d+.95,0xd6e3f2)
+    box(0,t-1.25,0,w+1,.21,d+1,halo,2)
+   }
+   if(key%3===0){
+    tube(0,h,0,2.85,1.78,4,0xbfe0ff,10)
+    tube(0,h+4,0,1.78,.04,10,halo,8,1.88)
+   }
+  }else{
+   for(let j=0;j<7;j++){
+    const a=(j-3)*1.63,b=sin(key+j)*3.7,r=1+((key+j*3)%6)
+    box(a,h+r*.5,b,1.52,r,.54,0x726250)
+    rod([a,h+r,b],[a+.42,h+r+1.72,b-.5],.072,ink,.05,4)
+   }
+   for(let s of [-1,1]){
+    for(let t=3.6;t<h;t+=7.2)box(s*w*.16,t,s*d*.5,w*.64,.46,.81,0x685648)
+    box(s*w*.37,3.6,0,.78,7.2,d+.48,0x543c30)
+    group(s*3,2,s*(d*.5+.1),0,0,.36*s,()=>box(0,0,0,5,.46,.25,0x754531))
+   }
+  }
+ })
+}
+function blossom(x,z){
+ tube(x,0,z,.37,.19,4.3,0x513625,7)
+ for(let i=0;i<5;i++){
+  let a=i*2.4+x,b=x+cos(a)*2,c=z+sin(a)*2,t=4.3+i*.56
+  rod([x,2.4,z],[b,t,c],.17,0x513625,.075,5)
+  const tone=[0xc85584,0xff99bb,0xf287b0,0xffb2c9,0xffcfdb][i]
+  tube(b,t-.93,c,1.09,2.55,1.25,tone,7)
+  tube(b,t+.32,c,2.55,1,1.2,tone,7,1.2)
+ }
+ solid.push({x,z,w:.31,d:.31,h:4.3})
+}
+function districtStreet(x,z){
+ if(!mapId){
+  for(let s of [-1,1])blossom(x+s*8.36,z+14*s)
+  if(!x){
+   for(let s of [-1,1]){
+    tube(s*5.2,0,z,.4,.33,8.3,0xe73821,9)
+    tube(s*5.2,0,z,.46,.46,1.4,ink,9)
+    box(s*6.97,8.72,z,.43,.52,.88,ink)
+    solid.push({x:s*5.2,z,w:.38,d:.38,h:8.3})
+   }
+   box(0,6.6,z,13,.45,.47,0xdf3725);box(0,8,z,15,.67,.8,0xe73821)
+   box(0,8.44,z,15.56,.29,.96,ink)
+   box(0,7.27,z,1.12,1.43,.65,0x32273b)
+   box(0,7.27,z-.35,.73,.94,.05,gold)
+  }
+ }else if(mapId===1){
+  for(let s of [-1,1]){
+   rod([x+s*8,6,z+15],[x,5.35,z+15],.035,ink,.035,4)
+   for(let i=1;i<=6;i++)gem(x+s*i*1.22,5.18+i*.1,z+15,.14,.34,0xffbc59,2)
+  }
+ }else if(mapId===2){
+  if(!x&&z%120===0){
+   box(0,19,z-20,26,3.6,4,paints[2][2])
+   box(0,17.1,z-20,26,.34,4.45,0x43eaff,2)
+   solid.push({x:0,z:z-20,w:13,d:2.1,base:16.9,h:20.8})
+  }
+ }else if(mapId===3){
+  for(let s of [-1,1])for(let i=0;i<8;i++){
+   let r=.37+.68*rand()
+   gem(x+s*(6.1+rand()*2),.15,z+10+i*1.16,r,r*1.48,i%2?0x775745:0x9c775c)
+  }
+ }
+}
 function highrise(x,z,kind,outer){
  let y=altitude(x,z),sx=Math.sign(x),sz=Math.sign(z)
  let w=16+2*floor(rand()*3),d=16+2*floor(rand()*3),key=floor(rand()*8)
@@ -870,12 +664,17 @@ function highrise(x,z,kind,outer){
  let trim=[0x39dbe9,0xff9748,0x9666ef,0xfc5088,0x61dcff,0xafef37,0xff673b,0x728cff][key]
  let floors=kind===3?14+floor(rand()*18):kind===2?8+floor(rand()*12):4+floor(rand()*6)
  if(outer)floors=12+floor(rand()*32)
+ if(mapId!==4){
+  const count=[3+floor(floors*.24),3+floor(floors*.32),(kind===3||outer?6+floor(floors*.87):3+floor(floors*.53)),2+floor(floors*.47)][mapId]
+  return districtBlock(x,y,z,min(w,18),min(d,18),count*3.6,key,outer)
+ }
  if(x===-20&&z===-40){floors=13;key=3;trim=0xff4385}
  if(x===20&&z===-40){floors=21;key=0;trim=0x16e8ef}
  let h=floors*3.6
  solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.58,roof:true})
  group(x,y,z,0,0,0,()=>{
   let stepBack=floors>=16&&rand()<.72,top=stepBack?h-18:h
+  if(stepBack)solid[solid.length-1].inset=2
   box(0,top/2-5,0,w,top+10,d,paint)
   box(0,top,0,w+.24,.6,d+.24,ink)
   if(stepBack){
@@ -950,11 +749,20 @@ function signals(x,z,angle){
 }
 function buildCity(){
  printAds()
- const cars=[0xf89f26,0xa1b2c5,0x345671,0xf89f26,0x9d3549]
+ const cars=mapId===3?[0x744831,0x594238,0x4e4039,0x614634,0x917758]:[0xf89f26,0xa1b2c5,0x345671,0xf89f26,0x9d3549]
  for(let {x,z,kind} of locations){
   if(x%60===0||z%60===0)continue
   if(kind===1){
    // Pocket parks in the open cells of the street grid.
+   if(!mapId){for(let s of [-1,1])blossom(x+s*3.7,z+2*s);continue}
+   if(mapId===3){
+    for(let i=0;i<9;i++){
+     let X=x+(i%3-1)*4,Z=z+(floor(i/3)-1)*4,b=rand()*3+.5
+     box(X,b/2,Z,2.84,b,3,0x867262)
+     solid.push({x:X,z:Z,w:1.42,d:1.5,h:b})
+    }
+    continue
+   }
    box(x,.48,z,12,.96,12,0x65717d)
    box(x,.99,z,11.7,.12,11.7,0x277768)
    solid.push({x,z,w:6,d:6,h:1.05})
@@ -970,7 +778,8 @@ function buildCity(){
   if(!x||!z||x%60===0||z%60===0||max(abs(x),abs(z))<=160)continue
   highrise(x,z,3,true)
  }
- // A tiered central spire terminates the main boulevard.
+ // Landmark at the far end of the central avenue.
+ if(mapId===4){
  for(let j=0;j<5;j++){
   let w=28-5*j
   box(0,j*36+18,206,w,36,w,facadePaint[2])
@@ -980,9 +789,21 @@ function buildCity(){
  box(0,193,206,.66,26,.66,steel)
  gem(0,206,206,.68,1.75,0xff3228,2)
  solid.push({x:0,z:206,w:14,d:14,h:180})
+ }else{
+  const height=[66,74,185,53][mapId]
+  districtBlock(0,0,206,22,22,height,0,false)
+  if(mapId===0)group(0,height,206,0,0,0,()=>{
+   for(let i=0;i<4;i++){
+    const w=17-i*3
+    box(0,i*5+2.5,0,w,5,w,0xb93022);eaves(i*5+5,w+3,w+3)
+   }
+   tube(0,20,0,.65,.05,10,gold,8)
+  })
+ }
  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
   let x=i*60,z=j*60
-  signals(x-7.75,z+7.75,0);signals(x+7.75,z-7.75,PI)
+  if(mapId!==4)districtStreet(x,z)
+  if(mapId===4||mapId===2){signals(x-7.75,z+7.75,0);signals(x+7.75,z-7.75,PI)}
   for(let s of [-1,1]){
    let X=x+s*7.85,Z=z+30
    box(X,3.8,Z,.16,7.6,.16,ink)
@@ -997,64 +818,6 @@ function buildCity(){
   }
  }
 }
-function world(){
- const id=mapId
- if(id===4){buildCity();return}
- if(!id){
-  keep(0);keep(1)
-  box(0,.015,0,408,.04,6,0x43bad0)
-  for(let x of [-96,-48,0,48,96]){
-   for(let j=-5;j<=5;j++)box(x,.066,j*.66,7.5,.087,.64,j%2?0xbdb0a4:0xd4c9b3)
-   for(let s of [-1,1])for(let a of [-1,1]){
-    box(x+a*3.6,.7,s*3,1,1.4,1,slate);gem(x+a*3.6,1.85,s*3,.3,.9,gold,1.9)
-    collider(x+a*3.6,s*3,1,1,1.5)
-   }
-  }
- }
- for(let {x,z,kind} of locations){
-  let y=altitude(x,z)
-  if(kind===3)outpost(x,z,y)
-  if(kind===1)for(let j=0;j<4;j++)grove(x+rand()*10-5,z+rand()*10-5,5+rand()*7)
-  if(kind===2){
-   let h=2+rand()*[4,14,8,5,18][id],r=2+rand()*2
-   let color=[0x888783,0xba623c,0x79bfdf,0x616972,0x3a3649][id]
-   for(let j=0;j<5;j++){
-    let f=j/5
-    tube(x,y-2+f*(h+2),z,r*(1-f*.54),r*(.92-f*.53),(h+2)*.21,color,8)
-    if(id===1||id===4)tube(x,y-2+(f+.17)*(h+2),z,r*(.98-f*.52),r*(.96-f*.52),.17,id===1?0xe99c62:0xff5022,8,id===4?1.8:1)
-   }
-   solid.push({x,z,w:r*.8,d:r*.8,h:y+h,base:y-2})
-  }
-  if(kind===4){
-   for(let a of [-1,1]){
-    props.push({x:x+a*2.7,z,w:.56,d:.56,h:y+1.14,base:y,kind:'crate',hp:44})
-    box(x+a*4,y+2.4,z+3,.23,4.9,.23,ink)
-    gem(x+a*4,y+5,z+3,.31,1,region.accent,1.87)
-   }
-   props.push({x,z:z-3,w:2.3,d:.65,h:y+1.62,base:y,kind:'stone',hp:105})
-   if(id===3){box(x,y+5,z+3,10,.49,.6,0xbc3429);box(x,y+5.4,z+3,11,.28,.8,ink)}
-  }
- }
- for(let i=0;i<370;i++){
-  let a=rand()*TAU,r=141+rand()*58,x=r*sin(a),z=r*cos(a)
-  if(id===1||id===4){
-   let y=altitude(x,z),h=7+rand()*16;tube(x,y-5,z,4,1.9,h,id===1?0xa25739:0x443a54,7)
-   solid.push({x,z,w:2.7,d:2.7,h:y-5+h,base:y-5})
-  }else {
-   let y=altitude(x,z),h=6+rand()*10
-   tube(x,y-2,z,.44,.14,h*.88,0x513625,5)
-   if(id===3)gem(x,y+h*.67,z,h*.33,h*.55,0xf099b4)
-   else for(let k=0;k<3;k++)tube(x,y+h*(.13+.2*k),z,h*(.27-.05*k),.04,h*.49,id===2?0xe0f3ff:0x23604c,6)
-   solid.push({x,z,w:.35,d:.35,h:y+h*.7,base:y-2})
-  }
- }
- for(let j=0;j<6500;j++){
-  let x=rand()*238-119,z=rand()*238-119,y=altitude(x,z)
-  if(!id&&abs(z)<4)continue
-  let r=.05+rand()*.17
-  face([[x-r,y-.06,z],[x+.11,y+r*1.5,z+.02],[x+r,y-.06,z]],region.land[j%3])
- }
-}
 function crate(x,y,z,w=1.12){
  box(x,y,z,w,w,w,0xad592c)
  for(let a of [-1,1]){
@@ -1066,42 +829,7 @@ function crate(x,y,z,w=1.12){
   group(x,y,z+a*w*.48,0,0,.78,()=>box(0,0,0,w*1.19,w*.13,w*.08,0xf8ad56))
  }
 }
-function breach(t,x,z,w,d){
- props.push({...local(t,x,z),w:w/2,d:d/2,h:4,kind:'wall',team:t,hp:6,durability:6})
-}
-function fissures(o){
- let masonry=o.kind==='wall',steps=o.kind==='step'
- let size=masonry?1:steps?.52:.32
- let stages=(masonry?1:0)+o.durability-o.hp
- if(!stages)return
- for(let i=0;i<4;i++){
-  let dx=[0,1,0,-1][i],dz=[1,0,-1,0][i],x=o.x+dx*(o.w+.014),z=o.z+dz*(o.d+.014)
-  if(masonry&&abs(dx*o.w+dz*o.d)>1)continue
-  group(x,o.h-(masonry?2.08:steps?1:.66),z,i*PI*.5,0,0,()=>{
-   for(let j=0;j<stages;j++){
-    let prev=[0,0,0],a=j*2.36+.84
-    for(let u=1;u<=5;u++){
-     let b=a+.15*sin(j+u*8),r=size*u*.31
-     let pt=[r*cos(b)*(steps&&dx===0?.45:1),r*sin(b),0]
-     rod(prev,pt,size*(.058-u*.009),0x211c19,size*(.053-u*.009),4)
-     prev=pt
-    }
-   }
-  })
- }
-}
-function scenery(o){
- if(o.kind==='wall'){
-  box(o.x,2,o.z,o.w*2,4,o.d*2,0x9b9081)
-  fissures(o)
-  return
- }
- if(o.kind==='crate')return crate(o.x,o.h/2,o.z)
- let c=0x948b89
- box(o.x,o.h/2,o.z,o.w*2,o.h,o.d*2,c)
- for(let j=1;j<=2;j++)box(o.x,o.h*j/3,o.z,o.w*2+.02,.035,o.d*2+.02,slate)
- box(o.x,o.h-.07,o.z,o.w*2+.1,.15,o.d*2+.1,wall)
-}
+function scenery(o){crate(o.x,o.h/2,o.z)}
 
 const accents=[0x91f8ff,0xc4ff58,0xff9c47,0xd69aff]
 const skin=[0xc77c51,0x9e593a,0xf4b786,0x85452f,0xdf8855]
@@ -1389,7 +1117,7 @@ const items=[
  ['Stimulant','Sprint boost for 12s',3,'↟'],['Ammo belt','Unlimited ammo for 6s',2,'∞'],['Storm cell','Chain 52 damage to 4 rivals',2,'ϟ'],['Afterburn','Hold V for a faster sprint for 8s',2,'♦'],
  ['Time lock','Stop every enemy for 3s',1,'◷'],['Repulsor','Push rivals back and deal 65 damage',3,'✹'],['Turret','Auto-fire at nearby enemies for 12s',2,'⌖'],['Razor','Double blade damage for 12s',1,'♢']
 ]
-const skills=[['Titan','+40 max HP','♥'],['Focus','+20% weapon damage','✦'],['Quickdraw','20% faster reloads','↻'],['Brawler','+50 melee damage and +1m reach','✊'],['Salvage','+1 charge per item','▣'],['Reaper','Gain 3 rounds per KO','▤']]
+const skills=[['Titan','+40 max HP','♥'],['Focus','+20% weapon damage','✦'],['Quickdraw','20% faster reloads','↻'],['Brawler','+50 melee damage and +1m reach','✊'],['Salvage','+1 charge per item','▣'],['Reaper','Gain 3 rounds per KO','▤'],['Quick Cut','Katana cooldown −0.10s per rank','⚔']]
 // Difficulty uses the zero-based combat level, independently of the player's XP rank.
 const opening=[
  ['First light',3,90,.28,3.4],
@@ -1398,7 +1126,8 @@ const opening=[
  ['Nightfall',9,172,.42,4.5],
  ['Overrun',12,208,.47,5]
 ]
-const wardenHP=i=>i<5?[180,274,394,542,720][i]:round(720*difficulty(i)[2]/208)
+const wardenHP=i=>2*(i<5?[180,274,394,542,720][i]:round(720*difficulty(i)[2]/208))
+const enemyHP=p=>p.boss?wardenHP(wave):round(stage()[2]*2.5*(p.elite?1.25:1))
 function difficulty(i){
  if(i<5)return opening[i]
  const n=i-4
@@ -1413,7 +1142,7 @@ function pickOtherMap(previous){
 }
 const roles=['Ranger','Runner','Vanguard','Sentry']
 let drops=[]
-let wave=0,spawned=0,takedowns=0,xp=0,bankXP=0,winner=null,upgrades=Array(6).fill(0),skillPoints=0,tab=0,slot=0,invSlot=0
+let wave=0,spawned=0,takedowns=0,xp=0,bankXP=0,winner=null,upgrades=Array(skills.length).fill(0),skillPoints=0,tab=0,slot=0,invSlot=0
 let weaponSlots=[0,5,10,12],bag=[0,1,2,3],charges=[],buffs={},turret=null,itemWait=0
 const level=()=>1+floor(xp/150),stage=()=>currentStage,hpMax=()=>240+upgrades[0]*40+(level()-1)*6
 const active=()=>actors.slice(1).filter(a=>!a.dead)
@@ -1426,7 +1155,7 @@ let battleAge=0,combo=0,comboEnd=0,hurtAngle=0,hurtTimer=0,settle=0
 let mode='ready',pitch=.016,time=0,notice=0,flash=0,hitTime=0,held=false,guard=false,free=false,started=false
 function say(msg,d=1.8){$('notice').textContent=msg;notice=d}
 function reset(p){
- Object.assign(p,{vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
+ Object.assign(p,{roofId:-1,previousRoof:-1,vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
 }
 function spawn(team,kind){
  let id=actors.length,p={id,team,startX:0,startZ:team?23:-23,kind,name:names[id],kos:0,losses:0}
@@ -1464,76 +1193,19 @@ function nearby(x,z){return cells.get(cell(x,z))||[]}
 function blocked(x,z,y=altitude(x,z),r=.4,height=1.94){
  return nearby(x,z).some(o=>o.h>y+.001&&(o.base||0)<y+height&&inside(x,z,o,r))
 }
-function deck(x0,x1,z0,z1,y,c){
- box((x0+x1)/2,y-.19,(z0+z1)/2,x1-x0,.38,z1-z0,c)
-}
-function upperDeck(i,y){
- let c=0x7886a4
- if(i%2===0){
-  let x=i===0?9:-9
-  deck(-13,x-2,-13,13,y,c);deck(x+2,13,-13,13,y,c)
-  for(let a of [-13,6])deck(x-2,x+2,a,a+7,y,c)
- }else{
-  let z=i===1?9:-9
-  deck(-13,13,-13,z-2,y,c);deck(-13,13,z+2,13,y,c)
-  for(let a of [-13,6])deck(a,a+7,z-2,z+2,y,c)
- }
-}
-function fortify(t,block){
- const accent=t?0xff564c:ice
- function ring(x,y,z,r){
-  tube(x,y,z,r,r,.11,0x292a2b,24)
-  tube(x,y+.11,z,r*.96,r*.96,.04,0xb08649,24)
-  tube(x,y+.15,z,r*.86,r*.86,.034,deep[t],24)
-  for(let j=0;j<24;j++){
-   let a=TAU*j/24,b=a+TAU/24
-   rod([x+sin(a)*r*.77,y+.19,z+cos(a)*r*.77],[x+sin(b)*r*.77,y+.19,z+cos(b)*r*.77],.035,accent,.035,5,1.83)
-  }
- }
- ring(-3.77,.08,-3.42,1.51)
- ring(-3.1,TOP,2.6,1.1)
- for(let s of [-1,1]){
-  let x=-3.77+s*1.33
-  tube(x,.18,-3.42,.22,.108,2.97,0x292a2b,8)
-  box(x,1.77,-3.29,.062,2.65,.058,accent,1.79)
-  gem(x,3.36,-3.42,.22,.68,gold,1.43)
- }
- function panel(x,z,w,d){
-  block(x,z,w,d,TOP+5.9,TOP)
-  box(x,TOP+2.87,z,w,5.74,d,0x9b9081)
-  for(let h of [.21,4.88,5.68])box(x,TOP+h,z,w+.16,.24,d+.16,0x625f5f)
-  box(x,TOP+5.13,z,w+.035,.15,d+.035,0xb08649)
- }
- panel(0,-5.3,11.4,.8)
- for(let s of [-1,1]){
-  panel(s*5.3,0,.8,10.6);panel(s*3.87,5.3,3.66,.8)
-  for(let j=-2;j<=2;j++){
-   box(s*5.3,TOP+6.11,j*2.28,.83,.75,1.04,wall)
-   if(s===-1)box(j*2.28,TOP+6.11,-5.3,1.04,.75,.83,wall)
-  }
-  for(let z of [-5.3,5.3]){
-   tube(s*5.3,TOP,z,.77,.67,6.38,0x625f5f,8)
-   tube(s*5.3,TOP+6.38,z,.86,.042,1.62,deep[t],8)
-  }
-  box(s*2.1,TOP+2.15,5.3,.32,4.3,1.12,wall)
-  box(s*2.1,TOP+2.1,5.89,.089,3.74,.052,accent,1.78)
-  for(let j=0;j<3;j++)for(let a of [-1,1]){
-   let z=-2+j*4
-   rod([s*8+a*.62,TOP+.06,z-.37],[s*8,TOP+.06,z+.24],.055,gold,.055,5,1.58)
-  }
-  banner(s*3,TOP+2.94,-5.77,1.83,2.76,colors[t])
- }
- box(0,TOP+5.01,5.3,4.2,1.72,.8,0x9b9081);block(0,5.3,4.2,.8,25.91,24.15)
- box(0,TOP+4.24,5.3,4.3,.17,1.06,0xb08649)
- gem(0,TOP+5,5.78,.36,1.17,accent,1.88)
-}
 function move(p,dx,dz){
+ if(roofOnly(p)&&p.roofId>=0){
+  const r=roofs[p.roofId],margin=(r.inset||0)+.47
+  dx=clamp(p.x+dx,r.x-r.w+margin,r.x+r.w-margin)-p.x
+  dz=clamp(p.z+dz,r.z-r.d+margin,r.z+r.d-margin)-p.z
+ }
  const h=altitude(p.x,p.z),walking=p.vy<=0&&p.y<=h+.08
  if(!blocked(p.x+dx,p.z,p.y))p.x+=dx
  if(!blocked(p.x,p.z+dz,p.y))p.z+=dz
  if(walking)p.y=altitude(p.x,p.z)
 }
 function fall(p,dt){
+ if(p.vault?.roofId!=null){crossRoofs(p,dt);return}
  let g=altitude(p.x,p.z)
  for(let o of nearby(p.x,p.z))if(inside(p.x,p.z,o,.4)&&o.h<=p.y+.04)g=max(g,o.h)
  p.vy-=22*dt;p.y+=p.vy*dt
@@ -1681,6 +1353,8 @@ const steelKit=[
 const spears=[]
 let armed=false,selectedSteel=0,impact=0
 const maceLevel=15,sniperLevel=7
+const cutRankCap=5,enemyCutDelay=.56
+const katanaDelay=()=>(.94-.10*min(cutRankCap,upgrades[6]))
 // The loadout menu after a win equips gear for the upcoming level.
 const gearLevel=()=>wave+1+(winner==='clear'?1:0)
 const maceReady=()=>gearLevel()>=maceLevel
@@ -1734,7 +1408,7 @@ function strike(p,alternate=false){
  if(k===0){
   swing(p,'cut',.43)
   const climbing=user||!!p.vault
-  p.steelWait[0]=climbing?.94:2.5
+  p.steelWait[0]=user?katanaDelay():enemyCutDelay
   // Capture the camera direction on press, even if the player turns during the cut.
   p.cut={dir,hits:new Set(),left:.29,speed:climbing?30:21,reach:3.45+bonus}
   p.vy=dir[1]*(climbing?20:13)+4.6
@@ -1828,7 +1502,7 @@ function aerialCut(p,dt){
  slice()
  let stepSize=cut.speed*u
  if(p.vault)stepSize=min(stepSize,dist(p,p.vault)/max(.001,hypot(x,z)))
- move(p,x*stepSize,z*stepSize)
+ if(p.vault?.roofId==null)move(p,x*stepSize,z*stepSize)
  if(p!==player&&range(p,player)<75){
   const at=[p.x,p.y+.96,p.z]
   if(cut.tail)shots.push({a:cut.tail,b:at,t:.098,c:steelKit[0][1],r:.065})
@@ -2028,17 +1702,17 @@ function detour(p,e){
  return best===root?e:best
 }
 // Each guard patrols a loop. Only a sighting can start combat.
-const closeRange=10,squadRange=12
+const closeRange=14,squadRange=12
 function seesPlayer(p){
  if(buffs.veil||player.dead||p.stun)return false
  const d=dist(p,player)
  // Close encounters bypass the view cone, but never solid cover.
  if(d<=closeRange)return visible(p,player)
  const tracking=p.state==='alert',reported=time<p.reportUntil
- const sight=reported?115:(tracking?40:24)+min(22,wave*2)
+ const sight=reported?165:(tracking?105:72)+min(48,wave*3)
  if(d>sight)return false
  const forward=sin(p.yaw)*(player.x-p.x)+cos(p.yaw)*(player.z-p.z)
- return forward>=d*(tracking?.25:.64)&&visible(p,player)
+ return forward>=d*(tracking?.12:.42)&&visible(p,player)
 }
 function investigate(p,point,seconds){
  p.state='search';p.focus=point;p.forget=time+seconds;p.route=null
@@ -2118,6 +1792,81 @@ function useEnemyGear(p,d,dt){
  }
  effect(p,guns[p.kind].color,id===6?4:1.4)
 }
+// Only permanent katana specialists follow this route. The Warden can change weapons.
+const roofOnly=p=>wave>=5&&p.team===1&&!p.boss&&p.steel===0
+function perch(roof,point){
+ const w=roof.w-(roof.inset||0)-.65,d=roof.d-(roof.inset||0)-.65
+ const x=roof.x+(point.x>roof.x?w:-w),z=roof.z+(point.z>roof.z?d:-d)
+ return {x,y:roof.h,z}
+}
+function placeOnRoof(p,placed){
+ let best=Infinity,target
+ for(let i=0;i<roofs.length;i++){
+  const r=roofs[i]
+  if(max(abs(r.x),abs(r.z))>160)continue
+  const q=perch(r,p)
+  const score=dist(q,p)+q.y*.18+(dist(q,player)<26?90:0)
+  if(score>=best||blocked(q.x,q.z,q.y,.45)||placed.some(a=>a!==p&&a.roofId===i))continue
+  best=score;target=q;p.roofId=i
+ }
+ Object.assign(p,target,{vy:0,vault:null,cut:null,swing:0,route:null})
+ p.yaw=atan2(patrol[p.next].x-p.x,patrol[p.next].z-p.z)
+}
+function roofTravel(p,goal,reason){
+ if(p.stun||p.swing||p.steelWait[0]||p.vault||p.cut)return false
+ const escape=reason==='escape'
+ let best=Infinity,to
+ for(let i=0;i<roofs.length;i++){
+  const r=roofs[i]
+  if(i===p.roofId||max(abs(r.x),abs(r.z))>160||dist(p,r)>74)continue
+  const q=perch(r,goal),d=dist(q,p)
+  if(d<5||d>68||blocked(q.x,q.z,q.y,.45))continue
+  const score=(escape?-1:1)*dist(q,goal)+d*.25+abs(q.y-p.y)*.23+
+   (reason==='pursuit'?max(0,range(q,goal)-guns[p.kind].reach*.8)*1.9:0)+
+   (i===p.previousRoof?22:0)+(actors.some(a=>a!==p&&!a.dead&&(a.roofId===i||a.vault?.roofId===i))?36:0)
+  if(score<best){best=score;to={...q,roofId:i}}
+ }
+ if(!to){p.travelAt=time+.7;return false}
+ // Clear every facade along this crossing, then drop straight onto the landing.
+ const span=dist(p,to),dir=[(to.x-p.x)/span,0,(to.z-p.z)/span]
+ let top=max(p.y,to.y)
+ for(let o of solid){
+  if(o.h<=top)continue
+  if(rayBox([p.x,0,p.z],dir,o.x,0,o.z,o.w+.48,1,o.d+.48,span)<span)top=o.h
+ }
+ const climb=Math.ceil((top-p.y)/10),crossings=Math.ceil(span/14)
+ p.vault={...to,reason,fromX:p.x,fromY:p.y,fromZ:p.z,age:0,top,climb,crossings}
+ p.route=null
+ if(escape){p.retreatAt=time+9;investigate(p,{...goal},5)}
+ roofCut(p)
+ return true
+}
+function roofCut(p){
+ const v=p.vault
+ if(p.steelWait[0]||p.swing||p.stun)return
+ p.yaw=atan2(v.x-p.x,v.z-p.z)
+ p.tilt=v.age<v.climb*enemyCutDelay?1.18:.12
+ strike(p)
+}
+function crossRoofs(p,dt){
+ const v=p.vault
+ // Each chained cut follows a gravity arc. All movement uses elapsed time.
+ v.age+=dt
+ const t=v.age/enemyCutDelay,part=t-floor(t)
+ const rise=v.climb?min(1,t/v.climb):1,u=clamp((t-v.climb)/v.crossings,0,1)
+ p.x=blend(v.fromX,v.x,u);p.z=blend(v.fromZ,v.z,u)
+ if(u<1){
+  p.y=blend(v.fromY,v.top,rise)+11*enemyCutDelay**2*part*(1-part)
+  p.vy=(rise<1?(v.top-v.fromY)/(v.climb*enemyCutDelay):0)+11*enemyCutDelay*(1-2*part)
+  return
+ }
+ const drop=max(0,v.age-(v.climb+v.crossings)*enemyCutDelay)
+ p.y=max(v.y,v.top-11*drop*drop);p.vy=-22*drop
+ if(p.y>v.y)return
+ p.vy=0;p.previousRoof=p.roofId;p.roofId=v.roofId;p.vault=null
+ p.travelAt=time+(p.state==='alert'?1.65:1.15)+p.id%4*.26
+ if(v.reason==='travel')p.next=(p.next+1)%patrol.length
+}
 // Commit to a landing point, never a live reference to a hidden player.
 function roofLanding(p,roof){
  const w=roof.w-1.25,d=roof.d-1.25
@@ -2132,6 +1881,7 @@ function roofLanding(p,roof){
  return best
 }
 function startVault(p,goal,reason){
+ if(roofOnly(p))return roofTravel(p,goal,reason)
  if(p.steelWait[0]||p.stun||p.cut||p.swing||p.airHammer||p.vault)return false
  const fleeing=reason==='escape',chasing=reason==='pursuit'
  const gap=dist(p,goal)
@@ -2189,6 +1939,10 @@ function ai(p,dt){
  if(p.airHammer){guideLeap(p,dt);return}
  if(p.cut)return
  if(p.vault){
+  if(p.vault.roofId!=null){
+   if(p.vault.age<(p.vault.climb+p.vault.crossings)*enemyCutDelay-.06)roofCut(p)
+   return
+  }
   if(p.vault.reason==='travel'&&p.y>=p.vault.y&&seesPlayer(p)){
    p.vault=null;p.travelAt=time+4;p.route=null
   }else{guideVault(p,dt);return}
@@ -2207,6 +1961,11 @@ function ai(p,dt){
   p.tilt=0
   if(p.ammo[p.kind]<guns[p.kind].size*.45)reload(p)
   const goal=p.state==='search'?p.focus:patrol[p.next]
+  if(roofOnly(p)){
+   if(time>=p.travelAt)roofTravel(p,goal,p.state==='search'?'pursuit':'travel')
+   else p.yaw+=dt*1.45
+   return
+  }
   if((p.boss||p.steel===0)&&p.state==='search'&&highTarget(p,goal)&&time>=p.travelAt&&startVault(p,goal,'pursuit'))return
   if(!p.boss&&p.steel===0&&time>=p.travelAt&&p.vy===0&&startVault(p,goal,'travel'))return
   if(p.state==='search'){
@@ -2237,14 +1996,18 @@ function ai(p,dt){
  if(meleeAI(p,d,angle,e,dt))return
  const k=p.kind%4
  let optimal=[16,10,6,24][k],dir=sin(time*1.7+p.id*3.2)>0?1:-1
- if(d>optimal*1.3)travel(p,e,dt,speed,false)
+ if(roofOnly(p)){
+  if(d>guns[p.kind].reach*.88&&time>=p.travelAt&&roofTravel(p,e,'pursuit'))return
+  const edge=perch(roofs[p.roofId],e)
+  if(dist(p,edge)>.4)steer(p,edge,dt,speed)
+ }else if(d>optimal*1.3)travel(p,e,dt,speed,false)
  else{
   let toward=d<optimal*.65?-3.25:d>optimal?2.5:0,stepSize=dt*speed/6.35
   move(p,stepSize*(sin(angle)*toward+cos(angle)*dir*3.1),stepSize*(cos(angle)*toward-sin(angle)*dir*3.1))
   p.walk=.46
  }
  p.yaw=atan2(e.x-p.x,e.z-p.z);p.tilt=atan2(e.y-p.y-.48,max(.1,dist(e,p)))
- if(d<=min(guns[p.kind].reach,[55,41,21,82][k])&&p.delay<=0&&!p.attack&&!p.load&&!p.swap&&visible(p,e)){
+ if(d<=(roofOnly(p)?guns[p.kind].reach:min(guns[p.kind].reach,[55,41,21,82][k]))&&p.delay<=0&&!p.attack&&!p.load&&!p.swap&&visible(p,e)){
   shoot(p)
   if((k===0||k===1)&&p.ammo[p.kind]%5===0)p.delay=p.phase?.22:.38+rand()*.35
  }
@@ -2262,6 +2025,18 @@ function deployEnemies(){
   }
  }
  const placed=active()
+ // Assign the long-range chassis to rooftop patrols first. Reserve the Warden's gun.
+ const last=stage()[1]-1,chief=(wave%6)*4
+ const lineup=Array.from({length:guns.length},(_,j)=>(chief+5*(last-j+guns.length))%guns.length).filter(id=>id!==chief)
+ const order=Array.from({length:last},(_,i)=>i)
+ const airborne=i=>wave>=5&&(i+wave)%3===0
+ order.sort((a,b)=>Number(airborne(b))-Number(airborne(a)))
+ const arsenal=[]
+ for(const i of order){
+  const n=airborne(i)?lineup.findIndex(id=>id%4===3||id%4===0):0
+  arsenal[i]=lineup.splice(max(0,n),1)[0]
+ }
+ arsenal[last]=chief
  while(spawned<stage()[1]){
   let best=-1,spot
   const start=spawned===0?0:(spawned*17+wave*7+mapId*11)%sites.length
@@ -2273,17 +2048,16 @@ function deployEnemies(){
    if(best>=28)break
   }
   const p=actors[spawned+1]
-  deployEnemy(p,spawned++,spot)
+  deployEnemy(p,spawned,spot,arsenal[spawned]);spawned++
+  if(roofOnly(p))placeOnRoof(p,placed)
   placed.push(p)
  }
 }
-function deployEnemy(p,index,spot){
+function deployEnemy(p,index,spot,gun){
  const boss=index===stage()[1]-1
  const elite=wave>=3&&index%4===2&&!boss
  p.startX=spot.x;p.startZ=spot.z
- // Walk a permutation of the 24 guns, reserving a new rifle for the Warden.
- const last=stage()[1]-1,chief=(wave%6)*4
- p.kind=(chief+5*(last-index))%guns.length
+ p.kind=gun
  reset(p);p.boss=boss;p.elite=elite;p.state='patrol'
  equipEnemy(p,index)
  p.next=spot.next
@@ -2292,7 +2066,7 @@ function deployEnemy(p,index,spot){
  p.travelAt=time+1.2+(index%5)*.7
  p.leapWait=boss?.7:1.12
  p.name=boss?'WARDEN':(elite?'Elite ':roles[p.kind%4]+' ')+(index+1)
- p.max=p.hp=boss?wardenHP(wave):round(stage()[2]*(elite?1.25:1))
+ p.max=p.hp=enemyHP(p)
  p.delay=0
 }
 function roundReset(){
@@ -2301,7 +2075,7 @@ function roundReset(){
  battleAge=combo=notice=hitTime=flash=hurtTimer=settle=0;winner=null;drops.length=0
  feed.length=shots.length=fx.length=0
  for(let o of props)o.hp=o.durability||(o.kind==='crate'?44:105)
- refresh();pitch=mapId===4?.175:.016;itemWait=impact=0;cancelSpear();spears.length=0;buffs={};turret=null
+ refresh();pitch=[.125,.11,.21,.135,.175][mapId];itemWait=impact=0;cancelSpear();spears.length=0;buffs={};turret=null
  spawned=takedowns=0;player.startX=0;player.startZ=-region.pitch*1.12
  if(selectedSteel===2&&!maceReady()){selectedSteel=0;armed=false}
  checkLoadout()
@@ -2513,6 +2287,19 @@ vec3 office(vec3 P,vec3 N,vec3 V,vec3 paint,float fog){
  float dark=step(.36,id*.79+row*.21);
  vec2 edge=min(st,1.-st);
  vec3 frame=paint*(.82+.23*row);
+ if(biome==0){
+  if(edge.x<.082||st.y<.18||st.y>.88)return frame*.65;
+  if(fract(st.x*5.)<.046||fract(st.y*4.)<.044)return vec3(.24,.11,.075);
+ }else if(biome==1||biome==3){
+  vec2 tile=grid*vec2(4.,12.);
+  tile.x+=.5*mod(floor(tile.y),2.);
+  vec2 seam=min(fract(tile),1.-fract(tile));
+  vec3 masonry=frame*(.72+.39*hash(floor(tile)));
+  if(biome==1)masonry+=.12*(1.-smoothstep(.015,.057,min(seam.x,seam.y)));
+  else masonry*=.48+.62*grit(P.xy*.47+P.z);
+  if(edge.x<.18||st.y<.19||st.y>.89||biome==1&&st.y>.78&&length(vec2(st.x-.5,st.y-.78))>.32)return masonry;
+  if(biome==3&&id<.49)return masonry*.19;
+ }
  if(edge.x<.038||st.y<.135||st.y>.915)
   return frame*(st.y<.044?.44:1.)+vec3(.095)*step(.89,st.y);
  vec2 pane=(st-vec2(.038,.135))/vec2(.924,.78);
@@ -2524,6 +2311,9 @@ vec3 office(vec3 P,vec3 N,vec3 V,vec3 paint,float fog){
  vec3 q=org+t*ray;
  vec3 lamp=mix(vec3(.54,.83,1.),vec3(1.,.67,.35),step(.38,row+.22*(id-.5)));
  if(id>.87)lamp=vec3(1.,.87,.68);
+ if(biome==0||biome==1)lamp=vec3(1.,.64,.32);
+ if(biome==2)lamp=vec3(.42,.92,1.);
+ if(biome==3)lamp*=.22;
  vec3 room=lamp*(.41+.4*q.y+.22*id)*(.8+.2*q.z);
  if(q.z>.999){
   room*=.84+.16*step(.04,fract(q.x*5.));
@@ -2564,6 +2354,14 @@ vec3 streets(vec2 p,vec3 base,float fog){
   return stone;
  }
  vec3 asphalt=base*.55+vec3(.042,.053,.067)*wear;
+ if(biome==1){
+  vec2 cobble=p*vec2(1.6,2.8);
+  cobble.x+=.5*mod(floor(cobble.y),2.);
+  vec2 f=abs(fract(cobble)-.5);
+  return base*(.55+.34*hash(floor(cobble))+.23*smoothstep(.01,.07,.5-max(f.x,f.y)));
+ }
+ if(biome==3)return mix(asphalt,vec3(.67,.46,.29),.17+.82*grit(p*.095))*wear;
+ if(biome==2)asphalt+=vec3(.05,.46,.56)*(1.-smoothstep(.02,.13,abs(x-5.)));
  float aa=min(.24,.012+fog*.00125);
  float lines=1.-smoothstep(.044,.044+aa,abs(x-.13));
  float parking=1.-smoothstep(.048,.048+aa,abs(x-4.36));
@@ -2575,30 +2373,6 @@ vec3 streets(vec2 p,vec3 base,float fog){
  }else if(z>7.25&&z<9.9&&x<6.6&&fract(x*.94)>.38||z>10.12&&z<10.48&&x<4.4)
   asphalt=mix(asphalt,vec3(.88,.91,.88),.81*wear);
  return asphalt;
-}
-vec3 interior(vec3 P,vec3 N,vec3 V){
- vec3 T=normalize(cross(vec3(0,1,0),N));
- vec2 uv=vec2(dot(P,T),P.y);
- vec2 pane=vec2(fract((uv.x+1.25)/2.5),fract((P.y-.11)/4.));
- // Window centers sit on a street grid with an independent facade offset.
- float cellSize=biome==0?16.:biome==1?18.:biome==2?17.:biome==3?15.:19.;
- vec2 center=round(P.xz/cellSize);
- float localX=dot(P.xz-center*cellSize,T.xz);
- pane.x=fract((localX+1.25)/2.5);
- vec2 st=(pane-.5)*vec2(1.26,1.92)+.5;
- vec3 dir=vec3(-dot(V,T),-V.y,max(.001,dot(V,N))*.68);
- vec3 start=vec3(st,0.);
- vec3 distToWall=(step(vec3(0.),dir)-start)/(dir+vec3(.00001));
- float t=min(distToWall.x,min(distToWall.y,distToWall.z));
- vec3 q=start+dir*t;
- float id=hash(floor(vec2(localX/2.5+.5,P.y/4.))+center*21.);
- vec3 roomColor=mix(vec3(.08,.17,.26),vec3(1.,.62,.29),step(.4,id));
- roomColor*=.48+.46*q.y+.18*cos(q.x*6.);
- if(q.z>.998)roomColor*=.85+.23*step(.35,fract(q.x*4.));
- if(q.y<.01)roomColor*=.38;
- if(q.y>.998&&length(q.xz-.5)<.22)roomColor=vec3(1.4,1.1,.74);
- vec3 lightbox=mix(roomColor,env(reflect(-V,N),2.),.17+.65*pow(1.-abs(dot(V,N)),4.));
- return (abs(st.x-.5)<.018||abs(st.y-.68)<.017)?vec3(.065,.09,.11):lightbox;
 }
 void main(){
  vec3 N=normalize(cross(dFdx(wp),dFdy(wp))),V=hand?-wp:eye-wp;
@@ -2612,13 +2386,11 @@ void main(){
  float grain=grit(uv*4.),fine=noise(uv*97.);
  float closeUp=1.-smoothstep(10.,54.,fog);
  float glint=0.;
- vec2 room=vec2(abs(wp.x),abs(wp.z)-74.);
- float indoors=(biome==0?1.:0.)*(1.-smoothstep(12.45,13.35,max(room.x,abs(room.y))))*(1.-step(19.92,wp.y));
  if(mat==11){
   vec2 slope=(texture(heightTex,(wp.xz+256.5)/513.).ba-.5)*6.;
   N=normalize(vec3(slope.x,1.,slope.y));
   col=groundColor(wp.xz);
-  if(biome==4){
+  {
    float core=1.-smoothstep(191.,215.,max(abs(wp.x),abs(wp.z)));
    col=mix(col,streets(wp.xz,col,fog),core);
    glint=core*.10*pow(1.-abs(dot(V,N)),4.);
@@ -2677,38 +2449,21 @@ void main(){
    }
   }
   float visibility=1.-occ/9.;
-  float openSky=1.-indoors;
+  float openSky=1.;
   vec3 irradiance=env(N,5.);
   vec3 lighting=(vec3(.35,.36,.395)+irradiance*.56)*(.48+.52*openSky);
   lighting+=visibility*(.16+.55*sunAmount)*sunlight;
   if(mat==4||mat==6||mat==8)col=mix(col,env(reflect(-V,N),mat==4?1.5:3.),mat==4?.38:.16);
-  if(indoors>.01){
-   float storey=mod(wp.y,5.);
-   float seam=min(storey,5.-storey);
-   float edges=min(12.58-max(room.x,abs(room.y)),n.y<.45?seam:9.);
-   lighting*=.62+.38*smoothstep(-.18,.82,edges);
-   float lamp=length(vec3(room.x,storey-3.72,room.y));
-   float gate=length(vec3(room.x*.64,wp.y-1.21,room.y+12.8));
-   float heat=1.6/(1.+lamp*lamp*.17)+1.3/(1.+gate*gate*.086);
-   if(wp.y<5.){
-    float dz=min(min(abs(room.y+11.6),abs(room.y+5.54)),min(abs(room.y-1.92),abs(room.y-9.04)));
-    float fire=length(vec3(room.x-5.32,wp.y-2.53,dz));
-    heat+=(1.+.046*sin(12.*clockSec)+.039*sin(19.*clockSec))*2.65/(.74+fire*fire*.44);
-    float ring=length(vec2(length(vec2(room.x,min(abs(room.y+9.),abs(room.y-6.9))))-1.12,wp.y-3.52));
-    heat+=1.08/(1.+ring*ring*.39);
-   }
-   lighting+=indoors*vec3(1.,.63,.3)*heat*.71;
-  }
   col=col*lighting+glint*visibility;
   if(mat==10)col=rgb;
-  if(mat==12&&n.y<.5)col=interior(wp,N,V);
   if(mat==13&&n.y<.5)col=office(wp,N,V,rgb,fog);
   if(mat==14)col=texture(signs,rgb.xy).rgb*1.23;
   vec3 extinction=exp(-max(0.,fog-14.)*vec3(.0029,.0037,.0054));
+  if(biome==3)extinction=exp(-max(0.,fog-9.)*vec3(.007,.009,.012));
   if(biome==4)extinction=exp(-max(0.,fog-10.)*vec3(.0026,.00245,.00225));
   col=mix(env(-V,2.),col,extinction)+shafts(-V,fog)*(biome==4?.45:1.);
  }else{
-  float inside=(biome==0?1.:0.)*(1.-smoothstep(12.,14.,max(abs(eye.x),abs(abs(eye.z)-74.))))*(1.-step(20.,eye.y));
+  float inside=0.;
   vec3 l=normalize(vec3(-.45,1.,-.41));
   vec3 fill=mix(vec3(.55,.62,.69),vec3(.58,.39,.302),inside);
   col*=fill+(.54+.16*inside)*max(0.,dot(N,l))*vec3(1.,.91,.78);
@@ -2820,6 +2575,8 @@ function bakeSky(){
     let ray=(sqrt(m*phase)*[.99,1.22,1.45][c]+.085)*(.58+.74*light[1])
     let sky=blend(ray,warm,.74*Math.exp(-max(y,0)*5))
     sky=blend(sky,warm*.9,clouds*.79)+aerosol*warm
+    if(mapId===3)sky=blend(sky,[.98,.58,.31][c],.57)
+    if(mapId===0)sky=blend(sky,[1,.66,.77][c],.29)
     if(mapId===4)sky=blend(sky,[.105,.105,.31][c],.47*smooth(.02,.68,y))
     let bounced=((region.land[0]>>(16-8*c))&255)/440+.08
     data[idx+c]=clamp(round(255*blend(bounced,sky,smooth(-.25,0,y))),0,255)
@@ -2836,9 +2593,8 @@ function changeWorld(id){
  light=unit(region.sun);lx=unit(cross([0,1,0],light));ly=cross(light,lx)
  solid.length=props.length=0
  locations=collapse();terrain();bakeTerrain();bakeSky()
- world();roofs=solid.filter(o=>o.roof);upload(ground);refresh();shadowTime=-10
+ buildCity();roofs=solid.filter(o=>o.roof);upload(ground);refresh();shadowTime=-10
  patrol=[[0,-.45],[0,0],[1,0],[1,1],[2,1],[2,0],[2,-1],[1,-1],[1,-2],[-1,-2],[-1,-1],[-2,-1],[-2,0],[-2,1],[-1,1],[-1,2],[1,2],[1,1],[-1,1],[-1,0],[-1,-1],[0,-1]].map(([x,z])=>({x:x*region.pitch,z:z*region.pitch}))
- if(id===0)for(let i of [8,9,15,16])patrol[i].z*=1.25
  $('mapTitle').textContent=region.name.toUpperCase()
  seed=oldSeed
 }
@@ -2927,6 +2683,11 @@ function models(t){
  for(let i=0;i<15;i++){
   let x=sin(t*.068+i)*36,y=23+sin(i*9.5)*7,z=cos(t*.068+i)*58,w=sin(t*5+i)*.42
   for(let a of [-1,1])face([[x,y,z-.27],[x+a*.82,y+w,z],[x,y,z+.27]],ink)
+ }
+ if(mapId===0||mapId===3)for(let i=0;i<172;i++){
+  const x=player.x+((i*17.193+t*1.36)%40)-20,z=player.z+((i*31.19+t*.86)%40)-20
+  const y=player.y+11-((i*5.53+t*(1+.3*sin(i)))%13),r=.045+.031*sin(i)
+  face([[x-r,y,z],[x+r,y+r*sin(t*4+i),z+r],[x,y+r,z-r]],mapId===0?0xffa3c1:0xd4a370,null,1.48)
  }
  for(let o of shots){
   let a=add(o.a,scale(sub(o.b,o.a),1-o.t/.098))
@@ -3046,7 +2807,7 @@ function hud(){
   $('capacity').textContent=h?(5-p.jumps)+' left':k===2&&!wait?'jumps':''
   $('ammo').style.setProperty('--gun','#'+steelKit[k][1].toString(16))
   $('ammoState').textContent=spearGuide?'RELEASE TO THROW':h?'CLICK TO DIVE':k===1&&p.returnTime?'RETURNING':[p.vy!==0?'CHAIN CUT · AIM + CLICK':'AIM UP + CLICK TO LAUNCH','TAP JAB / HOLD AIM','SPACE ×5  /  SLAM'][k]
-  $('fill').style.width=100*(h?(5-p.jumps)/5:1-clamp(wait/(k===1&&p.returnTime?2.6:[.94,.46,.78][k]),0,1))+'%'
+  $('fill').style.width=100*(h?(5-p.jumps)/5:1-clamp(wait/(k===1&&p.returnTime?2.6:[katanaDelay(),.46,.78][k]),0,1))+'%'
  }else{
  $('weapon').textContent='0'+(slot+1)+'　 /　 '+g.name.toUpperCase()
  $('rounds').textContent=String(p.ammo[k]).padStart(2,'0')
@@ -3071,8 +2832,9 @@ function equip(which,index){
  drawKit()
 }
 function spend(i){
- if(skillPoints<1)return
+ if(skillPoints<1||i===6&&upgrades[6]>=cutRankCap)return
  upgrades[i]++;skillPoints--
+ if(i===6)player.steelWait[0]=min(player.steelWait[0],katanaDelay())
  player.max=hpMax()
  drawKit()
 }
@@ -3099,7 +2861,11 @@ function drawKit(){
    },i===2&&!maceReady()))
  }else if(tab===2){
   $('statline').textContent=skillPoints?skillPoints+' skill point(s) available. Pick a skill to upgrade it for this run.':'Rank up every 150 XP for +6 max HP and +4% damage. Earn a skill point per level. Upgrades stack.'
-  skills.forEach(([name,desc,symbol],i)=>card(catalog,'#c1fa57',!!upgrades[i],'<em>'+symbol+'</em><i>RANK '+upgrades[i]+'</i><b>'+name+'</b><span>'+desc+'</span>',()=>spend(i)))
+  skills.forEach(([name,desc,symbol],i)=>{
+   const capped=i===6&&upgrades[i]>=cutRankCap
+   const detail=i===6?'Katana cooldown · '+katanaDelay().toFixed(2)+'s'+(capped?'':' → '+(katanaDelay()-.10).toFixed(2)+'s'):desc
+   card(catalog,i===6?'#6af8f3':'#c1fa57',!!upgrades[i],'<em>'+symbol+'</em><i>RANK '+upgrades[i]+(i===6?' / '+cutRankCap:'')+(capped?' · MAX':'')+'</i><b>'+name+'</b><span>'+detail+'</span>',()=>spend(i),capped)
+  })
  }else{
   let selected=tab?invSlot:slot,list=tab?bag:weaponSlots
   list.forEach((id,j)=>card(belt,'#89daff',j===selected,'<i>'+(tab?itemKeys[j]:'SLOT '+(j+1))+'</i><b>'+(tab?items[id][0]:guns[id].name)+'</b>',()=>{
@@ -3150,6 +2916,7 @@ function drawMenu(){
  $('kicker').textContent='ENDLESS RUN　 /　 '+(started?(shuffleMaps?'RANDOM MAPS':'SINGLE MAP'):'SOLO')
  $('heading').innerHTML=loss?'TRY <span>AGAIN</span>':started&&!clear?'PAUSED':'RIFT<span>FIRE</span>'
  $('summary').textContent=loss?'Level '+(wave+1)+' · '+takedowns+' of '+stage()[1]+' defeated. Retry this map with your saved upgrades.':clear?'Level '+(wave+1)+' won. Spend your skill point or save it for later. Your gear and XP carry over.':started?'Level '+(wave+1)+' · '+(stage()[1]-takedowns)+' enemies left · '+Math.ceil(player.hp)+' HP. Switch gear or resume.':'Defeat all enemies, including the Warden, to advance. Each level gets harder. '+(shuffleMaps?'Get a different random map each level.':'Keep the same map for every level.')
+ if(clear&&next===5)$('summary').textContent='Level 6 · Katana enemies now patrol the rooftops. Upgrade Quick Cut to follow them.'
  if(clear&&next+1===sniperLevel)$('summary').textContent='Six snipers unlocked! Equip one in the Arsenal for level 7.'
  if(clear&&next+1===maceLevel)$('summary').textContent='Mace unlocked! Press 7 in level 15 or equip it in Melee now.'
  $('mapControls').hidden=started&&!clear
@@ -3280,7 +3047,7 @@ function saveNote(message,problem=false){
 }
 function snapshot(){
  return JSON.stringify({
-  version:1,wave,mapId,firstMap,plannedMap,shuffleMaps,winner,
+  version:2,wave,mapId,firstMap,plannedMap,shuffleMaps,winner,
   spawned,takedowns,seed,time,battleAge,pitch,combo,comboEnd,
   xp,bankXP,skillPoints,upgrades,slot,invSlot,weaponSlots,bag,charges,buffs,
   itemWait,turret,armed,selectedSteel,drops,
@@ -3326,7 +3093,7 @@ function validRun(s){
  const list=(a,n,test=nat)=>Array.isArray(a)&&a.length===n&&a.every(test)
  const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)
  const vec=a=>list(a,3,Number.isFinite)
- if(!s||s.version!==1||![null,'lost','clear'].includes(s.winner)||
+ if(!s||s.version!==2||![null,'lost','clear'].includes(s.winner)||
     ![s.wave,s.spawned,s.takedowns,s.xp,s.bankXP,s.skillPoints,s.seed].every(nat)||
     ![s.pitch,s.time,s.battleAge,s.itemWait].every(Number.isFinite)||
     ![s.mapId,s.plannedMap,s.firstMap].every(i=>index(i,maps.length))||
@@ -3360,8 +3127,43 @@ function loadRun(){
       typeof v==='string'&&/[<>&]/.test(v))throw Error('Unexpected save data')
    return v
   })
+  const legacy=s.version===1
+  if(legacy){
+   if(s.upgrades.length===6)s.upgrades.push(0)
+   s.version=2
+  }
   if(!validRun(s))throw Error('Invalid run')
   changeWorld(s.mapId)
+  if(legacy){
+   if(s.mapId!==4){
+    // Keep the run, defeated enemies and inventory when replacing the old terrain.
+    s.coverHP=props.map(o=>o.hp)
+    s.drops=[];s.turret=null;s.spears=[]
+   }
+   const occupied=[]
+   for(const p of s.fighters){
+    if(p.dead)continue
+    if(p.team){
+     const health=p.hp/p.max
+     p.max=p.boss?wardenHP(s.wave):round(difficulty(s.wave)[2]*2.5*(p.elite?1.25:1))
+     p.hp=p.max*health
+     p.steelWait[0]=min(enemyCutDelay,p.steelWait[0])
+    }
+    if(s.mapId!==4){
+     let x=0,z=-region.pitch*1.12
+     if(p.team){
+      const q=patrol[p.next]
+      x=q.x;z=q.z
+      if(occupied.some(a=>dist(a,q)<6)){
+       const alt=patrol.find(a=>!blocked(a.x,a.z)&&occupied.every(b=>dist(a,b)>6))
+       if(alt){x=alt.x;z=alt.z}
+      }
+     }
+     Object.assign(p,{x,z,y:altitude(x,z),vy:0,cut:null,vault:null,airHammer:null,route:null,state:'patrol',focus:null})
+    }
+    occupied.push(p)
+   }
+  }
   if(props.length!==s.coverHP.length)throw Error('Map has changed')
  }catch{
   saveNote('Could not load the previous run. Starting a level will replace it.',true)
@@ -3380,7 +3182,11 @@ function loadRun(){
  props.forEach((o,i)=>o.hp=s.coverHP[i])
  refresh();release()
  checkLoadout()
- if(!winner)deployEnemies()
+ if(!winner){
+  const live=active()
+  for(let p of live)if(roofOnly(p)&&!roofs[p.roofId])placeOnRoof(p,live)
+  deployEnemies()
+ }
  started=true;mode=winner?'end':'pause';tab=winner==='clear'?2:0
  $('mapPicker').value=String(firstMap)
  saveNote('Run restored from this browser')
