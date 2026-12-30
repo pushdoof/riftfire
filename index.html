@@ -3500,33 +3500,6 @@ $('mapPicker').value=String(firstMap)
 addEventListener('resize',()=>{resize();if(mode==='pause'||mode==='end')render(time)})
 resize();$('hud').hidden=true
 if(!loadRun()){roundReset();drawMenu()}
-// Explicit recovery link for a lost local rank. Normal visits never change XP.
-function restoreCareer(){
- if(typeof location==='undefined'||location.hash!=='#recover-30-d47a')return
- try{
-  if(level()<30){
-   if(!started&&savedRaw&&!JSON.parse(savedRaw).careerOnly)throw Error('Invalid save')
-   if(localStorage.getItem(runKey)!==savedRaw){staleSave();return}
-   const gain=rankFloor(30)-xp
-   const next=started?JSON.parse(snapshot()):{version:2,rankCurve:1,careerOnly:true}
-   next.xp=xp+gain
-   if(started){
-    next.bankXP=bankXP+gain
-    next.fighters[0].max=hpMax()+6*(30-level())
-    if(!next.fighters[0].dead)next.fighters[0].hp+=6*(30-level())
-   }
-   const raw=JSON.stringify(next)
-   localStorage.setItem(runKey,raw)
-   savedRaw=raw;xp=next.xp;bankXP+=gain
-   player.max=hpMax();player.hp=started?next.fighters[0].hp:player.max
-   if(mode!=='play')drawMenu()
-  }
-  saveNote('Rank '+level()+' saved in this browser · Campaign unchanged')
-  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
- }catch{saveNote('Rank recovery failed. Check browser storage.',true)}
-}
-restoreCareer()
-addEventListener('hashchange',restoreCareer)
 let last=performance.now()
 function loop(now){
  pace(now-last)
