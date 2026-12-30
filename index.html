@@ -189,9 +189,10 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #music p{width:100%;margin:0;font:13px/1.45 Arial;color:#c1d1e0}
 #menu #guide{font-size:14px}
 @media(pointer:coarse){#desktopHint{display:block;margin:10px 0;color:#ffde87}}@media(pointer:fine){#desktopHint{display:none}}
-#mapChoice{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0;font-size:14px;color:#dce7ef}
+#mapChoice,#renderChoice{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0;font-size:14px;color:#dce7ef}
 #mapChoice[hidden]{display:none}
-#mapPicker{font:700 14px Arial;border-radius:5px;background:#0a1b29;color:#cbff7a;padding:8px;border:1px solid #79af417a;cursor:pointer}
+#renderChoice{margin:2px 0 9px}#renderInfo{display:block;margin-top:3px;font:11px Arial;color:#a8c3d8}
+#mapPicker,#resolution{font:700 14px Arial;border-radius:5px;background:#0a1b29;color:#cbff7a;padding:8px;border:1px solid #79af417a;cursor:pointer}
 #route div{padding:8px 10px}
 #route div b{font-weight:700}#route div b em{display:block;color:#aec0cf;font:normal 12px Arial;margin-top:2px}
 #menu #summary{min-height:0}
@@ -292,6 +293,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
  </div>
  <label id="mapChoice">Map <select id="mapPicker" aria-label="Map"><option value="0">Sakura Ward</option><option value="1">Old Foundry</option><option value="2">Skyport</option><option value="3">Ashfall</option><option value="4">Neon Heights · Rain</option></select></label>
 </div>
+<label id="renderChoice"><span>Resolution<small id="renderInfo" role="status"></small></span><select id="resolution" aria-label="3D render resolution"><option value="0">Adaptive</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">4K UHD</option><option value="4320">8K · Very heavy</option></select></label>
 <div id="route"></div>
 <button id="resume">START LEVEL 1　›</button>
 <div id="saveNote" role="status">Autosaves in this browser</div>
@@ -555,7 +557,7 @@ function eaves(y,w,d){
 }
 function districtBlock(x,y,z,w,d,h,key,outer){
  const style=mapId,paint=paints[style][key%5],cap=[0x3e4052,0x5c504b,0xcde8ff,0x857560][style]
- solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.5,roof:true})
+ solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.5,roof:true,paint})
  group(x,y,z,0,0,0,()=>{
   box(0,h/2-5,0,w,h+10,d,paint)
   box(0,h+.17,0,w+.4,.66,d+.4,cap)
@@ -675,7 +677,7 @@ function highrise(x,z,kind,outer){
  if(x===-20&&z===-40){floors=13;key=3;trim=0xff4385}
  if(x===20&&z===-40){floors=21;key=0;trim=0x16e8ef}
  let h=floors*3.6
- solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.58,roof:true,trim,ad:outer?-1:key})
+ solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.58,roof:true,paint,trim,ad:outer?-1:key})
  group(x,y,z,0,0,0,()=>{
   let stepBack=floors>=16&&rand()<.72,top=stepBack?h-18:h
   if(stepBack)solid[solid.length-1].inset=2
@@ -2219,7 +2221,7 @@ function finishRound(){
 }
 
 // WebGL 2. Render the first-person weapon after the arena.
-const gl=canvas.getContext('webgl2',{antialias:true,alpha:false})
+const gl=canvas.getContext('webgl2',{antialias:false,alpha:true})
 if(!gl){$('guide').textContent='WebGL 2 is required. Enable hardware acceleration or use another browser.';$('resume').hidden=true;throw Error('WebGL 2 unavailable')}
 function program(v,f){
  let p=gl.createProgram()
@@ -2239,20 +2241,45 @@ const float pi=3.14159265;
 vec3 env(vec3 v,float lod){
  return textureLod(skyImage,vec2(atan(v.x,v.z)/(2.*pi),asin(clamp(v.y,-1.,1.))/pi)+.5,lod).rgb;
 }
-// Integrate only lit segments of the view ray through the directional shadow volume.
-vec3 shafts(vec3 d,float distanceToSurface){
+uniform highp sampler2D indirectMap;
+uniform float clockSec,rayBudget;
+vec4 probe(vec3 p){
+ vec2 cell=clamp(p.xz*.2+48.,vec2(0.),vec2(96.))+.5;
+ float layer=clamp(log2(1.+max(0.,p.y-1.)/6.),0.,3.9999);
+ vec2 uv=vec2(cell.x/97.,(cell.y+97.*floor(layer))/485.);
+ return mix(textureLod(indirectMap,uv,0.),textureLod(indirectMap,uv+vec2(0.,.2),0.),fract(layer));
+}
+// Single scattering, integrated front to back with height-dependent extinction.
+vec3 mist(vec3 d,float distanceToSurface,vec3 surface){
+ if(distanceToSurface<2.)return surface;
  float alignment=max(dot(sun,d),0.);
- if(alignment<.55||distanceToSurface<1.)return vec3(0.);
- float stride=min(distanceToSurface,86.)/9.;
+ float phase=.12+.5*pow(alignment,4.)+1.7*pow(alignment,24.);
+ float steps=rayBudget<8.?4.:8.;
+ if(distanceToSurface<16.)steps=2.;
+ float stride=min(distanceToSurface,194.)/steps;
  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
- float amount=0.;
- for(int i=0;i<9;i++){
+ vec3 scatter=vec3(0.);
+ float transmission=1.;
+ bool night=biome==4;
+ float density=night?.009:biome==3?.012:biome==2?.0045:.006;
+ vec3 haze=env(d,2.)*.69+(night?vec3(.045,.092,.21):vec3(.165,.20,.245));
+ for(int i=0;i<int(steps);i++){
   float t=(float(i)+jitter)*stride;
-  vec3 q=shadowPos(eye+t*d)*.5+.5;
+  vec3 pos=eye+t*d;
+  vec3 q=shadowPos(pos)*.5+.5;
+  vec4 fieldLight=probe(pos);
+  float lit=fieldLight.a;
   if(max(abs(q.x-.5),abs(q.y-.5))<.499)
-   amount+=step(q.z-.0005,textureLod(mapTex,q.xy,0.).r)*exp(-t*.022);
+   lit=step(q.z-.0005,textureLod(mapTex,q.xy,0.).r);
+  float low=exp(-max(0.,pos.y)*.073);
+  float drift=sin(dot(pos,vec3(.073,.133,.114))+clockSec*.24)*sin(pos.z*.184-pos.x*.063-clockSec*.126);
+  float opacity=1.-exp(-density*(.34+low*(.8+.33*drift))*stride);
+  vec3 source=haze*(.62+.38*fieldLight.a)+sunlight*lit*phase*(night?.34:.92);
+  source+=fieldLight.rgb*(night?1.15:.35);
+  scatter+=transmission*opacity*source;
+  transmission*=1.-opacity;
  }
- return sunlight*amount*stride*.006*pow(alignment,8.);
+ return surface*transmission+scatter;
 }
 `
 const sunspace=`uniform vec3 sun,sx,sy,focus;
@@ -2279,7 +2306,8 @@ vec3 worldPoint(){
  return vec3(p.x,dot(h.rg,vec2(256.,1.))*(128./257.),p.y);
 }`
 const shade=program(sunspace+terrainVertex+'void main(){gl_Position=vec4(shadowPos(worldPoint()),1.);}','void main(){}')
-const landscape=program(common+sunspace+terrainVertex+`
+const viewVertex=common+sunspace+terrainVertex+`
+invariant gl_Position;
 layout(location=1) in vec3 tint;
 out vec3 rgb,uvz,wp,curved;
 flat out int mat;
@@ -2291,11 +2319,13 @@ void main(){
  gl_Position=vec4(v.xy*lens,v.z*1.0001-.078,v.z);
  rgb=tint;uvz=shadowPos(point)*.5+.5;wp=point;mat=int(surface+.5);curved=vec3(0.);
  if(mat>=20){rgb=floor(tint)/255.;curved=(fract(tint)-.5)/.49;mat-=20;}
-}`,sunspace+atmosphere+`
+}`
+const depthOnly=program(viewVertex,'void main(){}')
+const landscape=program(viewVertex,sunspace+atmosphere+`
 in vec3 rgb,uvz,wp,curved;
 flat in int mat;
 uniform bool hand;
-uniform float clockSec;
+
 out vec4 outColor;
 float hash(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
@@ -2322,7 +2352,6 @@ uniform highp sampler2D signs;
 // One reflected bounce through the city grid. A texel stores a building's
 // half-extents, roof height and setback. The second row stores its lights.
 uniform highp sampler2D skyline;
-uniform float rayBudget;
 vec3 reflectionRay(vec3 origin,vec3 dir,vec3 fallback){
  vec2 d=dir.xz;
  vec2 side=mix(vec2(-1.),vec2(1.),step(vec2(0.),d));
@@ -2332,9 +2361,9 @@ vec3 reflectionRay(vec3 origin,vec3 dir,vec3 fallback){
  vec2 delta=20.*abs(inv);
  float road=dir.y<-.001?-origin.y/dir.y:1e5;
  float limit=min(road,152.);
- for(int i=0;i<10;i++){
+ for(int i=0;i<int(rayBudget);i++){
   ivec2 tile=ivec2(cell)+ivec2(11);
-  if(any(lessThan(tile,ivec2(0)))||any(greaterThan(tile,ivec2(22)))||float(i)>=rayBudget)break;
+  if(any(lessThan(tile,ivec2(0)))||any(greaterThan(tile,ivec2(22))))break;
   vec4 boxData=texelFetch(skyline,tile,0);
   if(boxData.z>0.){
    vec2 center=cell*20.;
@@ -2361,7 +2390,11 @@ vec3 reflectionRay(vec3 origin,vec3 dir,vec3 fallback){
     vec3 tint=mix(vec3(.32,.65,.94),vec3(.99,.59,.29),step(.63,lit));
     float mask=step(.085,pane.x)*step(pane.x,.92)*step(.16,pane.y)*step(pane.y,.86);
     vec3 hit=vec3(.044,.079,.143)+mask*tint*(.06+.63*step(.59,lit));
-    if(biome==4){
+    vec3 panel=texelFetch(skyline,tile+ivec2(0,46),0).rgb;
+     float direct=max(0.,front?-side.y*sun.z:-side.x*sun.x);
+     vec3 wall=panel*(.39+.8*direct*sunlight);
+     hit=mix(wall,hit+panel*.12,mask*(biome==4?.96:.74));
+     if(biome==4){
      float strip=abs(abs(u)-span);
      hit+=lights.rgb*(.85*exp(-strip*4.)+.36*exp(-abs(hitY-3.5)*3.));
      if(lights.a>=0.&&abs(hitY-5.52)<span*.1975&&abs(u)<span*.79){
@@ -2468,7 +2501,9 @@ vec3 office(vec3 P,vec3 N,vec3 V,vec3 paint,float fog){
  vec3 refl=reflect(-V,N);
  vec3 sheen=env(refl,1.45);
  float grazing=pow(1.-abs(dot(V,N)),3.);
- float fresnel=.20+.60*grazing;
+ float fresnel=(biome==2?.34:.2)+.60*grazing;
+ float recess=min(edge.x-.038,min(st.y-.135,.915-st.y));
+ room*=.57+.43*smoothstep(0.,.09,recess);
  if(fog<94.){
   if(biome==4){
    float bead=noise(vec2(grid.x*45.,grid.y*4.+clockSec*.69));
@@ -2484,6 +2519,44 @@ vec3 office(vec3 P,vec3 N,vec3 V,vec3 paint,float fog){
  vec3 windowColor=mix(room,sheen,fresnel)+.075*paint;
  if(abs(st.x-.5)<.011||abs(st.y-.74)<.012)windowColor=frame*.59;
  return mix(windowColor,windowColor*.8+frame*.2,smoothstep(80.,180.,fog));
+}
+uniform highp sampler2DArray materialMap;
+// GGX with Smith visibility and Schlick Fresnel. Inputs and output are display
+// colors, while direct, diffuse bounce and specular energy combine in linear light.
+vec3 surfaceLight(vec3 base,vec3 normal,vec3 V,vec2 uv,float visibility,float dist){
+ bool metal=mat==6||(mat==13&&biome==2);
+ bool brick=mat==13&&(biome==1||biome==3);
+ bool road=mat==11;
+ vec2 coords=uv*(brick?vec2(.4,.41666667):vec2(metal?.54:.32));
+ vec4 m=texture(materialMap,vec3(coords,metal?2.:brick?1.:0.));
+ vec3 n=abs(normal);
+ vec3 T=n.y>max(n.x,n.z)||n.z>=n.x?vec3(1.,0.,0.):vec3(0.,0.,1.);
+ vec3 B=n.y>max(n.x,n.z)?vec3(0.,0.,1.):vec3(0.,1.,0.);
+ float relief=brick?.97:road?.68:metal?.52:.22;
+ vec2 gradient=(m.rg*2.-1.)*relief;
+ vec3 N=normalize(normal+T*gradient.x+B*gradient.y);
+ float rough=clamp(m.b, .22,.94),metalness=m.a;
+ if(road&&biome==4)rough*=.59;
+ if(mat==4)rough=.18;
+ vec4 gi=probe(wp+normal*2.45);
+ vec3 H=normalize(V+sun);
+ float nl=max(dot(N,sun),0.),nv=clamp(dot(N,V),.01,1.),nh=max(0.,dot(N,H));
+ float a2=rough*rough*rough*rough,k=(rough+1.)*(rough+1.)*.125;
+ float den=nh*nh*(a2-1.)+1.;
+ float D=a2/(pi*den*den);
+ float G=.25/((nv*(1.-k)+k)*(nl*(1.-k)+k));
+ vec3 albedo=base*base,F0=mix(vec3(.04),albedo,metalness);
+ vec3 F=F0+(1.-F0)*pow(clamp(1.-dot(V,H),0.,1.),5.);
+ vec3 diffuse=albedo*(1.-metalness);
+ vec3 direct=((1.-F)*diffuse+min(vec3(3.),D*G*F*pi))*visibility*nl*sunlight*1.24;
+ vec3 skyLight=env(N,5.);
+ float ao=.42+.58*gi.a;
+ vec3 indirect=(vec3(.20,.217,.27)+skyLight*skyLight*.72)*ao+gi.rgb*.95;
+ vec3 R=reflect(-V,N),spec=env(R,rough*5.);
+ if(metal&&mat==6&&dist<42.)spec=mix(spec,reflectionRay(wp+normal*.08,R,spec),.64*(1.-smoothstep(24.,42.,dist)));
+ vec3 fr=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
+ vec3 ibl=spec*spec*fr*ao*(1.-.54*rough);
+ return sqrt(max(vec3(0.),direct+diffuse*indirect+ibl+albedo*metalness*indirect*.38));
 }
 vec3 streets(vec2 p,vec3 base,float fog){
  vec2 coord=abs(mod(p+30.,60.)-30.);
@@ -2582,7 +2655,7 @@ void main(){
   col+=vec3(.11,.039,.017)*rim+vec3(.14,.106,.083)*pow(max(dot(normalize(key+V),N),0.),19.)*(.38+.64*pores);
   col+=vec3(.08,.035,.015)*pow(1.-max(0.,dot(V,N)),2.);
  }
- float sunAmount=max(0.,dot(N,sun));
+ 
  if(!hand){
   float occ=0.;
   if(max(abs(uvz.x-.5),abs(uvz.y-.5))<.498){
@@ -2592,17 +2665,22 @@ void main(){
    }
   }
   float visibility=1.-occ/9.;
-  float openSky=1.;
-  vec3 irradiance=env(N,5.);
-  vec3 lighting=(vec3(.35,.36,.395)+irradiance*.56)*(.48+.52*openSky);
-  lighting+=visibility*(.16+.55*sunAmount)*sunlight;
-  if(mat==4||mat==6||mat==8)col=mix(col,env(reflect(-V,N),mat==4?1.5:3.),mat==4?.38:.16);
-  col=col*lighting+glint*visibility;
+  if(mat!=10&&mat!=14)col=surfaceLight(col,N,V,uv,visibility,fog);
+  if(mat==4)col+=glint*visibility*.48;
+  if(mat==11&&biome!=4&&biome!=3&&fog<51.){
+   float polished=biome==2?.21:biome==0?.09:.064;
+   float film=polished*(1.-smoothstep(26.,51.,fog))*smoothstep(.21,.69,grit(wp.xz*.4));
+   if(film>.004){
+    vec3 R=reflect(-V,normalize(N+vec3(.035*(grain-.5),0.,.04*(fine-.5))));
+    vec3 bounce=reflectionRay(wp+vec3(0.,.06,0.),R,env(R,2.));
+    col=mix(col,bounce,film*(.42+pow(1.-abs(V.y),3.)));
+   }
+  }
   if(biome==4&&mat==11&&fog<90.){
    col=mix(wetRoad(wp,V,col,fog),col,smoothstep(54.,90.,fog));
   }
   if(mat==10)col=rgb;
-  if(mat==13&&n.y<.5)col=office(wp,N,V,rgb,fog);
+  if(mat==13&&n.y<.5)col=office(wp,N,V,col,fog);
   if(mat==14)col=texture(signs,rgb.xy).rgb*1.37;
   if(biome==4&&mat!=10&&mat!=14){
    vec2 street=abs(mod(wp.xz+30.,60.)-30.);
@@ -2611,10 +2689,7 @@ void main(){
    vec3 glow=mix(vec3(.04,.68,1.),vec3(1.,.055,.43),step(.5,hash(floor((wp.xz+10.)/20.))));
    col+=glow*(.19*exp(-.38*distToWall-.58*abs(wp.y-4.1))+.068*exp(-.42*(20.-s.x-s.y)));
   }
-  vec3 extinction=exp(-max(0.,fog-14.)*vec3(.0029,.0037,.0054));
-  if(biome==3)extinction=exp(-max(0.,fog-9.)*vec3(.007,.009,.012));
-  if(biome==4)extinction=exp(-max(0.,fog-6.)*vec3(.0065,.006,.0048));
-  col=mix(env(-V,2.),col,extinction)+shafts(-V,fog)*(biome==4?.45:1.);
+  col=mist(-V,fog,col);
  }else{
   float inside=0.;
   vec3 l=normalize(vec3(-.45,1.,-.41));
@@ -2649,9 +2724,9 @@ in vec3 ray;out vec4 outColor;
 void main(){
  vec3 d=normalize(ray);
  float a=max(0.,dot(d,sun));
- vec3 skyColor=env(d,0.)+sunlight*(.34*pow(a,120.)+smoothstep(.9994,.99964,a))+shafts(d,90.);
+ vec3 skyColor=env(d,0.)+sunlight*(.34*pow(a,120.)+smoothstep(.9994,.99964,a));
  if(biome==4)skyColor=env(d,0.)+vec3(.23,.24,.42)*pow(a,17.);
- outColor=vec4(skyColor,1.);
+ outColor=vec4(mist(d,194.,skyColor),1.);
 }`)
 // Camera-relative tiles of world-space rain. Project both ends of each streak
 // so the depth buffer occludes rain behind cars, rooftops and walls.
@@ -2689,6 +2764,89 @@ void main(){
  vec3 col=mix(vec3(.43,.74,.97),vec3(.91,.63,.91),drop.w*.67);
  outColor=vec4(col,drop.z*mask);
 }`)
+// Full resolution scene copy and quarter-resolution highlight pyramid.
+// The HUD stays in native CSS pixels, after the lens pass.
+const fullScreen=`out vec2 st;
+void main(){
+ st=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
+ gl_Position=vec4(st*2.-1.,0.,1.);
+}`
+const brightPass=program(fullScreen,`in vec2 st;out vec4 frag;
+uniform highp sampler2D source;
+vec3 lightAt(vec2 p){
+ vec3 c=texture(source,p).rgb;
+ float x=max(c.r,max(c.g,c.b));
+ return c*c*smoothstep(.55,.95,x);
+}
+void main(){
+ vec2 o=1./vec2(textureSize(source,0));
+ frag=vec4(.25*(lightAt(st+o)+lightAt(st-o)+lightAt(st+vec2(o.x,-o.y))+lightAt(st+vec2(-o.x,o.y))),1.);
+}`)
+const lensPass=program(fullScreen,`in vec2 st;out vec4 frag;
+uniform highp sampler2D source,flare;
+uniform int biome;
+float lum(vec3 c){return dot(c,vec3(.25,.65,.1));}
+void main(){
+ vec2 pixel=1./vec2(textureSize(source,0));
+ vec3 c=texture(source,st).rgb;
+ if(pixel.y>.00042){
+  vec3 a=texture(source,st+pixel*vec2(-.55,-.55)).rgb;
+  vec3 b=texture(source,st+pixel*vec2(.55,-.55)).rgb;
+  vec3 d=texture(source,st+pixel*vec2(-.55,.55)).rgb;
+  vec3 e=texture(source,st+pixel*vec2(.55,.55)).rgb;
+  vec2 edge=vec2(lum(d+e-a-b),lum(a+d-b-e));
+  float contrast=length(edge);
+  if(contrast>.078){
+   vec2 offset=edge/contrast*pixel*.68;
+   vec3 aa=(textureLod(source,st+offset,0.).rgb+textureLod(source,st-offset,0.).rgb)*.5;
+   c=mix(c,aa,.58*smoothstep(.07,.34,contrast));
+  }
+ }
+ float lod=max(.0,log2(float(textureSize(source,0).y)/840.));
+ vec3 glow=textureLod(flare,st,lod+.4).rgb*.33+textureLod(flare,st,lod+1.8).rgb*.32+
+  textureLod(flare,st,lod+3.4).rgb*.23+textureLod(flare,st,lod+4.7).rgb*.12;
+ float l=lum(c);
+ vec3 shadows=biome==4?vec3(.91,.99,1.13):vec3(.91,1.,1.085);
+ vec3 highs=biome==2?vec3(.97,1.,1.03):biome==4?vec3(1.08,1.,1.04):vec3(1.065,1.02,.95);
+ c*=mix(shadows,highs,smoothstep(.035,.72,l));
+ c+=glow*(biome==4?.96:.38)*(1.-c*.74);
+ vec2 corner=st-.5;
+ c*=1.035-.38*dot(corner,corner);
+ c+=.13*(c-.46)*c*(1.-c);
+ frag=vec4(c,1.);
+}`)
+const screenTex=gl.createTexture(),glowTex=gl.createTexture(),glowFB=gl.createFramebuffer()
+let bloomWidth,bloomHeight,postReady=false
+function prepareLens(w,h){
+ bloomWidth=max(1,w>>2);bloomHeight=max(1,h>>2)
+ for(const [tex,slot,width,height] of [[screenTex,9,w,h],[glowTex,10,bloomWidth,bloomHeight]]){
+  gl.activeTexture(gl.TEXTURE0+slot);gl.bindTexture(gl.TEXTURE_2D,tex)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,slot===9?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+ }
+ gl.bindFramebuffer(gl.FRAMEBUFFER,glowFB)
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,glowTex,0)
+ postReady=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0)
+}
+function finishLens(){
+ if(!postReady)return
+ const w=canvas.width,h=canvas.height
+ gl.disable(gl.DEPTH_TEST)
+ gl.activeTexture(gl.TEXTURE0+9)
+ gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h)
+ gl.bindFramebuffer(gl.FRAMEBUFFER,glowFB);gl.viewport(0,0,bloomWidth,bloomHeight)
+ gl.useProgram(brightPass);gl.uniform1i(loc(brightPass,'source'),9)
+ gl.drawArrays(gl.TRIANGLES,0,3)
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h)
+ gl.activeTexture(gl.TEXTURE0+10);gl.generateMipmap(gl.TEXTURE_2D)
+ gl.useProgram(lensPass);gl.uniform1i(loc(lensPass,'source'),9);gl.uniform1i(loc(lensPass,'flare'),10)
+ gl.uniform1i(loc(lensPass,'biome'),mapId)
+ gl.drawArrays(gl.TRIANGLES,0,3)
+ gl.activeTexture(gl.TEXTURE0);gl.enable(gl.DEPTH_TEST)
+}
 function drawRain(t){
  gl.useProgram(rain)
  for(const [key,value] of Object.entries({eye,rt,up,fw}))gl.uniform3fv(loc(rain,key),value)
@@ -2797,18 +2955,95 @@ function bakeSky(){
  }
  image2D(4,environment,w,h,data,true);gl.activeTexture(gl.TEXTURE0)
 }
+// Indirect light: trace the upper hemisphere at five elevations. Store diffuse
+// radiance returned by sunlit façades and signs in RGB and sky visibility in A.
+const probeTex=gl.createTexture(),detailTex=gl.createTexture()
+function bakeLightField(){
+ const n=97,atlas=new Uint8Array(n*n*5*4),lots=new Array(529),rays=[]
+ for(let r of roofs)lots[11+round(r.x/20)+23*(11+round(r.z/20))]=r
+ function obstacle(x,y,z){
+  const u=round(x/20),v=round(z/20)
+  if(abs(u)>11||abs(v)>11)return
+  const r=lots[11+u+23*(11+v)]
+  if(!r||r.h<y)return
+  const setback=y>r.h-18&&r.inset||0
+  if(abs(x-r.x)<r.w-setback&&abs(z-r.z)<r.d-setback)return r
+ }
+ for(let i=0;i<20;i++){
+  let a=2.399963*i,s=(i+.5)/20,d=sqrt(1-s*s)
+  rays.push([d*cos(a),s,d*sin(a)])
+ }
+ const bounce=[0,0,0],night=mapId===4
+ let k=0
+ for(let y of [1,7,19,43,91])for(let z=-240;z<=240;z+=5)for(let x=-240;x<=240;x+=5){
+  bounce.fill(0)
+  let sky=0
+  if(!obstacle(x,y,z)){
+   for(let i=0;i<rays.length;i++){
+    const ray=rays[i]
+    let t=1.5
+    for(;t<80;t+=t<15?2.5:5){
+     const X=x+t*ray[0],Y=y+t*ray[1],Z=z+t*ray[2],r=obstacle(X,Y,Z)
+     if(!r)continue
+     const nx=abs(X-r.x)-r.w>abs(Z-r.z)-r.d?Math.sign(X-r.x):0,nz=nx?0:Math.sign(Z-r.z)
+     let sun=max(0,nx*light[0]+nz*light[2])
+     if(sun>0)for(let l=2;l<96;l+=5){
+      if(obstacle(X+3*nx+l*light[0],Y+l*light[1],Z+3*nz+l*light[2])){sun=0;break}
+     }
+     const glow=night?.27+1.55*max(0,1-abs(Y-5)/6):mapId===2?.065:.025
+     for(let c=0;c<3;c++){
+      const shift=16-c*8,albedo=((r.paint>>shift)&255)/255,trim=(((r.trim||region.accent)>>shift)&255)/255
+      bounce[c]+=(albedo*albedo*(.19+1.65*sun*region.warm[c])+trim*trim*glow)/(1+t*.052)
+     }
+     break
+    }
+    if(t>=80)sky++
+   }
+  }
+  for(let c=0;c<3;c++)atlas[k++]=min(255,round(255*bounce[c]/rays.length))
+  atlas[k++]=round(255*sky/rays.length)
+ }
+ image2D(7,probeTex,n,n*5,atlas)
+}
+// Tiling micro-height, roughness and metalness maps. Keep the campaign RNG untouched.
+let detailReady=false
+function bakeMaterials(){
+ if(detailReady)return
+ const n=512,size=n*n,data=new Uint8Array(size*4*3),height=new Float32Array(size)
+ let state=25127
+ function grain(){state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
+ for(let layer=0;layer<3;layer++){
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   let i=y*n+x,k=4*(i+layer*size),a=grain(),b=grain(),row=y>>6
+   let seam=min(y%64,63-y%64,(x+64*row)%128,127-(x+64*row)%128)
+   let pit=a<.048,brush=sin(TAU*y*123/n+.55*sin(TAU*x/n))
+   height[i]=layer===0?(pit?-.6:a*.42+b*.26):layer===1?smooth(1,5,seam)*.85+a*.19:brush*.041+a*.036
+   data[k+2]=layer===0?147+72*b:layer===1?169+52*a:68+43*b+12*brush
+   data[k+3]=layer===2?204+46*a:0
+  }
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const i=y*n+x,k=4*(i+layer*size)
+   data[k]=clamp(128+110*(height[y*n+(x+511)%n]-height[y*n+(x+1)%n]),0,255)
+   data[k+1]=clamp(128+110*(height[(y+511)%n*n+x]-height[(y+1)%n*n+x]),0,255)
+  }
+ }
+ gl.activeTexture(gl.TEXTURE0+8);gl.bindTexture(gl.TEXTURE_2D_ARRAY,detailTex)
+ gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA8,n,n,3,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
+ gl.generateMipmap(gl.TEXTURE_2D_ARRAY);detailReady=true
+}
 const skyline=gl.createTexture()
 function bakeReflectionGrid(){
  // 23 by 23 city lots, 20 metres apart. Rays can hit off-screen buildings.
- const data=new Float32Array(23*46*4)
+ const data=new Float32Array(23*69*4)
  for(const r of roofs){
   const k=4*(11+round(r.x/20)+23*(11+round(r.z/20)))
   data.set([r.w,r.d,r.h,r.inset||0],k)
   const c=r.trim||region.accent
   data.set([((c>>16)&255)/255,((c>>8)&255)/255,(c&255)/255,r.ad??-1],k+23*23*4)
+   data.set([((r.paint>>16)&255)/255,((r.paint>>8)&255)/255,(r.paint&255)/255,1],k+23*46*4)
  }
  gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,skyline)
- gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,23,46,0,gl.RGBA,gl.FLOAT,data)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,23,69,0,gl.RGBA,gl.FLOAT,data)
  for(let k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
  gl.activeTexture(gl.TEXTURE0)
 }
@@ -2819,7 +3054,7 @@ function changeWorld(id){
  light=unit(region.sun);lx=unit(cross([0,1,0],light));ly=cross(light,lx)
  solid.length=props.length=0
  locations=collapse();terrain();bakeTerrain();bakeSky()
- buildCity();roofs=solid.filter(o=>o.roof);bakeReflectionGrid();upload(ground);refresh();shadowTime=-10
+ buildCity();roofs=solid.filter(o=>o.roof);bakeLightField();bakeMaterials();bakeReflectionGrid();upload(ground);refresh();shadowTime=-10
  patrol=[[0,-.45],[0,0],[1,0],[1,1],[2,1],[2,0],[2,-1],[1,-1],[1,-2],[-1,-2],[-1,-1],[-2,-1],[-2,0],[-2,1],[-1,1],[-1,2],[1,2],[1,1],[-1,1],[-1,0],[-1,-1],[0,-1]].map(([x,z])=>({x:x*region.pitch,z:z*region.pitch}))
  $('mapTitle').textContent=region.name.toUpperCase()
  seed=oldSeed
@@ -2839,11 +3074,11 @@ function use(p){
  const focus=[round(shadowX*9)/9,round(shadowY*9)/9,round(shadowZ*9)/9]
  gl.uniform2f(loc(p,'anchor'),eye[0],eye[2])
  gl.uniform1i(loc(p,'biome'),mapId)
- for(let [unit,name] of ['mapTex','heightTex','weightTex','layers','skyImage','signs','skyline'].entries())gl.uniform1i(loc(p,name),unit)
+ for(let [unit,name] of ['mapTex','heightTex','weightTex','layers','skyImage','signs','skyline','indirectMap','materialMap'].entries())gl.uniform1i(loc(p,name),unit)
  for(let [k,v] of Object.entries({eye,rt,up,fw,sun:light,sx:lx,sy:ly,focus,sunlight:region.warm}))gl.uniform3fv(loc(p,k),v)
  gl.uniform2f(loc(p,'lens'),lens/aspect,lens)
- if(p===landscape)gl.uniform1f(loc(p,'rayBudget'),renderScale<.85?6:10)
- if(p===landscape)gl.uniform1f(loc(p,'clockSec'),mode==='ready'?performance.now()*.001:time)
+ if(p===landscape||p===sky)gl.uniform1f(loc(p,'rayBudget'),renderScale<.85?6:10)
+ if(p===landscape||p===sky)gl.uniform1f(loc(p,'clockSec'),mode==='ready'?performance.now()*.001:time)
 }
 function models(t){
  for(let d of drops)group(d.x,altitude(d.x,d.z)+.62+.095*sin(t*3),d.z,t*1.9,0,0,()=>{
@@ -2950,24 +3185,52 @@ function render(t){
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height)
  gl.clear(gl.DEPTH_BUFFER_BIT)
+ // Draw the opaque depth first so distant facades hidden by the next
+ // block do not trace reflections or integrate a second layer of fog.
+ use(depthOnly);gl.colorMask(false,false,false,false)
+ draw(ground);draw(cover);draw(living);draw(rings)
+ gl.colorMask(true,true,true,true);gl.depthFunc(gl.LEQUAL)
  use(landscape);gl.uniform1i(loc(landscape,'hand'),0)
  draw(ground);draw(cover);draw(living);draw(rings)
  // Only shade exposed sky. Hidden pixels skip the atmospheric ray march.
- gl.depthFunc(gl.LEQUAL);use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
+ use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
  gl.depthFunc(gl.LESS);gl.useProgram(landscape)
  if(mapId===4)drawRain(t)
  gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniform1i(loc(landscape,'hand'),1);draw(rig)
- hud()
+ finishLens();hud()
 }
+// Fixed modes draw every pixel. Projection always follows the visible viewport,
+// so scopes and HTML hit markers stay aligned on ultra-wide and 16:10 panels.
+let fixedHeight=0
+const maxViewport=gl.getParameter(gl.MAX_VIEWPORT_DIMS)
+const maxSurface=min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))
 function resize(){
  const ratio=min(devicePixelRatio||1,1.35,1920/innerWidth)*renderScale
- const w=max(1,round(innerWidth*ratio)),h=max(1,round(innerHeight*ratio))
- if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ let w=fixedHeight?round(fixedHeight*16/9):max(1,round(innerWidth*ratio))
+ let h=fixedHeight||max(1,round(innerHeight*ratio))
+ function fallback(){
+  fixedHeight=0;$('resolution').value='0';resize()
+  $('renderInfo').textContent='Limit reached · Adaptive'
+ }
+ if(fixedHeight&&(w>maxSurface||w>maxViewport[0]||h>maxViewport[1]))return fallback()
+ if(canvas.width!==w||canvas.height!==h||!postReady){
+  canvas.width=w;canvas.height=h
+  if(fixedHeight&&(gl.drawingBufferWidth!==w||gl.drawingBufferHeight!==h))return fallback()
+  prepareLens(w,h)
+  if(fixedHeight&&(!postReady||gl.getError()===gl.OUT_OF_MEMORY))return fallback()
+ }
+ $('renderInfo').textContent=w+' × '+h+(h===4320?' · Low FPS expected':'')
+}
+$('resolution').onchange=()=>{
+ fixedHeight=Number($('resolution').value)
+ pressure=headroom=0;frameAvg=16.67;renderScale=1
+ resize()
+ if(mode!=='play')render(time)
 }
 // Only change internal 3D resolution after sustained frame pressure. HUD stays native.
 let frameAvg=16.67,pressure=0,headroom=0
 function pace(ms){
- if(mode!=='play'||ms>110||ms<=0)return
+ if(fixedHeight||mode!=='play'||ms>250||ms<=0)return
  frameAvg+=.065*(ms-frameAvg)
  pressure=frameAvg>21?pressure+ms:0
  headroom=frameAvg<17.45?headroom+ms:0
