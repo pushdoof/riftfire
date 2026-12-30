@@ -2166,22 +2166,31 @@ const fighting=c=>!c.dead&&c.state==='fight'
 const localThreat=c=>!c.dead&&c.target===0&&(c.state==='fight'||c.state==='ready'&&time>=c.armedAt)
 const threats=()=>active().concat(residents.filter(localThreat))
 const byId=id=>actors[id]||residents[id-actors.length]
-function populateStreets(){
- residents.length=streetShots.length=0
+const crowdSize=100
+function populateStreets(restore=false){
+ if(!restore)residents.length=streetShots.length=0
  for(const tag of residentTags)tag.hidden=true
  const hp=streetKit[mapId].hp
  // Alternate sidewalks on both axes. A separate pattern keeps the world and
  // combat random streams unchanged when a save is resumed.
- for(let iz=-3;iz<=3;iz++)for(let ix=-3;ix<=3;ix++){
-  const index=ix+3+(iz+3)*7
-  for(let j=0;j<(index%3===0?2:1);j++){
+ // Keep existing IDs stable. Fill extra places along busy central streets.
+ for(let slot=restore?49:0;slot<245&&residents.length<crowdSize;slot++){
+  const extra=slot>=49,index=extra?(3+17*(slot-49))%49:slot
+  const ix=index%7-3,iz=floor(index/7)-3
+  const first=extra?2+floor((slot-49)/49):0,count=!extra&&index%3===0?2:1
+  for(let j=first;j<first+count&&residents.length<crowdSize;j++){
    const horizontal=(index+j+wave)%2===0,side=(index+j+mapId)%2?1:-1
    let x,z,yaw
    for(let attempt=0;attempt<12;attempt++){
     let offset=side*(8.55-.45*(attempt%3)),along=(j?-1:1)*(9+((index*13+wave*7+attempt*5)%21))
     if(abs(horizontal?ix:iz)===3)along=-Math.sign(horizontal?ix:iz)*abs(along)
     x=ix*60+(horizontal?along:offset);z=iz*60+(horizontal?offset:along)
-    if(index===3){x=j?-6:6;z=j?-170:-172}
+    if(extra){
+     const lane=side*(7.25+.5*(attempt%4)),span=(attempt%2?1:-1)*(11+(index*7+j*11+attempt*3+wave)%19)
+     const run=abs(horizontal?ix:iz)===3?-Math.sign(horizontal?ix:iz)*abs(span):span
+     x=ix*60+(horizontal?run:lane);z=iz*60+(horizontal?lane:run)
+     along=run
+    }else if(index===3){x=j?-6:6;z=j?-170:-172}
     yaw=horizontal?(along>0?PI/2:-PI/2):(along>0?0:PI)
     if(!blocked(x,z,undefined,.56)&&!residents.some(c=>dist(c,{x,z})<2)&&!actors.some(c=>!c.dead&&dist(c,{x,z})<2))break
     x=null
@@ -2190,7 +2199,7 @@ function populateStreets(){
    const id=actors.length+residents.length
    residents.push({id,local:true,team:2,x,z,y:altitude(x,z),vy:0,yaw,dir:yaw,step:id*.67,stride:0,
     hp,max:hp,dead:0,slow:0,stun:0,fire:0,dot:0,state:'walk',target:-1,ready:0,until:0,wind:0,recoil:0,
-    brave:index===3?j===1:(index+2*wave+mapId)%5===0&&!j,rounds:5,check:0,seen:0,turnAt:time+3+id%8})
+    brave:extra?index!==3&&(slot+wave)%7===0:index===3?j===1:(index+2*wave+mapId)%5===0&&!j,rounds:5,check:0,seen:0,turnAt:time+3+id%8})
   }
  }
 }
@@ -2264,6 +2273,10 @@ function streetLife(dt){
  }
  for(const c of residents){
   if(c.dead||winner)continue
+  if(c.state==='walk'&&dist(c,player)>85&&!c.vy){
+   c.idleDt=(c.idleDt||0)+dt
+   if(c.idleDt<.1)continue
+  }
   for(const f of ['slow','fire','stun','recoil'])if(c[f])c[f]=max(0,c[f]-dt)
   if(c.fire)damage(c,c.dot*dt,player);else c.dot=0
   if(c.dead)continue
@@ -2277,7 +2290,8 @@ function streetLife(dt){
    else if(c.state==='walk'&&time>=c.turnAt){
     c.turnAt=time+10+c.id%7;c.dir=round(c.dir/(PI/2))*PI/2+PI
    }
-   walkStreet(c,c.dir,factor*(c.state==='flee'?(mapId===3?3.55:6.3):mapId===3?.84:1.42),dt)
+   walkStreet(c,c.dir,factor*(c.state==='flee'?(mapId===3?3.55:6.3):mapId===3?.84:1.42),c.state==='walk'&&c.idleDt?c.idleDt:dt)
+   c.idleDt=0
    continue
   }
   const p=actors[c.target],kit=streetKit[mapId]
@@ -3991,7 +4005,7 @@ function validRun(s){
     (!i||p.dead||list(p.kit,2,k=>index(k,items.length))&&index(p.next,22)&&
      (!p.airHammer||point(p.airHammer))&&(p.state==='patrol'||point(p.focus)))))return false
  if(s.residents!==undefined){
-  if(!Array.isArray(s.residents)||s.residents.length>98||!s.residents.every((c,i)=>
+  if(!Array.isArray(s.residents)||s.residents.length>crowdSize||!s.residents.every((c,i)=>
    point(c)&&c.id===actors.length+i&&c.team===2&&c.local===true&&
    ['walk','ready','fight','flee'].includes(c.state)&&index(c.rounds,6)&&
    [c.hp,c.y,c.vy,c.yaw,c.dir,c.step,c.ready,c.until,c.check,c.seen,c.turnAt,c.wind,c.stride,c.recoil].every(Number.isFinite)&&
@@ -4097,7 +4111,7 @@ function loadRun(){
  for(const shot of s.spears)spears.push({...shot,p:actors[shot.p]})
  props.forEach((o,i)=>o.hp=s.coverHP[i])
  refresh();release()
- if(!s.residents)populateStreets()
+ populateStreets(!!s.residents)
  checkLoadout()
  if(!winner){
   const live=active()
