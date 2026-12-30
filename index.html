@@ -1571,7 +1571,9 @@ const steelKit=[
  ['Bloody Hand',0xff5167,'Hold left click to lift an enemy or civilian. Aim and release to throw.']
 ]
 // The relic lives outside the run so a reset cannot take it away.
-const handKey='riftfire.relic.bloody-hand.v1',handLink=typeof location!=='undefined'&&new URLSearchParams(location.search).get('claim')==='bloody-hand'
+const handKey='riftfire.relic.bloody-hand.v1'
+const claimCode=typeof location!=='undefined'?new URLSearchParams(location.search).get('claim'):null
+const handLink=claimCode==='bloody-hand',handGift=claimCode==='bloody-hand-unlimited'
 let handRank=0,handStored=true,civilCount=0,civilTotal=0
 function readHand(){
  try{
@@ -1580,6 +1582,9 @@ function readHand(){
  }catch{}
 }
 readHand()
+const alreadyClaimed=handRank===2
+// The public gift grants only the relic. Leave the active loadout and checkpoint alone.
+if(handGift){setHand(2);tab=3}
 function setHand(rank){
  readHand()
  if(handRank>=rank)return
@@ -1616,8 +1621,9 @@ function claimHand(){
 function handPanel(){
  const owned=handRank===2,ready=handRank===1,on=armed&&selectedSteel===3
  $('relic').hidden=tab!==3&&!ready
- $('handStatus').textContent=(owned?'UNLOCKED':ready?'REWARD READY':'SPECIAL  /  LOCKED')+'　 ·　 8'
+ $('handStatus').textContent=(handGift?(alreadyClaimed?'ALREADY UNLOCKED':'CLAIMED'):owned?'UNLOCKED':ready?'REWARD READY':'SPECIAL  /  LOCKED')+'　 ·　 8'
  $('handInfo').textContent=owned?'Hold left click to lift an enemy or civilian. Aim and release to throw.':ready?'Map cleared. Claim your reward to use it in both modes.':'Eliminate every civilian on one map.  '+civilCount+' / '+(civilTotal||crowdSize)
+ if(handGift&&handStored)$('handInfo').textContent='Saved in this browser. Press 8 to equip. '+$('handInfo').textContent
  if(!handStored)$('handInfo').textContent+='  Storage off · session only.'
  $('handClaim').hidden=!handRank
  $('handClaim').textContent=ready?'Claim ›':on?'Equipped':'Equip ›'
@@ -4919,7 +4925,7 @@ function loadRun(){
   for(let p of live)if(roofOnly(p)&&!roofs[p.roofId])placeOnRoof(p,live)
   deployEnemies()
  }
- started=true;mode=winner?'end':'pause';tab=winner==='clear'?2:0
+ started=true;mode=winner?'end':'pause';tab=handGift?3:winner==='clear'?2:0
  $('mapPicker').value=String(firstMap)
  saveNote('Run restored from this browser')
  drawMenu();render(time)
@@ -6104,8 +6110,8 @@ if(OW)setupFrontier();else if(!loadRun()){roundReset();drawMenu()}
 if(handLink){
  tab=3
  if(handRank===1)claimHand();else drawKit()
- $('relic').scrollIntoView?.({block:'nearest'})
 }
+if(handLink||handGift)$('relic').scrollIntoView?.({block:'nearest'})
 let last=performance.now(),meterAt=last,frames=0
 function loop(now){
  if(mode==='play'){
