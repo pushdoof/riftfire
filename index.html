@@ -189,10 +189,10 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #music p{width:100%;margin:0;font:13px/1.45 Arial;color:#c1d1e0}
 #menu #guide{font-size:14px}
 @media(pointer:coarse){#desktopHint{display:block;margin:10px 0;color:#ffde87}}@media(pointer:fine){#desktopHint{display:none}}
-#mapChoice,#renderChoice{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0;font-size:14px;color:#dce7ef}
+#mapChoice,#renderChoice,#graphicsChoice{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0;font-size:14px;color:#dce7ef}
 #mapChoice[hidden]{display:none}
-#renderChoice{margin:2px 0 9px}#renderInfo{display:block;margin-top:3px;font:11px Arial;color:#a8c3d8}
-#mapPicker,#resolution{font:700 14px Arial;border-radius:5px;background:#0a1b29;color:#cbff7a;padding:8px;border:1px solid #79af417a;cursor:pointer}
+#renderChoice,#graphicsChoice{margin:2px 0 9px}#renderInfo,#graphicsInfo{display:block;margin-top:3px;font:11px Arial;color:#a8c3d8}
+#mapPicker,#resolution,#graphicsMode{font:700 14px Arial;border-radius:5px;background:#0a1b29;color:#cbff7a;padding:8px;border:1px solid #79af417a;cursor:pointer}
 #route div{padding:8px 10px}
 #route div b{font-weight:700}#route div b em{display:block;color:#aec0cf;font:normal 12px Arial;margin-top:2px}
 #menu #summary{min-height:0}
@@ -294,6 +294,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
  <label id="mapChoice">Map <select id="mapPicker" aria-label="Map"><option value="0">Sakura Ward</option><option value="1">Old Foundry</option><option value="2">Skyport</option><option value="3">Ashfall</option><option value="4">Neon Heights · Rain</option></select></label>
 </div>
 <label id="renderChoice"><span>Resolution<small id="renderInfo" role="status"></small></span><select id="resolution" aria-label="3D render resolution"><option value="0">Adaptive</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">4K UHD</option><option value="4320">8K · Very heavy</option></select></label>
+<label id="graphicsChoice"><span>Performance mode<small id="graphicsInfo" role="status"></small></span><select id="graphicsMode" aria-label="Performance mode"><option value="quality">Off · full effects</option><option value="performance">On · low lag</option></select></label>
 <div id="route"></div>
 <button id="resume">START LEVEL 1　›</button>
 <div id="saveNote" role="status">Autosaves in this browser</div>
@@ -2246,6 +2247,7 @@ vec3 env(vec3 v,float lod){
 }
 uniform highp sampler2D indirectMap;
 uniform float clockSec,rayBudget;
+uniform int advancedEffects;
 vec4 probe(vec3 p){
  vec2 cell=clamp(p.xz*.2+48.,vec2(0.),vec2(96.))+.5;
  float layer=clamp(log2(1.+max(0.,p.y-1.)/6.),0.,3.9999);
@@ -2257,7 +2259,7 @@ vec3 mist(vec3 d,float distanceToSurface,vec3 surface){
  if(distanceToSurface<2.)return surface;
  float alignment=max(dot(sun,d),0.);
  float phase=.12+.5*pow(alignment,4.)+1.7*pow(alignment,24.);
- float steps=rayBudget<8.?4.:8.;
+ float steps=advancedEffects==0?2.:rayBudget<8.?4.:8.;
  if(distanceToSurface<16.)steps=2.;
  float stride=min(distanceToSurface,194.)/steps;
  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
@@ -2353,6 +2355,7 @@ uniform highp sampler2D signs;
 // half-extents, roof height and setback. The second row stores its lights.
 uniform highp sampler2D skyline;
 vec3 reflectionRay(vec3 origin,vec3 dir,vec3 fallback){
+ if(advancedEffects==0)return fallback;
  vec2 d=dir.xz;
  vec2 side=mix(vec2(-1.),vec2(1.),step(vec2(0.),d));
  vec2 inv=side/max(abs(d),vec2(.00001));
@@ -2431,7 +2434,7 @@ vec3 wetRoad(vec3 P,vec3 V,vec3 dry,float fog){
  vec3 R=reflect(-V,normalize(vec3(n.x,1.,n.y)));
  R.y=max(.016,R.y);
  vec3 skyLight=env(R,1.8);
- vec3 reflected=reflectionRay(P+vec3(0.,.045,0.),R,skyLight);
+ vec3 reflected=advancedEffects==0?skyLight:reflectionRay(P+vec3(0.,.045,0.),R,skyLight);
  float grazing=pow(1.-clamp(V.y,0.,1.),3.);
  float wet=(.11+.21*puddle+.37*grazing)*(.72+.39*noise(p*22.));
  vec3 result=mix(dry*.74,reflected,wet);
@@ -2509,7 +2512,7 @@ vec3 office(vec3 P,vec3 N,vec3 V,vec3 paint,float fog){
    float bead=noise(vec2(grid.x*45.,grid.y*4.+clockSec*.69));
    refl=normalize(refl+T*.016*smoothstep(.63,.93,bead));
   }
-  vec3 hit=reflectionRay(P+N*.055,refl,sheen);
+  vec3 hit=advancedEffects==0?sheen:reflectionRay(P+N*.055,refl,sheen);
   sheen=mix(hit,sheen,smoothstep(63.,94.,fog));
  }
  if(biome==4){
@@ -2553,7 +2556,7 @@ vec3 surfaceLight(vec3 base,vec3 normal,vec3 V,vec2 uv,float visibility,float di
  float ao=.42+.58*gi.a;
  vec3 indirect=(vec3(.20,.217,.27)+skyLight*skyLight*.72)*ao+gi.rgb*.95;
  vec3 R=reflect(-V,N),spec=env(R,rough*5.);
- if(metal&&mat==6&&dist<42.)spec=mix(spec,reflectionRay(wp+normal*.08,R,spec),.64*(1.-smoothstep(24.,42.,dist)));
+ if(advancedEffects!=0&&metal&&mat==6&&dist<42.)spec=mix(spec,reflectionRay(wp+normal*.08,R,spec),.64*(1.-smoothstep(24.,42.,dist)));
  vec3 fr=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
  vec3 ibl=spec*spec*fr*ao*(1.-.54*rough);
  return sqrt(max(vec3(0.),direct+diffuse*indirect+ibl+albedo*metalness*indirect*.38));
@@ -2672,7 +2675,7 @@ void main(){
    float film=polished*(1.-smoothstep(26.,51.,fog))*smoothstep(.21,.69,grit(wp.xz*.4));
    if(film>.004){
     vec3 R=reflect(-V,normalize(N+vec3(.035*(grain-.5),0.,.04*(fine-.5))));
-    vec3 bounce=reflectionRay(wp+vec3(0.,.06,0.),R,env(R,2.));
+    vec3 bounce=advancedEffects==0?env(R,2.):reflectionRay(wp+vec3(0.,.06,0.),R,env(R,2.));
     col=mix(col,bounce,film*(.42+pow(1.-abs(V.y),3.)));
    }
   }
@@ -2784,7 +2787,7 @@ void main(){
 }`)
 const lensPass=program(fullScreen,`in vec2 st;out vec4 frag;
 uniform highp sampler2D source,flare;
-uniform int biome;uniform float sharpness;
+uniform int biome,advancedEffects;uniform float sharpness;
 float lum(vec3 c){return dot(c,vec3(.25,.65,.1));}
 void main(){
  vec2 pixel=1./vec2(textureSize(source,0));
@@ -2803,7 +2806,8 @@ void main(){
   }
  }
  float lod=max(.0,log2(float(textureSize(source,0).y)/840.));
- vec3 glow=textureLod(flare,st,lod+.4).rgb*.33+textureLod(flare,st,lod+1.8).rgb*.32+
+ vec3 glow=vec3(0.);
+ if(advancedEffects!=0)glow=textureLod(flare,st,lod+.4).rgb*.33+textureLod(flare,st,lod+1.8).rgb*.32+
   textureLod(flare,st,lod+3.4).rgb*.23+textureLod(flare,st,lod+4.7).rgb*.12;
  float l=lum(c);
  vec3 shadows=biome==4?vec3(.91,.99,1.13):vec3(.91,1.,1.085);
@@ -2837,13 +2841,16 @@ function finishLens(){
  gl.disable(gl.DEPTH_TEST)
  gl.activeTexture(gl.TEXTURE0+9)
  gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h)
- gl.bindFramebuffer(gl.FRAMEBUFFER,glowFB);gl.viewport(0,0,bloomWidth,bloomHeight)
- gl.useProgram(brightPass);gl.uniform1i(loc(brightPass,'source'),9)
- gl.drawArrays(gl.TRIANGLES,0,3)
+ if(!performanceMode){
+  gl.bindFramebuffer(gl.FRAMEBUFFER,glowFB);gl.viewport(0,0,bloomWidth,bloomHeight)
+  gl.useProgram(brightPass);gl.uniform1i(loc(brightPass,'source'),9)
+  gl.drawArrays(gl.TRIANGLES,0,3)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h)
+  gl.activeTexture(gl.TEXTURE0+10);gl.generateMipmap(gl.TEXTURE_2D)
+ }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h)
- gl.activeTexture(gl.TEXTURE0+10);gl.generateMipmap(gl.TEXTURE_2D)
  gl.useProgram(lensPass);gl.uniform1i(loc(lensPass,'source'),9);gl.uniform1i(loc(lensPass,'flare'),10)
- gl.uniform1i(loc(lensPass,'biome'),mapId)
+ gl.uniform1i(loc(lensPass,'biome'),mapId);gl.uniform1i(loc(lensPass,'advancedEffects'),performanceMode?0:1)
  gl.uniform1f(loc(lensPass,'sharpness'),.2+.2*renderScale)
  gl.drawArrays(gl.TRIANGLES,0,3)
  gl.activeTexture(gl.TEXTURE0);gl.enable(gl.DEPTH_TEST)
@@ -2855,7 +2862,7 @@ function drawRain(t){
  gl.uniform2f(loc(rain,'viewportSize'),canvas.width,canvas.height)
  gl.uniform1f(loc(rain,'seconds'),t)
  gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE)
- gl.drawArrays(gl.TRIANGLES,0,6*(renderScale<.85?3200:5300))
+ gl.drawArrays(gl.TRIANGLES,0,6*(performanceMode?1800:renderScale<.85?3200:5300))
  gl.disable(gl.BLEND);gl.depthMask(true);gl.useProgram(landscape)
 }
 const depth=gl.createTexture(),fb=gl.createFramebuffer()
@@ -3063,6 +3070,9 @@ function changeWorld(id){
 const ground={},cover={},living={},rig={},rings=buildRings()
 
 let renderScale=1,eye,rt,up,fw,lens,aspect,shadowTime=-10,shadowX=0,shadowZ=0,shadowY=0
+const graphicsKey='riftfire.graphics.mode.v1'
+let performanceMode=false,graphicsStorageFailed=false
+try{performanceMode=localStorage.getItem(graphicsKey)==='performance'}catch{graphicsStorageFailed=true}
 const locationsByProgram=new Map()
 function loc(p,k){
  let slots=locationsByProgram.get(p)
@@ -3078,7 +3088,10 @@ function use(p){
  for(let [unit,name] of ['mapTex','heightTex','weightTex','layers','skyImage','signs','skyline','indirectMap','materialMap'].entries())gl.uniform1i(loc(p,name),unit)
  for(let [k,v] of Object.entries({eye,rt,up,fw,sun:light,sx:lx,sy:ly,focus,sunlight:region.warm}))gl.uniform3fv(loc(p,k),v)
  gl.uniform2f(loc(p,'lens'),lens/aspect,lens)
- if(p===landscape||p===sky)gl.uniform1f(loc(p,'rayBudget'),renderScale<.85||mapId===1?6:10)
+ if(p===landscape||p===sky){
+  gl.uniform1i(loc(p,'advancedEffects'),performanceMode?0:1)
+  gl.uniform1f(loc(p,'rayBudget'),performanceMode?2:renderScale<.85||mapId===1?6:10)
+ }
  if(p===landscape||p===sky)gl.uniform1f(loc(p,'clockSec'),mode==='ready'?performance.now()*.001:time)
 }
 function models(t){
@@ -3221,6 +3234,20 @@ $('resolution').onchange=()=>{
  fixedHeight=Number($('resolution').value)
  pressure=headroom=0;frameAvg=16.67;renderScale=1
  resize()
+ if(mode!=='play')render(time)
+}
+$('graphicsMode').value=performanceMode?'performance':'quality'
+function showGraphicsStatus(){
+ $('graphicsInfo').textContent=graphicsStorageFailed
+  ?'Preference not saved · browser storage unavailable'
+  :performanceMode?'Reflections, bloom and rain reduced · less fog':'Full reflections and volumetric fog'
+}
+showGraphicsStatus()
+$('graphicsMode').onchange=()=>{
+ performanceMode=$('graphicsMode').value==='performance'
+ try{localStorage.setItem(graphicsKey,performanceMode?'performance':'quality');graphicsStorageFailed=false}
+ catch{graphicsStorageFailed=true}
+ showGraphicsStatus()
  if(mode!=='play')render(time)
 }
 // Only change internal 3D resolution after sustained frame pressure. HUD stays native.
