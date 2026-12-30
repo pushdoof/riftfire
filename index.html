@@ -324,7 +324,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 <button id="newRun" hidden>New run</button>
 <div id="resetConfirm" hidden>Restart at level 1? You keep your rank, XP and gun unlocks. Skills reset.<button id="confirmRun">Reset</button><button id="cancelRun">Cancel</button></div>
 <div id="desktopHint">Play on a computer with a keyboard and mouse.</div>
-<p id="guide">WASD move　·　Hold V to sprint　·　Space jump<br>Left click fire　·　Shift toggles aim　·　R reload<br>Drag or use arrows if mouse capture is off<br>1–4 guns　·　5 Katana　·　6 Spear　·　F toggle melee<br>7 Mace from level 15　·　Hold left click to aim spear<br>Q E X Z items　·　Tab gear　·　Esc pause</p>
+<p id="guide">WASD move　·　Hold V to sprint　·　Space jump<br>Left click fire　·　Shift toggles aim　·　R reload<br>Drag or use arrows if mouse capture is off<br>1–4 guns　·　5 Katana　·　6 Spear　·　F toggle melee<br>7 Mace from rank 30　·　Hold left click to aim spear<br>Q E X Z items　·　Tab gear　·　Esc pause</p>
 <nav id="music" aria-label="Background music on YouTube">
 <strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-9v14M12 2v20m5-16v12m4-8v4"/></svg>YouTube music</strong>
 <a href="https://www.youtube.com/watch?v=oC10iYnJlt0" target="_blank" rel="noopener noreferrer" aria-label="Open Level 2 by Juhani Junkala on YouTube in a new tab">Level 2</a>
@@ -1455,12 +1455,11 @@ const steelKit=[
 ]
 const spears=[]
 let armed=false,selectedSteel=0,impact=0
-const maceLevel=15,sniperRank=7
+const maceRank=30,sniperRank=7
 const cutRankCap=5,enemyCutDelay=.8
 const katanaDelay=()=>(.94-.10*min(cutRankCap,upgrades[6]))
 // The loadout menu after a win equips gear for the upcoming level.
-const gearLevel=()=>wave+1+(winner==='clear'?1:0)
-const maceReady=()=>OW||gearLevel()>=maceLevel
+const maceReady=()=>OW||level()>=maceRank
 const gunLocked=id=>id%4===3&&level()<sniperRank
 function checkLoadout(){
  // Early saves and restarts can have a sniper equipped in any slot.
@@ -1472,7 +1471,7 @@ function checkLoadout(){
  }
 }
 function equipSteel(id){
- if(id===2&&!maceReady()){if(mode==='play')say('Mace unlocks at level '+maceLevel);return}
+ if(id===2&&!maceReady()){if(mode==='play')say('Mace unlocks at rank '+maceRank);return}
  if(player.airHammer||player.cut||id<0||id>2)return
  cancelSpear()
  selectedSteel=id;player.steel=id;player.drawLift=1;armed=true;guard=held=false
@@ -4142,7 +4141,7 @@ function drawKit(){
   $('statline').textContent='Press '+(maceReady()?'5–7':'5 or 6')+' in combat. F switches between melee and your last gun.'
   const art=['M17 32Q46 28 72 6Q63 23 21 37ZM17 27l6 14M8 41l11-6','M6 41 55 17M14 39l-3-6M49 17l16-10 10-2-8 9-14 8Z','M15 40 47 20M19 32l5 8M38 18l9-13 17 4 5 14-12 11Z M47 5l10 29M38 18l31 5']
   steelKit.forEach(([name,color,desc],i)=>card(catalog,'#'+color.toString(16),armed&&selectedSteel===i,
-   '<i>'+(i+5)+(i===2&&!maceReady()?'　LOCKED':armed&&selectedSteel===i?'　EQUIPPED':'　MELEE')+'</i><svg viewBox="0 0 80 46"><path d="'+art[i]+'"/></svg><b>'+name+'</b><span>'+(i===2&&!maceReady()?'Unlocks at level 15.':desc)+'</span>',()=>{
+   '<i>'+(i+5)+(i===2&&!maceReady()?'　LOCKED':armed&&selectedSteel===i?'　EQUIPPED':'　MELEE')+'</i><svg viewBox="0 0 80 46"><path d="'+art[i]+'"/></svg><b>'+name+'</b><span>'+(i===2&&!maceReady()?'Unlocks at rank 30.':desc)+'</span>',()=>{
     if(player.airHammer||player.cut){$('statline').textContent='Finish your current attack before switching.';return}
     equipSteel(i);drawKit()
    },i===2&&!maceReady()))
@@ -4206,7 +4205,7 @@ function drawMenu(){
  $('summary').textContent=loss?'Level '+(wave+1)+' · '+takedowns+' of '+stage()[1]+' defeated. Retry this map with your saved upgrades.':clear?'Level '+(wave+1)+' won. Spend your skill point or save it for later. Your gear and XP carry over.':started?'Level '+(wave+1)+' · '+(stage()[1]-takedowns)+' enemies left · '+Math.ceil(player.hp)+' HP. Switch gear or resume.':'Defeat all enemies, including the Warden, to advance. Each level gets harder. '+(shuffleMaps?'Get a different random map each level.':'Keep the same map for every level.')
  if(clear&&next===5)$('summary').textContent='Level 6 · Katana enemies now patrol the rooftops. Upgrade Quick Cut to follow them.'
  if(clear&&rankAt(bankXP)<sniperRank&&level()>=sniperRank)$('summary').textContent='Rank 7 reached! All six snipers are available in the Arsenal.'
- if(clear&&next+1===maceLevel)$('summary').textContent='Mace unlocked! Press 7 in level 15 or equip it in Melee now.'
+ if(clear&&rankAt(bankXP)<maceRank&&level()>=maceRank)$('summary').textContent='Rank 30 reached! The Mace is now available in Melee.'
  $('mapControls').hidden=started&&!clear
  $('mapChoice').hidden=shuffleMaps
  $('fixedMode').setAttribute('aria-pressed',String(!shuffleMaps))
