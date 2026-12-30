@@ -252,7 +252,9 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 .localTag i{display:block;height:3px;background:linear-gradient(90deg,currentColor var(--left),#ffffff30 var(--left));margin-top:4px}
 #modeLink{display:block;border:1px solid #a8ee6244;background:linear-gradient(115deg,#1e3938,#0a1928);padding:12px 14px;margin:0 0 12px;color:#c1ff75;font:800 14px Arial;text-decoration:none;letter-spacing:.5px;border-radius:5px}
 #modeLink b{float:right;color:#ffb980}#modeLink:hover{border-color:#c1ff75}
-#roomLine{display:flex;gap:6px}#roomBox button,#roomCode{background:#162e40;color:#e2f4ff;border-radius:4px;border:1px solid #88b6c340;padding:9px 12px;font:700 13px Arial;letter-spacing:.4px}
+#squadPanel{position:absolute;left:2.4vw;top:15%;padding:10px 14px;background:#061622e0;border-left:3px solid #4ee9ac;border-radius:4px;color:#e1f6ff;font:700 12px/1.55 Arial;max-width:27vw}
+#squadTitle{display:block;letter-spacing:1.8px;color:#80ffd1}#squadState{white-space:pre-line}
+#roomLine{display:flex;gap:6px;flex-wrap:wrap}#roomBox button,#roomCode{background:#162e40;color:#e2f4ff;border-radius:4px;border:1px solid #88b6c340;padding:9px 12px;font:700 13px Arial;letter-spacing:.4px}
 #roomCode{min-width:0;flex:1;text-transform:uppercase;text-align:center;color:#c5ff7b}
 #roomBox button:hover{background:#265568}#roomNote{font:13px/1.4 Arial;color:#b2cbdb;margin:8px 0}
 #destinations:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:10px 0}#destinations button{font-size:12px;padding:8px 2px}
@@ -264,6 +266,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 </style></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
+ <div id="squadPanel" hidden><b id="squadTitle"></b><span id="squadState"></span></div>
 <div id="scope" hidden aria-hidden="true">
 <svg viewBox="-500 -500 1000 1000">
  <circle r="489" stroke="#8fabb4" stroke-width="1"/>
@@ -1187,14 +1190,19 @@ const opening=[
 ]
 const wardenHP=i=>round(1.8*(i<5?[180,274,394,542,720][i]:round(720*difficulty(i)[2]/208)))
 const enemyHP=p=>p.boss?wardenHP(wave):round(stage()[2]*2.1*(p.elite?1.25:1))
+const campaignFactor=OW?1:10
 function difficulty(i){
+ const s=baseDifficulty(i)
+ return [s[0],s[1]*campaignFactor,s[2],s[3],s[4]]
+}
+function baseDifficulty(i){
  if(i<5)return opening[i]
  const n=i-4
  // Keep enemy counts bounded while health and damage keep climbing.
  const hp=round(208+31*n+1.15*n**1.52)
  return [opening[i%5][0],min(guns.length,12+n),hp,.47+.041*n+.001*n**1.32,5+1.65*n/(n+8)]
 }
-let currentStage=opening[0],shuffleMaps=false,plannedMap=0
+let currentStage=difficulty(0),shuffleMaps=false,plannedMap=0
 function pickOtherMap(previous){
  const i=floor(Math.random()*(maps.length-1))
  return i>=previous?i+1:i
@@ -1225,7 +1233,7 @@ function spawn(team,kind){
  actors.push(p);reset(p);return p
 }
 const player=spawn(0,0)
-for(let i=0;i<guns.length;i++)spawn(1,i%4).dead=1
+for(let i=0;i<guns.length*campaignFactor;i++)spawn(1,i%4).dead=1
 function choose(i){
  if(i<0||i>3||player.airHammer||player.cut||gunLocked(weaponSlots[i]))return
  cancelSpear()
@@ -1301,6 +1309,17 @@ function steer(p,b,dt,speed){
 function effect(p,c,r=1){fx.push({x:p.x,y:(p.y||0)+.86,z:p.z,c,r,t:.42})}
 function damage(p,n,from){
  if(winner||p.dead||!hostile(p,from))return
+ if(!OW&&realm.role!=='solo'){
+  if(p===player&&shielded(player))return
+  if(p.remote)return netHit(p,n,from)
+  if(realm.role==='guest'&&p.team===1){
+   if(from===player&&realm.live){
+    netSend({t:'guard',f:0,id:p.id,amount:min(5000,n),slow:p.slow,fire:p.fire,dot:p.dot})
+    hitTime=.13
+   }
+   return
+  }
+ }
  if(OW){
   if(p===player&&shielded(player))return
   if(p.remote||p.boss&&realm.role==='guest')return netHit(p,n,from)
@@ -1308,7 +1327,7 @@ function damage(p,n,from){
  if(p.local){
   if(from!==player&&!from.remote&&(!localThreat(p)||p.target!==from.id))return
   if(from===player){hitTime=.12;if(n>=4)sound('hit')}
-  if(OW&&realm.role==='guest'){
+  if(realm.role==='guest'){
    netSend({t:'civil',id:p.id,f:0,amount:min(600,n)})
    return
   }
@@ -1328,7 +1347,15 @@ function damage(p,n,from){
  if(p.hp>0)return
  p.dead=1;p.load=p.aim=0
  if(OW)return defeatWorld(p,from)
- if(p===player){winner='lost';release();return}
+ if(p===player){
+  release()
+  if(realm.role==='solo')winner='lost'
+  else{
+   realm.back=time+6;netSend(posePacket())
+   checkSquad();say('Down · Regrouping in 6 s',2)
+  }
+  return
+ }
  if(from.local){
   takedowns++
   say('Local took down '+p.name,1.1)
@@ -1347,6 +1374,7 @@ function damage(p,n,from){
 }
 function breakProp(o,n){
  if(o.hp<=0||o.kind==='wall')return
+ if(!OW&&realm.role==='guest'){netSend({t:'cover',f:0,id:props.indexOf(o),amount:n});return}
  o.hp-=n
  if(o.hp<=0){effect(o,gold);refresh()}
 }
@@ -1383,7 +1411,7 @@ function trace(src,dir,reach,who,characters=true,aim=who?.target){
   let t=rayBox(src,dir,o.x,base+h,o.z,o.w,h,o.d,len)
   if(t<len){len=t;cover=o}
  }
- const candidates=!characters?[]:who.local?[streetTarget(aim)]:who===player?directTargets(src,reach):OW&&who.boss?[player,...realm.mates.values()]:actors
+ const candidates=!characters?[]:who.local?[streetTarget(aim)]:who===player?directTargets(src,reach):who.team===1?party():actors
  for(let o of candidates){
   if(!o||o.dead||!hostile(who,o))continue
   if(o.local&&(abs(o.x-src[0])>len+.5||abs(o.z-src[2])>len+.5||abs((o.x-src[0])*dir[2]-(o.z-src[2])*dir[0])>.54))continue
@@ -1423,6 +1451,7 @@ function useItem(j){
  if(!charges[id]){say('Out of charges · Tab to swap items');return}
  let zone=r=>list.filter(e=>dist(player,e)<r)
  if(([1,6,13].includes(id)&&!zone(id===1?18:13).length)||([5,10,12].includes(id)&&!list.length)){say('No enemies in range');return}
+ if(!OW&&realm.role==='guest'&&[1,5,12].includes(id))netSend({t:'skill',f:0,id})
  if(id===0)buffs.power=7
  if(id===1)for(let a of zone(18))a.stun=a.boss?1.75:4
  if(id===2)buffs.rapid=7
@@ -1488,7 +1517,7 @@ function swing(p,type,duration){
  p.attack=max(p.attack,duration)
 }
 function sweep(p,dir,reach,wide,base,hits){
- for(let q of p===player?directTargets():[player]){
+ for(let q of p===player?directTargets():party()){
   if(q.dead||hits.has(q))continue
   const v=sub([q.x,q.y+1.2,q.z],[p.x,p.y+1.2,p.z]),d=hypot(...v)
   if(d>reach||d>1.1&&dot(v,dir)<d*wide||!visible(p,q))continue
@@ -1539,7 +1568,7 @@ function makeSpear(p){
  let angle=user?pitch:p.tilt
  if(!user){
   // Solve the lower arc to the most recent sighting, leaving room to dodge.
-  const d=max(.1,dist(p,player)),dy=player.y-p.y-.57,v2=speed*speed
+  const victim=p.focus||player,d=max(.1,dist(p,victim)),dy=victim.y-p.y-.57,v2=speed*speed
   const disc=v2*v2-spearGravity*(spearGravity*d*d+2*dy*v2)
   if(disc>=0)angle=atan2(v2-sqrt(disc),spearGravity*d)
  }
@@ -1656,7 +1685,7 @@ function landHammer(p){
  swing(p,'smash',.49)
  effect(p,user?0xffcd58:0xff6742,radius)
  sound('hit',0,1)
- for(const q of user?directTargets():OW?[player,...realm.mates.values()]:[player]){
+ for(const q of user?directTargets():party()){
   if(q.dead||range(p,q)>radius||!visible(p,q))continue
   damage(q,power,p)
   if(q!==player&&!q.remote&&!q.dead){q.vy=max(q.vy,5);q.stun=max(q.stun,q.boss?.16:.62)}
@@ -1739,9 +1768,9 @@ function shoot(p){
  p.attack=g.delay*(user?(buffs.rapid?.5:1):(k===0||k===1?1.54:1.46)*(p.slow?2:1)*(p.boss?max(.69,.94-.02*wave):1)*(p.gear===2?.72:1))
  const yaw=p.yaw,tilt=user?pitch:p.tilt,src=originOf(p)
  const spread=user?playerSpread(p):(g.spread*(k===2?.87:.44)+max(.014,.050-wave*.005))*(p.gear===3?.60:1)
- if(user)hearShot()
+ if(user&&realm.role!=='guest')hearShot()
  if(!OW||!realm.floor)witnessFire(p)
- if(OW&&user)realm.spawn=0
+ if(user)realm.spawn=0
  let critical=false
  for(let i=0;i<g.n;i++){
   let r=sqrt(rand())*spread,a=rand()*TAU
@@ -1749,8 +1778,9 @@ function shoot(p){
   if(user&&k===2&&i===0&&(guard||sighted(p)))r=0
   let v=user?shotDirection(yaw,tilt,r,a):facing(yaw+r*cos(a),tilt+r*sin(a))
   let hit=trace(src,v,g.reach,p)
-  if(OW&&user&&!i)netSend({t:'fire',f:realm.floor,from:realm.id,end:hit.end})
-  if(user&&!OW)reportShot(src,v,hit,g.family===5&&hit.len<g.reach)
+  if(!OW&&!user&&!i&&realm.role==='host')netSend({t:'trail',id:p.id,end:hit.end})
+  if(user&&!i&&realm.links.size)netSend({t:'fire',f:realm.floor,from:realm.id,end:hit.end})
+  if(user&&!OW&&realm.role!=='guest')reportShot(src,v,hit,g.family===5&&hit.len<g.reach)
   let power=g.power*(user?(1+.2*upgrades[1]+(level()-1)*.04)*(buffs.power?1.35:1):stage()[3]*(p.boss?1.08+.2*wave/(wave+4):1)*(p.gear===0?1.3:1))*clamp(1-(hit.len-g.range)/g.range*.56,.42,1)
   if(OW&&p.boss)power*=1+.009*p.n
   if(hit.target){
@@ -1766,7 +1796,7 @@ function shoot(p){
   if(p.boss&&g.family===5&&!hit.target&&i===0&&hit.len<g.reach){
    const blast={x:hit.end[0],y:hit.end[1],z:hit.end[2]}
    effect(blast,g.color,2.6)
-   if(range(player,blast)<3&&visible(p,player))damage(player,round(power*.35),p)
+   for(const q of party())if(range(q,blast)<3&&visible(p,q))damage(q,round(power*.35),p)
   }
   if(user&&g.family===5&&hit.len<g.reach){
    let center={x:hit.end[0],y:hit.end[1]-.8,z:hit.end[2]}
@@ -1810,32 +1840,39 @@ function detour(p,e){
 }
 // Each guard patrols a loop. Only a sighting can start combat.
 const closeRange=14,squadRange=12
-function seesPlayer(p){
- if(buffs.veil||player.dead||p.stun)return false
- const d=dist(p,player)
- // Close encounters bypass the view cone, but never solid cover.
- if(d<=closeRange)return visible(p,player)
+function party(){
+ return realm.role==='solo'?[player]:[player,...realm.mates.values()]
+}
+function sightTarget(p){
+ if(p.stun)return null
+ let best=Infinity,seen=null
  const tracking=p.state==='alert',reported=time<p.reportUntil
  const sight=reported?165:(tracking?92:60)+min(40,wave*2.5)
- if(d>sight)return false
- const forward=sin(p.yaw)*(player.x-p.x)+cos(p.yaw)*(player.z-p.z)
- return forward>=d*(tracking?.12:.42)&&visible(p,player)
+ for(const q of party()){
+  if(q.dead||(q===player?buffs.veil:q.veil)||realm.role!=='solo'&&shielded(q))continue
+  const dx=q.x-p.x,dz=q.z-p.z,d=dx*dx+dz*dz
+  if(d>best||d>sight*sight)continue
+  if(d>closeRange*closeRange&&sin(p.yaw)*dx+cos(p.yaw)*dz<sqrt(d)*(tracking?.12:.42))continue
+  if(visible(p,q)){best=d;seen=q}
+ }
+ return seen
 }
+function seesPlayer(p){return !!sightTarget(p)}
 function investigate(p,point,seconds){
  p.state='search';p.focus=point;p.forget=time+seconds;p.route=null
 }
 // Untargeted noise only gives a rough location.
-function hearShot(){
- if(buffs.veil)return
+function hearShot(source=player){
+ if(source===player?buffs.veil:source.veil)return
  for(let p of active()){
-  if(p.state!=='patrol'||p.stun||dist(p,player)>14||!visible(p,player))continue
-  investigate(p,{x:round(player.x/5)*5,z:round(player.z/5)*5},3)
+  if(p.state!=='patrol'||p.stun||dist(p,source)>14||!visible(p,source))continue
+  investigate(p,{x:round(source.x/5)*5,z:round(source.z/5)*5},3)
  }
 }
 // Alert the threatened group before damage removes a defeated squadmate.
 // A near miss must actually pass the guard before the shot stops.
-function reportShot(src,dir,hit,explosive){
- if(buffs.veil)return
+function reportShot(src,dir,hit,explosive,shooter=player){
+ if(shooter===player?buffs.veil:shooter.veil)return
  const guards=active(),threatened=guards.filter(q=>{
   if(q===hit.target)return true
   let offset=sub([q.x,q.y+1.1,q.z],src),along=dot(offset,dir)
@@ -1862,7 +1899,12 @@ function travel(p,goal,dt,speed,turn){
   return
  }
  if(!p.route||dist(p,p.route)<.5||p.routeTime<=time){
-  p.route=lane(p,goal)?goal:detour(p,goal);p.routeTime=time+.55
+  // On the outer avenues, turn at a street corner before running a local search.
+  const bend={x:p.x,z:goal.z},other={x:goal.x,z:p.z}
+  p.route=lane(p,goal)?goal:
+    turn&&dist(p,bend)>3&&lane(p,bend)&&lane(bend,goal)?bend:
+    turn&&dist(p,other)>3&&lane(p,other)&&lane(other,goal)?other:detour(p,goal)
+  p.routeTime=time+(turn&&p.state==='patrol'?1.3+(p.id%27)*.045:.55)
  }
  if(turn){
   const a=atan2(p.route.x-p.x,p.route.z-p.z)-p.yaw
@@ -1870,14 +1912,14 @@ function travel(p,goal,dt,speed,turn){
  }
  steer(p,p.route,dt,speed)
 }
-// Two different charges per rival. Each pair is unique within a level.
+// Cycle the two-item kits across the larger roster.
 const enemyGear=[8,3,2,0,10,9,5,11,4,6]
 function equipEnemy(p,index){
  const n=enemyGear.length,i=(index+wave*3)%n
- p.kit=[enemyGear[i],enemyGear[(i+1+floor(index/n))%n]]
+ p.kit=[enemyGear[i],enemyGear[(i+1+floor(index/n)%(n-1))%n]]
  p.used=0;p.gear=-1;p.gearTime=0;p.gearWait=p.boss?.38:.58+index%3*.23
 }
-function useEnemyGear(p,d,dt){
+function useEnemyGear(p,d,dt,target){
  if(p.used>=2||p.gear>=0||d>60||(p.gearWait-=dt)>0)return
  const can=id=>id===6?d<=13:id===4?p.load>0||p.ammo[p.kind]<guns[p.kind].size*.55:true
  if(!can(p.kit[p.used])){
@@ -1888,13 +1930,13 @@ function useEnemyGear(p,d,dt){
  p.gearWait=p.boss?1.15:2
  p.gearTime=[0,2,3,8,9].includes(id)?3.5:1.1
  if(id===4||id===9){p.load=0;p.ammo[p.kind]=guns[p.kind].size}
- if(id===5)player.slow=max(player.slow,1.6)
+ if(id===5)target.slow=max(target.slow,1.6)
  if(id===10||id===6){
-  if(id===10)arc(p,player,0xc9a3ff)
-  damage(player,round((id===10?23:44)*stage()[3]),p)
+  if(id===10)arc(p,target,0xc9a3ff)
+  damage(target,round((id===10?23:44)*stage()[3]),p)
  }
  if(id===11){
-  const a=atan2(player.x-p.x,player.z-p.z)+(p.id%2?1:-1)*PI/2
+  const a=atan2(target.x-p.x,target.z-p.z)+(p.id%2?1:-1)*PI/2
   for(let j=0;j<12;j++)move(p,.22*sin(a),.22*cos(a))
  }
  effect(p,guns[p.kind].color,id===6?4:1.4)
@@ -2066,7 +2108,8 @@ function ai(p,dt){
  if(p.boss&&p.hp<p.max*.5&&!p.phase){
   p.phase=1;effect(p,gold,4);say('Warden enraged · Faster bursts',1.8)
  }
- if(!seesPlayer(p)){
+ const target=sightTarget(p)
+ if(!target){
   if(p.state==='alert')investigate(p,p.focus,max(4.5,p.reportUntil-time))
   if(p.state==='search'&&time>=p.forget){
    p.state='patrol';p.focus=p.route=null
@@ -2094,18 +2137,18 @@ function ai(p,dt){
   return
  }
  if(p.state!=='alert'){
-  p.delay=time<p.reportUntil ? .09 : dist(p,player)<=closeRange ? .28 : max(.34,.63-.045*wave)
+  p.delay=time<p.reportUntil ? .09 : dist(p,target)<=closeRange ? .28 : max(.34,.63-.045*wave)
   p.route=null
  }
  p.state='alert'
  // Copy the sighting so a guard cannot follow the player behind cover.
- const e=p.focus={x:player.x,y:player.y,z:player.z}
+ const e=p.focus={x:target.x,y:target.y,z:target.z}
  let d=range(p,e),angle=atan2(e.x-p.x,e.z-p.z)
  if(p.delay<=0){
   if(!p.boss&&p.steel===0&&p.hp<=p.max*.3&&time>=p.retreatAt&&startVault(p,e,'escape'))return
   if((p.boss||p.steel===0)&&time>=p.travelAt&&highTarget(p,e)&&startVault(p,e,'pursuit'))return
   if(p.boss)wardenGun(p,d,e)
-  useEnemyGear(p,d,dt)
+  useEnemyGear(p,d,dt,target)
  }
  if(meleeAI(p,d,angle,e,dt))return
  const k=p.kind%4
@@ -2127,53 +2170,51 @@ function ai(p,dt){
  }
 }
 function deployEnemies(){
- if(spawned>=stage()[1])return
- // Sample the patrol paths between waypoints so even a full roster fits.
- const sites=[]
+ const total=stage()[1]
+ if(spawned>=total)return
+ // Space units along all avenues, not just at the old patrol waypoints.
+ const sites=[],placed=active()
+ function site(x,z,next){
+  const q={x,z,y:altitude(x,z),next}
+  if(blocked(x,z,q.y,.7)||!safeStartSite(q))return
+  if(next===undefined){
+   let best=Infinity
+   for(let i=0;i<patrol.length;i++){
+    const d=(patrol[i].x-x)**2+(patrol[i].z-z)**2
+    if(d<best){best=d;q.next=i}
+   }
+  }
+  q.clearance=36*36;sites.push(q)
+ }
  for(let i=0;i<patrol.length;i++){
-  const next=(i+1)%patrol.length,a=patrol[i],b=patrol[next]
-  const steps=Math.ceil(dist(a,b)/14)
-  for(let j=0;j<steps;j++){
-   const x=blend(a.x,b.x,j/steps),z=blend(a.z,b.z,j/steps)
-   const q={x,z,y:altitude(x,z),next}
-   if(!blocked(x,z,q.y,.65)&&safeStartSite(q))sites.push(q)
-  }
+  const next=(i+1)%patrol.length,a=patrol[i],b=patrol[next],steps=Math.ceil(dist(a,b)/10)
+  for(let j=0;j<steps;j++)site(blend(a.x,b.x,j/steps),blend(a.z,b.z,j/steps),next)
  }
- const placed=active()
- // Assign the long-range chassis to rooftop patrols first. Reserve the Warden's gun.
- const last=stage()[1]-1,chief=(wave%6)*4
- const lineup=Array.from({length:guns.length},(_,j)=>(chief+5*(last-j+guns.length))%guns.length).filter(id=>id!==chief)
- const order=Array.from({length:last},(_,i)=>i)
- const airborne=i=>wave>=5&&(i+wave)%3===0
- order.sort((a,b)=>Number(airborne(b))-Number(airborne(a)))
- const arsenal=[]
- for(const i of order){
-  const n=airborne(i)?lineup.findIndex(id=>id%4===3||id%4===0):0
-  arsenal[i]=lineup.splice(max(0,n),1)[0]
+ for(let lane=-180;lane<=180;lane+=60)for(let t=-182;t<=182;t+=10){
+  site(lane,t);site(t,lane)
  }
- arsenal[last]=chief
- while(spawned<stage()[1]){
-  let best=-1,spot
-  const start=spawned===0?0:(spawned*17+wave*7+mapId*11)%sites.length
-  for(let j=0;j<sites.length;j++){
-   const q=sites[(start+j)%sites.length]
-   let score=min(28,dist(q,player))
-   for(const a of placed)score=min(score,dist(a,q))
-   if(score>best){best=score;spot=q}
-   if(best>=28)break
-  }
-  const p=actors[spawned+1]
-  deployEnemy(p,spawned,spot,arsenal[spawned]);spawned++
+ function reserve(p){
+  for(const s of sites)s.clearance=min(s.clearance,(s.x-p.x)**2+(s.z-p.z)**2)
+ }
+ for(const p of placed)reserve(p)
+ const chief=wave%6*4,alreadyChief=actors.slice(1,spawned+1).some(p=>p.boss)
+ while(spawned<total){
+  const i=spawned,leader=i===total-1&&!alreadyChief
+  let spot=sites[(i*17+wave*7+mapId*11)%sites.length]
+  for(const s of sites)if(s.clearance>spot.clearance)spot=s
+  const rooftop=!leader&&wave>=5&&(i+wave)%3===0
+  const gun=leader?chief:rooftop?4*(floor(i/3)%6)+(i%2?3:0):(chief+i*5+1)%guns.length
+  const p=actors[i+1]
+  deployEnemy(p,i,spot,gun,leader);spawned++
   if(roofOnly(p))placeOnRoof(p,placed)
-  placed.push(p)
+  reserve(p);placed.push(p)
  }
 }
-function deployEnemy(p,index,spot,gun){
- const boss=index===stage()[1]-1
+function deployEnemy(p,index,spot,gun,boss){
  const elite=wave>=3&&index%4===2&&!boss
  p.startX=spot.x;p.startZ=spot.z
  p.kind=gun
- reset(p);p.boss=boss;p.elite=elite;p.state='patrol'
+ reset(p);p.idleAI=0;p.goal=null;p.boss=boss;p.elite=elite;p.state='patrol'
  equipEnemy(p,index)
  p.next=spot.next
  p.yaw=atan2(patrol[p.next].x-p.x,patrol[p.next].z-p.z)
@@ -2185,6 +2226,7 @@ function deployEnemy(p,index,spot,gun){
  p.delay=0
 }
 function roundReset(){
+ if(realm.role==='host'){realm.seq++;realm.mates.clear();realm.spawn=time+3}
  currentStage=difficulty(wave)
  changeWorld(plannedMap)
  battleAge=combo=notice=hitTime=flash=hurtTimer=settle=0;winner=null;drops.length=0
@@ -2286,7 +2328,7 @@ function runFrom(c,p){
  c.dir=atan2(c.x-p.x,c.z-p.z)+(c.id%3-1)*.24
 }
 function witnessFire(shooter){
- if(OW&&realm.role==='guest'||shooter===player&&buffs.veil)return
+ if(realm.role==='guest'||shooter===player&&buffs.veil)return
  let responders=residents.filter(c=>c.target===shooter.id&&(c.state==='ready'||fighting(c))).length
  for(const c of residents){
   if(c.dead||c.state!=='walk'||(c.x-shooter.x)**2+(c.z-shooter.z)**2>1444||range(c,shooter)>38||!visible(c,shooter))continue
@@ -2479,7 +2521,7 @@ function hurtWalker(c,n,yaw){
  if(!c.hp){
   c.dead=1;c.downAt=time;c.yaw=yaw;c.stride=c.wind=c.recoil=0;c.state='walk';c.target=-1
  }else c.recoil=.25
- if(OW&&realm.role==='host'&&(n>=1||c.dead))
+ if(realm.role==='host'&&(n>=1||c.dead))
   netSend({t:'injury',f:0,id:c.id,h:c.hp,x:c.x,z:c.z,yaw:c.yaw,v:c.vy,dx:c.bumpX||0,dz:c.bumpZ||0})
 }
 function tumble(c,dt){
@@ -2492,7 +2534,7 @@ function tumble(c,dt){
  if(c.vy||c.y>altitude(c.x,c.z)+.04)fall(c,dt)
 }
 function streetLife(dt){
- if(OW&&realm.role==='guest')return animateStreet(dt)
+ if(realm.role==='guest')return animateStreet(dt)
  for(let i=streetShots.length-1;i>=0;i--){
   const s=streetShots[i],hit=flySpear(s,dt)
   if(hit||s.age>2.2){
@@ -2558,6 +2600,7 @@ function step(dt){
  battleAge+=dt;time+=dt;notice-=dt;flash=max(0,flash-2*dt);hitTime-=dt
  if(winner){finishRound();return}
  if(OW)worldUpdate(dt)
+ else if(realm.role!=='solo'&&!squadStep(dt))return
  for(let key of Object.keys(buffs))buffs[key]=max(0,buffs[key]-dt)
  itemWait=max(0,itemWait-dt);impact=max(0,impact-dt)
  for(let i=drops.length-1;i>=0;i--){
@@ -2584,7 +2627,7 @@ function step(dt){
  for(let p of actors){
   if(winner)break
   if(p.dead)continue
-  if(OW&&(realm.role==='guest'&&p.boss||p===player&&mode!=='play'))continue
+  if(realm.role==='guest'&&p!==player||OW&&p===player&&mode!=='play')continue
   if(p!==player&&p.gear>=0&&(p.gearTime-=dt)<=0)p.gear=-1
   for(let i=0;i<3;i++)p.steelWait[i]=max(0,p.steelWait[i]-dt)
   for(let key of ['swing','leapWait','tossWait','returnTime','attack','think','kick','swap','delay','slow','stun','fire'])p[key]=max(0,p[key]-dt*(key==='kick'?7.6:1))
@@ -2620,7 +2663,12 @@ function step(dt){
    p.vz+=((cos(p.yaw)*f-sin(p.yaw)*a)*v-p.vz)*response
    if(!p.cut)move(p,p.vx*dt,p.vz*dt);p.walk=min(1,hypot(p.vx,p.vz)/9)
    if(held&&!armed)shoot(p)
-  }else if(OW)worldAI(p,dt);else ai(p,dt)
+  }else if(OW)worldAI(p,dt);
+  else if(!p.boss&&p.state==='patrol'&&!p.cut&&!p.airHammer&&!p.vault&&!p.vy&&party().every(q=>q.dead||dist(p,q)>110)){
+   p.idleAI=(p.idleAI||0)+dt
+   if(p.idleAI>=.09+(p.id%8)*.008){ai(p,min(.15,p.idleAI));p.idleAI=0}
+   else p.walk=p.stride
+  }else{p.idleAI=0;ai(p,dt)}
   if(p.cut)aerialCut(p,dt)
   const fallSpeed=p.vy
   fall(p,dt)
@@ -2635,6 +2683,8 @@ function step(dt){
 }
 function finishRound(){
  if(mode!=='play')return
+ if(winner==='clear'&&player.dead)regroup()
+ if(!OW&&realm.role==='host')syncCampaign()
  render(time)
  if(winner==='lost'){openMenu(true);return}
  skillPoints++
@@ -3794,6 +3844,7 @@ function drawResidents(t){
  }
 }
 function models(t){
+ if(!OW)for(const q of realm.mates.values())if(!q.dead)trooper(q,t)
  if(OW){
   if(!realm.floor)drawMotors()
   for(const q of realm.mates.values())if(!q.dead&&!fleet.some(c=>c.owner===q.seat))trooper(q,t)
@@ -3844,7 +3895,8 @@ function models(t){
   if(D<8||dot(v,fw)>D*.24){
    const forward=dot(v,fw)
    if(abs(dot(v,rt))*lens>forward*aspect+2.4*lens||abs(dot(v,up))*lens>forward+2.4*lens)continue
-   if(D<34||sighted(player)&&D<94)trooper(p,t)
+   if(!OW&&D>32&&behindTower(v[0],v[1],v[2],D))continue
+    if(D<34||sighted(player)&&D<94)trooper(p,t)
    else{
     // Simplified silhouettes at the far end of the valley.
     group(p.x,p.y,p.z,p.yaw,0,0,()=>{
@@ -4101,7 +4153,7 @@ function hud(){
  $('ammoState').textContent=p.load?'RELOADING　'+(p.load/(1+upgrades[2]*.2)).toFixed(1)+' s':g.label.toUpperCase()
  $('fill').style.width=100*(p.load?1-p.load/g.load:p.ammo[k]/g.size)+'%'
  }
- if(OW)frontierHud()
+ if(OW)frontierHud();else if(realm.role!=='solo')squadHud()
  drawSight(p,g)
  if(notice<=0)$('notice').textContent=''
  const danger=enemies.find(e=>e.airHammer&&dist(e.airHammer,p)<e.airHammer.radius+.75)
@@ -4216,7 +4268,7 @@ function drawMenu(){
  $('resume').textContent=loss?'RETRY LEVEL '+(wave+1)+'　›':!started||clear?'START LEVEL '+(next+1)+'　›':'RESUME LEVEL '+(wave+1)+'　›'
  $('newRun').hidden=!started
  $('resetConfirm').hidden=true
- drawKit()
+ squadMenu();drawKit()
 }
 function openMenu(end=false){
  if(ride){ride.speed=0;motor(false)}
@@ -4230,8 +4282,10 @@ function openMenu(end=false){
 function locked(){return (document.pointerLockElement||document.webkitPointerLockElement)===canvas}
 function enterRound(unlocked){
  if(mode!=='locking')return
- if(!OW&&(!started||winner))advance()
- free=unlocked;mode='play';started=true;if(ride)motor(true);document.body.classList.add('playing')
+ if(!OW&&realm.role!=='guest'&&(!started||winner))advance()
+ free=unlocked;mode='play';started=true;
+ if(!OW&&realm.role!=='solo'){realm.joined=true;heartbeat()}
+ if(ride)motor(true);document.body.classList.add('playing')
  saveRun()
  if(OW)say('G · Drive or exit　 M · Map　 E · Gate or lift　 Tab · Gear',3)
  else if(armed)say(steelKit[selectedSteel][2],3.8)
@@ -4259,7 +4313,7 @@ function captureMouse(){
 }
 const guideHTML=$('guide').innerHTML
 function start(){
- if(OW&&realm.role==='guest'&&!realm.ready)return
+ if(realm.role==='guest'&&(!realm.ready||!OW&&!realm.live))return
  if(mode==='play'||mode==='locking'||mode==='celebrate')return
  try{context??=new AudioContext();context.resume()}catch{}
  release();mode='locking';$('guide').innerHTML=guideHTML;$('menu').hidden=true;$('hud').hidden=false;free=true
@@ -4282,7 +4336,7 @@ addEventListener('keydown',e=>{
  if(k==='Tab'&&mode!=='end'&&mode!=='ready')return mode==='pause'?start():openMenu()
  if(k==='Enter'&&mode!=='play'&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='A')return start()
  if(k==='Escape'&&mode==='play')return openMenu()
- if(mode!=='play'||player.dead)return
+ if(mode!=='play'||player.dead||!OW&&realm.role==='guest'&&!realm.live)return
  if(OW&&k==='KeyM'){realm.big=!realm.big;$('atlasBox').classList.toggle('big',realm.big);worldAtlas();return}
  if(OW&&k==='KeyG'&&!realm.floor)return toggleCar()
  if(ride)return
@@ -4310,7 +4364,7 @@ canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
  if(mode==='ready')return start()
  if(mode!=='play')return
- if(ride||player.dead)return
+ if(ride||player.dead||!OW&&realm.role==='guest'&&!realm.live)return
  if(e.button!==0)return
  if(armed){
   if(selectedSteel===1){
@@ -4353,9 +4407,9 @@ function snapshot(){
    // DOM nodes and pathfinding history are not part of the simulation.
    const {tag,route,cut,...state}=p
    return {...state,route:route?{x:route.x,z:route.z}:null,
-    cut:cut?{...cut,hits:Array.from(cut.hits,q=>q.id)}:null}
+    cut:cut?{...cut,hits:Array.from(cut.hits,q=>q.id).filter(id=>id<actors.length+residents.length)}:null}
   }),
-  residents,streetShots:streetShots.map(s=>({...s,p:s.p.id})),
+  residents:residents.map(c=>c.target>=actors.length?{...c,target:-1,state:'walk',wind:0}:c),streetShots:streetShots.filter(s=>s.aim<actors.length).map(s=>({...s,p:s.p.id})),
   spears:spears.map(s=>({...s,p:s.p.id}))
  })
 }
@@ -4365,7 +4419,7 @@ function staleSave(){
 }
 function saveRun(){
  if(OW){saveAt=performance.now()+4000;worldSave();return}
- if(!started||loadingRun||staleRun||mode==='locking'||(mode==='play'&&winner))return
+ if(realm.role==='guest'||player.dead&&!winner||!started||loadingRun||staleRun||mode==='locking'||(mode==='play'&&winner))return
  saveAt=performance.now()+5000
  try{
   // A previously paused tab must never overwrite a newer checkpoint or reset.
@@ -4406,7 +4460,7 @@ function validRun(s){
     !Array.isArray(s.drops)||!s.drops.every(point)||s.turret&&!point(s.turret)||
     !Array.isArray(s.spears)||!s.spears.every(v=>index(v.p,actors.length)&&vec(v.pos)&&vec(v.dir)&&Number.isFinite(v.speed)&&Number.isFinite(v.age)))return false
  // Older runs stored the player and five reusable enemy slots.
- if(!Array.isArray(s.fighters)||![6,actors.length].includes(s.fighters.length))return false
+ if(!Array.isArray(s.fighters)||![6,25,actors.length].includes(s.fighters.length))return false
  if(!list(s.fighters,s.fighters.length,(p,i)=>
     point(p)&&p.id===i&&p.team===actors[i].team&&index(p.kind,guns.length)&&index(p.steel,3)&&
     [p.hp,p.y,p.vy,p.yaw].every(Number.isFinite)&&list(p.ammo,guns.length)&&list(p.steelWait,3,Number.isFinite)&&
@@ -4430,6 +4484,18 @@ function migrateXP(points){
  const rank=1+floor(points/150)
  return rankFloor(rank)+round((points%150)*rankCost(rank)/150)
 }
+function expandLegacyRoster(s){
+ const old=s.fighters?.length
+ if(old!==6&&old!==25)return
+ const rebase=id=>id>=old?id+actors.length-old:id
+ for(const c of s.residents||[])c.id=rebase(c.id)
+ for(const b of s.streetShots||[])b.p=rebase(b.p)
+ for(const p of s.fighters){
+  if(p.cut)p.cut.hits=p.cut.hits.map(rebase)
+  if(p.rustFrom>=old)p.rustFrom=rebase(p.rustFrom)
+ }
+ if(s.winner==='clear'&&s.takedowns===baseDifficulty(s.wave)[1])s.spawned=s.takedowns=difficulty(s.wave)[1]
+}
 function loadRun(){
  try{savedRaw=localStorage.getItem(runKey)}
  catch{saveNote('Browser storage unavailable. Progress may not be saved.',true);return false}
@@ -4450,6 +4516,7 @@ function loadRun(){
    if(s.upgrades.length===6)s.upgrades.push(0)
    s.version=2
   }
+  expandLegacyRoster(s)
   if(!validRun(s))throw Error('Invalid run')
   if(!s.rankCurve){
    const earned=s.xp-s.bankXP
@@ -4541,7 +4608,7 @@ function parkRun(){
 }
 addEventListener('pagehide',parkRun)
 addEventListener('storage',e=>{
- if(OW)return
+ if(OW||realm.role==='guest')return
  if(e.key!==runKey&&e.key!==null)return
  if(e.newValue!==savedRaw)staleSave()
 })
@@ -5082,6 +5149,10 @@ function worldUpdate(dt){
  sunClock()
  if(realm.floor)doorStep(dt);else refreshRoad()
  if(player.dead&&time>=realm.back)worldSpawn()
+ movePeers(dt)
+ if(!realm.floor&&mapId!==district(player.x,player.z))districtNow()
+}
+function movePeers(dt){
  for(const q of realm.mates.values()){
   const k=1-Math.exp(-dt*19),d=dist(q,q.goal)
   q.x+=k*(q.goal.x-q.x);q.z+=k*(q.goal.z-q.z);q.y+=k*(q.goal.y-q.y)
@@ -5094,7 +5165,6 @@ function worldUpdate(dt){
   a.walk=min(1,d*3.5);animatePose(a,dt,a.vy);a.step+=dt*9.6*a.stride
   a.swing=max(0,a.swing-dt)
  }
- if(!realm.floor&&mapId!==district(player.x,player.z))districtNow()
 }
 
 // Listen server. Only the room owner runs Warden AI and changes the floor.
@@ -5102,13 +5172,177 @@ function worldUpdate(dt){
 const seatNames=['Jade','River','Ember','Orchid'],seatPaint=[0x4ee9ac,0x5ec2ff,0xff8958,0xd38aff]
 const netOK=(x,a,b)=>Number.isFinite(x)&&x>=a&&x<=b
 const goodSeat=n=>Number.isInteger(n)&&n>=0&&n<4
+// Campaign co-op. The host owns the roster, level transitions and checkpoint.
+// Joining borrows the local loadout without writing over the guest's solo run.
+function squadMenu(){
+ const guest=realm.role==='guest',solo=realm.role==='solo'
+ $('roomBox').hidden=false;$('destinations').hidden=true
+ $('roomHost').hidden=$('roomJoin').hidden=!solo
+ $('roomExit').hidden=solo;$('roomCode').readOnly=!solo
+ $('roomHost').textContent='Host co-op'
+ $('roomCode').placeholder='Room code'
+ if(!realm.message)$('roomNote').textContent='Campaign · Solo or 2–4 player co-op. Share the host code to team up.'
+ $('resume').disabled=guest&&(!realm.ready||!realm.live)
+ if(solo)return
+ $('newRun').hidden=true
+ $('kicker').textContent='CAMPAIGN　 /　 CO-OP　 ·　 '+(1+(guest?realm.mates.size:realm.links.size))+' OF 4'
+ if(guest){
+  $('mapControls').hidden=true
+  $('heading').innerHTML='CO<span>-OP</span>'
+  $('saveNote').textContent='Guest XP lasts for this session · Solo save unchanged'
+  $('summary').textContent='Play together on the host’s map. Respawn in 6 seconds if a teammate survives. Host controls the next level.'
+  $('resume').textContent=!realm.ready?'NOT CONNECTED':!realm.live?'WAITING FOR HOST':realm.joined?'RESUME CO-OP':'JOIN LEVEL '+(wave+1)+'　›'
+ }else $('saveNote').textContent='Host checkpoint · Keep this tab active. Pausing stops the squad.'
+}
+function squadHud(){
+ let names=[]
+ for(let id=0;id<4;id++){
+  const q=realm.mates.get(id),tag=$('rival'+id)
+  if(!q){tag.hidden=true;continue}
+  names.push(q.name+' '+(!q.joined?'LOBBY':q.dead?'DOWN':Math.ceil(q.hp)+' HP'))
+  tag.hidden=!!q.dead||!visible(player,q)
+  if(!tag.hidden){place(tag,q,q.y+2.36,false);tag.textContent=q.name+' · '+Math.ceil(q.hp)+' HP'}
+ }
+ const waiting=realm.role==='guest'&&!realm.live
+ $('squadPanel').hidden=false
+ $('squadTitle').textContent=seatNames[realm.id].toUpperCase()+'  /  '+realm.code
+ $('squadState').textContent=waiting?'Host paused':player.dead?'Respawn · '+max(0,realm.back-time).toFixed(1)+'s':names.join('  ·  ')||'Waiting for teammates'
+}
+function regroup(){
+ // Stagger squad spawns along the sheltered avenue and avoid walls.
+ const offsets=[0,3,-3,6,-6,9,-9]
+ for(let i=0;i<offsets.length;i++){
+  const x=entry.x+offsets[(i+realm.id)%offsets.length]
+  if(!blocked(x,entry.z)){player.startX=x;player.startZ=entry.z;break}
+ }
+ reset(player);player.yaw=entry.yaw;pitch=.1
+ player.kind=weaponSlots[slot];player.steel=selectedSteel;player.hp=player.max=hpMax()
+ buffs={};turret=null;realm.spawn=time+3;realm.back=0;release();flash=impact=settle=0
+}
+function checkSquad(){
+ if(OW||realm.role!=='host'||winner||!player.dead)return
+ if(![...realm.mates.values()].some(q=>q.joined&&!q.dead))winner='lost'
+}
+function squadStep(dt){
+ if(realm.role==='guest'&&!realm.live){time-=dt;battleAge-=dt;release();return false}
+ checkSquad()
+ if(winner)return false
+ if(player.dead&&time>=realm.back){regroup();netSend(posePacket())}
+ movePeers(dt)
+ if(realm.role==='guest'){
+  for(const p of actors){
+   if(p.dead||p===player||!p.goal)continue
+   const k=1-Math.exp(-dt*19),d=dist(p,p.goal)
+   p.x+=k*(p.goal.x-p.x);p.y+=k*(p.goal.y-p.y);p.z+=k*(p.goal.z-p.z)
+   p.walk=min(1,d*3);animatePose(p,dt,p.vy);p.step+=dt*9.6*p.stride
+   p.swing=max(0,p.swing-dt);p.kick=max(0,p.kick-dt*6)
+  }
+ }
+ return true
+}
+function syncCampaign(){
+ if(!realm.links.size)return
+ const playing=mode==='play'&&!winner
+ // Full enemy state every 0.64s. Send nearby enemies on each intermediate tick.
+ realm.frame=((realm.frame||0)+1)%8
+ const live=active(),hp=actors.slice(1,spawned+1).map(p=>p.dead?0:Math.ceil(p.hp))
+ const rows=live.map(p=>{
+  const h=p.airHammer
+  const r=[p.id,round(p.x*32),round(p.y*32),round(p.z*32),round(atan2(sin(p.yaw),cos(p.yaw))*100),
+   p.kind,p.boss?2:p.elite?1:0,p.steel,p.state==='alert'?2:p.state==='search'?1:0,round(p.tilt*100),round(p.vy*10),round(p.kick*10),round(p.swing*100),p.gear,round(p.stun*10)]
+  if(h)r.push(round(h.x*32),round(h.z*32),round(h.age*100),h.count)
+  return r
+ })
+ const packet={t:'round',seq:realm.seq,w:wave,map:mapId,next:plannedMap,live:playing,end:winner,hp,
+   cover:props.map(o=>round(o.hp)),score:xp,seats:[0,...realm.links.keys()]}
+ for(const [id,link] of realm.links){
+  if(!link.open)continue
+  const q=realm.mates.get(id)
+  if(link.dataChannel?.bufferedAmount>180000&&playing)continue
+  const full=!q||!realm.frame||link.lastRound!==realm.seq||!playing
+  if(!playing&&link.lastRound===realm.seq&&link.lastEnd===winner&&link.lastLive===false&&link.lastMap===mapId&&realm.frame)continue
+  const actors=full?rows:rows.filter((r,i)=>live[i].boss||dist(live[i],q)<122)
+  try{link.send({...packet,actors});link.lastRound=realm.seq;link.lastEnd=winner;link.lastLive=playing;link.lastMap=mapId}catch{}
+ }
+}
+function readCampaign(m){
+ if(!Number.isSafeInteger(m.seq)||m.seq<realm.seq||!Number.isSafeInteger(m.w)||m.w<0||!Number.isInteger(m.map)||!maps[m.map]||
+    !Array.isArray(m.actors)||!Array.isArray(m.seats)||!Array.isArray(m.hp)||m.hp.length!==difficulty(m.w)[1]||
+    !m.hp.every(h=>Number.isFinite(h)&&h>=0)||!Array.isArray(m.cover)||![null,'lost','clear'].includes(m.end)||
+    !Number.isSafeInteger(m.score)||m.score<0)return
+ const fresh=realm.seq!==m.seq||mapId!==m.map||wave!==m.w,wasLive=realm.live
+ if(fresh){
+  realm.seq=m.seq;realm.joined=false;realm.mates.clear()
+  wave=m.w;plannedMap=m.map;bankXP=xp;realm.teamXP=m.score
+  roundReset();regroup();started=true
+  for(const c of residents){c.dead=1;c.downAt=-5}
+  for(const p of actors.slice(1))p.dead=1
+  if(mode==='celebrate'){$('winPopup').hidden=true;openMenu(true)}
+ }
+ realm.live=!!m.live&&!m.end
+ if(!realm.live)release()
+ if(fresh&&mode==='play')realm.joined=true
+ for(const id of realm.mates.keys())if(!m.seats.includes(id))realm.mates.delete(id)
+ if(realm.joined&&m.score>realm.teamXP){
+  const add=m.score-realm.teamXP;xp+=add;player.max=hpMax();say('Squad · +'+add+' XP',1)
+ }
+ realm.teamXP=m.score
+ if(m.cover.length===props.length){
+  let changed=false
+  props.forEach((o,i)=>{if(Number.isFinite(m.cover[i])){changed||=(o.hp>0)!==(m.cover[i]>0);o.hp=m.cover[i]}})
+  if(changed)refresh()
+ }
+ takedowns=0
+ for(let i=0;i<m.hp.length;i++){
+  const p=actors[i+1];p.hp=m.hp[i]
+  if(!p.hp){p.dead=1;takedowns++}
+ }
+ for(const r of m.actors){
+  if(!Array.isArray(r)||![15,19].includes(r.length)||!r.every(Number.isFinite))continue
+  const [i,x,y,z,a,g,b,s,state,tilt,vy,kick,swing,gear,stun,hx,hz,age,count]=r,p=actors[i]
+  if(!Number.isInteger(i)||!i||i>spawned||!p?.hp||!Number.isInteger(g)||!guns[g]||![0,1,2].includes(s)||!Number.isInteger(gear)||gear!==-1&&!items[gear])continue
+  p.goal={x:x/32,y:y/32,z:z/32}
+  if(p.dead||dist(p,p.goal)>13)Object.assign(p,p.goal)
+  p.dead=0;p.kind=g;p.boss=b===2;p.elite=b===1;p.max=enemyHP(p);p.steel=s
+  p.name=p.boss?'WARDEN':(p.elite?'Elite ':roles[g%4]+' ')+i
+  p.state=state===2?'alert':state===1?'search':'patrol';p.yaw=a/100;p.tilt=tilt/100;p.vy=vy/10;p.kick=kick/10
+  p.gear=gear;p.stun=stun/10;p.swing=swing/100;p.swingMax=max(.5,p.swing)
+  p.airHammer=r.length===19?{x:hx/32,z:hz/32,age:age/100,count,radius:p.boss?5.6:4.2}:null
+ }
+ if(m.end&&!winner){
+  winner=m.end
+  if(realm.joined&&mode==='play')finishRound()
+  else if(mode!=='celebrate')drawMenu()
+ }
+ if((fresh||wasLive!==realm.live)&&mode!=='play'&&mode!=='celebrate')drawMenu()
+}
+function squadAction(m,q){
+ if(!q||q.dead||winner||mode!=='play')return
+ if(m.t==='guard'&&Number.isInteger(m.id)&&netOK(m.id,1,spawned)&&netOK(m.amount,.001,5000)){
+  const p=actors[m.id]
+  if(p.dead)return
+  // Guest projectiles, area attacks, burn and deployables all go through host damage.
+  if(netOK(m.slow,0,9))p.slow=max(p.slow,m.slow)
+  if(netOK(m.fire,0,3)&&netOK(m.dot,0,400)){p.fire=max(p.fire,m.fire);p.dot=max(p.dot,m.dot)}
+  damage(p,m.amount,q)
+  if(!p.dead&&p.state!=='alert')investigate(p,{x:q.x,y:q.y,z:q.z},5)
+ }else if(m.t==='cover'&&Number.isInteger(m.id)&&props[m.id]&&netOK(m.amount,0,5000))breakProp(props[m.id],m.amount)
+ else if(m.t==='skill'){
+  for(const p of active()){
+   if(m.id===1&&dist(p,q)<18)p.stun=p.boss?1.75:4
+   if(m.id===5)p.slow=9
+   if(m.id===12)p.stun=3
+  }
+ }
+}
+
 function netStatus(s){
  realm.message=s;$('roomNote').textContent=s
- $('kicker').textContent='OPEN WORLD　 /　 PvP　 ·　 '+(realm.links.size?(realm.role==='host'?1+realm.links.size:max(2,realm.mates.size+1)):1)+' OF 4'
+ $('kicker').textContent=(OW?'OPEN WORLD　 /　 PvP　 ·　 ':'CAMPAIGN　 /　 CO-OP　 ·　 ')+(realm.links.size?(realm.role==='host'?1+realm.links.size:max(2,realm.mates.size+1)):1)+' OF 4'
  if(mode==='play')say(s,2.3)
 }
 function posePacket(){
- return {t:'pose',seat:realm.id,f:realm.floor,x:player.x,y:player.y,z:player.z,yaw:player.yaw,
+ return {t:'pose',seat:realm.id,seq:realm.seq,joined:OW||!!realm.joined,veil:!!buffs.veil,f:realm.floor,x:player.x,y:player.y,z:player.z,yaw:player.yaw,
   car:ride?.id??-1,v:ride?.speed??0,gun:player.kind,hp:player.hp,max:player.max,shield:shielded(player),blade:armed?player.steel:-1}
 }
 function readPose(m,seat){
@@ -5126,17 +5360,18 @@ function readPose(m,seat){
   if(c&&c.owner===seat){c.x=m.x;c.z=m.z;c.yaw=m.yaw;c.speed=m.v;c.moved=true}
  }
  q.goal={x:m.x,y:m.y,z:m.z};q.yaw=m.yaw;q.kind=m.gun;q.hp=m.hp;q.max=m.max
- q.dead=+!q.hp;q.shield=!!m.shield;q.blade=[0,1,2].includes(m.blade)?m.blade:-1
+ q.joined=OW||!!m.joined;q.veil=!!m.veil;q.dead=+(!q.hp||!q.joined);q.shield=!!m.shield;q.blade=[0,1,2].includes(m.blade)?m.blade:-1
 }
 function netSend(m,except=-1){
  if(realm.role==='solo')return
+ if(!OW)m={...m,seq:realm.seq}
  for(const [seat,c] of realm.links)if(seat!==except&&c.open)try{c.send(m)}catch{}
 }
 // Only stream the streets in view range. The host owns movement, HP and collisions.
 const crowdStates=['walk','flee','ready','fight']
 const guestActor=seat=>actors.length+crowdSize+seat
 function streetTarget(id){
- return actors[id]||(OW?realm.mates.get(id-guestActor(0)):undefined)
+ return actors[id]||realm.mates.get(id-guestActor(0))
 }
 function sendStreet(link,q){
  if(!link?.open||realm.floor)return
@@ -5191,6 +5426,7 @@ function animateStreet(dt){
 }
 function syncWorld(){
  if(realm.role!=='host')return
+ if(!OW)return syncCampaign()
  netSend({t:'world',hx:player.x,hz:player.z,clock:realm.clock,f:realm.floor,seq:realm.seq,hp:realm.hp,
   cars:fleet.filter(c=>c.owner>=0||c.moved).map(c=>[c.id,c.owner,c.x,c.z,c.yaw,c.speed]),
   actors:active().map(a=>[a.id,a.x,a.z,a.yaw,a.kind,a.kick,a.y,a.vy,a.tilt,a.swing,a.swingMax||1,
@@ -5215,13 +5451,22 @@ function receive(m,seat){
  if(!host&&m.t==='welcome'&&goodSeat(m.seat)){
   realm.id=m.seat;realm.ready=true;realm.seq=-1
   for(const c of residents){c.dead=1;c.downAt=-5;c.net=null}
-  netStatus('Connected · '+seatNames[m.seat]+' · PvP on');drawMenu();return
+  realm.joined=false;netStatus('Connected · '+seatNames[m.seat]+(OW?' · PvP on':' · Campaign co-op'));drawMenu();return
  }
  if(!host&&!realm.ready)return
+ if(!OW){
+  if(!host&&m.t==='round')return readCampaign(m)
+  if(m.seq!==realm.seq||m.t==='world')return
+  if(host&&['guard','skill','cover'].includes(m.t))return squadAction(m,realm.mates.get(seat))
+  if(!host&&m.t==='trail'&&actors[m.id]?.team===1&&Array.isArray(m.end)&&m.end.length===3&&m.end.every(v=>netOK(v,-650,650))){
+   const p=actors[m.id];shots.push({a:originOf(p),b:m.end,t:.11,c:p.boss?gold:guns[p.kind].color,r:.021});return
+  }
+  if(host&&['hit','score','boss','drive','park'].includes(m.t))return
+ }
  if(m.t==='pose'){
   const id=host?seat:m.seat
   readPose(m,id)
-  if(host&&realm.mates.has(id))netSend({...m,seat:id},id)
+  if(host&&realm.mates.has(id)){netSend({...m,seat:id},id);checkSquad()}
   return
  }
  if(!host&&m.t==='world'&&Number.isInteger(m.f)&&netOK(m.f,0,keepFloors)&&Array.isArray(m.hp)&&m.hp.length===wardenTotal&&
@@ -5289,7 +5534,11 @@ function receive(m,seat){
  }
  if(m.t==='fire'&&q&&Array.isArray(m.end)&&m.end.length===3&&m.end.every(n=>netOK(n,-650,650))){
   q.kick=1;shots.push({a:originOf(q),b:m.end,t:.098,r:.021,c:seatPaint[q.seat]})
-  if(host){if(!realm.floor)witnessFire(q);netSend({...m,from:seat},seat)}
+  if(host&&!q.dead){
+   if(!realm.floor)witnessFire(q)
+   if(!OW){hearShot(q);const src=originOf(q),v=sub(m.end,src),len=hypot(...v);if(len>.01)reportShot(src,unit(v),{len,end:m.end},false,q)}
+   netSend({...m,from:seat},seat)
+  }
  }
 }
 function dispatchLink(c,host){
@@ -5302,7 +5551,7 @@ function dispatchLink(c,host){
   realm.links.set(slot,c)
   if(host){
    c.send({t:'welcome',seat:slot});syncWorld();c.send(posePacket())
-   netStatus(seatNames[slot]+' joined · '+(1+realm.links.size)+'/4 · Online play continues in menus')
+   netStatus(seatNames[slot]+' joined · '+(1+realm.links.size)+'/4'+(OW?' · Online play continues in menus':' · Host starts the level'))
   }
  }
  c.on('data',m=>{
@@ -5313,8 +5562,8 @@ function dispatchLink(c,host){
   if(realm.links.get(slot)!==c)return
   realm.links.delete(slot);realm.mates.delete(slot)
   for(const c of fleet)if(c.owner===slot){c.owner=-1;c.speed=0}
-  if(!host){realm.ready=false;realm.mates.clear();openMenu();netStatus('Host disconnected · Leave room to return to solo')}
-  else netStatus(seatNames[slot]+' left')
+  if(!host){realm.ready=false;realm.live=false;realm.mates.clear();openMenu();netStatus('Host disconnected · Leave room to return to solo')}
+  else{netStatus(seatNames[slot]+' left');checkSquad()}
  })
  c.on('error',()=>netStatus('Connection interrupted · Try reconnecting'))
  if(c.open)connect();else c.on('open',connect)
@@ -5324,7 +5573,7 @@ function heartbeat(){
  netSend(posePacket())
  if(realm.role==='host'){
   syncWorld()
-  if(!realm.floor)for(const [id,q] of realm.mates)if(!q.lastCrowd||time-q.lastCrowd>=.205){sendStreet(realm.links.get(id),q);q.lastCrowd=time}
+  if(!realm.floor&&(OW||mode==='play'))for(const [id,q] of realm.mates)if(!q.lastCrowd||time-q.lastCrowd>=.205){sendStreet(realm.links.get(id),q);q.lastCrowd=time}
  }
 }
 function loadNetwork(){
@@ -5343,7 +5592,7 @@ async function online(host){
  netStatus(host?'Starting server…':'Joining room…')
  try{
   await loadNetwork()
-  const prefix='riftfire-keep-v4-'
+  const prefix=OW?'riftfire-keep-v4-':'riftfire-squad-v1-'
   const peer=realm.peer=new Peer(host?prefix+code:undefined,{secure:true,debug:0})
   peer.on('connection',c=>{if(host&&realm.role==='host')dispatchLink(c,true);else c.close()})
   peer.on('error',e=>{
@@ -5355,7 +5604,7 @@ async function online(host){
    if(peer!==realm.peer)return
    realm.connecting=false;realm.role=host?'host':'guest';realm.code=code;realm.ready=host
    $('roomCode').value=code
-   if(host)netStatus('Server live · Share '+code+' · PvP on')
+   if(host){realm.joined=started&&!winner;netStatus('Share '+code+(OW?' · PvP on':' · Campaign co-op · Host starts the level'))}
    else{
     const c=peer.connect(prefix+code,{reliable:true,serialization:'json'})
     dispatchLink(c,false)
@@ -5465,13 +5714,16 @@ function frontierHud(){
   el.textContent=p.name+' · '+(p.shield?'SHIELD':Math.ceil(p.hp)+' HP')
  }
 }
+function setupRooms(){
+ $('roomHost').onclick=()=>online(true);$('roomJoin').onclick=()=>online(false)
+ $('roomExit').onclick=()=>{if(realm.role==='host')saveRun();realm.peer?.destroy();location.reload()}
+ for(let i=0;i<4;i++){
+  const el=document.createElement('div');el.id='rival'+i;el.className=OW?'localTag danger':'localTag';el.hidden=true;$('markers').append(el)
+ }
+ if(typeof setInterval==='function')setInterval(heartbeat,80)
+}
 function setupFrontier(){
  $('atlasBox').hidden=false
- $('roomHost').onclick=()=>online(true);$('roomJoin').onclick=()=>online(false)
- $('roomExit').onclick=()=>{realm.peer?.destroy();location.reload()}
- for(let i=0;i<4;i++){
-  const el=document.createElement('div');el.id='rival'+i;el.className='localTag danger';el.hidden=true;$('markers').append(el)
- }
  for(const [i,a] of places.entries()){
   const button=document.createElement('button')
   button.textContent=a[0]
@@ -5486,7 +5738,6 @@ function setupFrontier(){
   $('destinations').append(button)
  }
  openFrontier()
- if(typeof setInterval==='function')setInterval(heartbeat,80)
 }
 
 // A map link chooses a fresh starting map only when there is no run to resume.
@@ -5499,6 +5750,7 @@ plannedMap=firstMap
 $('mapPicker').value=String(firstMap)
 addEventListener('resize',()=>{resize();if(mode==='pause'||mode==='end')render(time)})
 resize();$('hud').hidden=true
+setupRooms()
 if(OW)setupFrontier();else if(!loadRun()){roundReset();drawMenu()}
 let last=performance.now(),meterAt=last,frames=0
 function loop(now){
