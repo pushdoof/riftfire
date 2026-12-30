@@ -2166,15 +2166,29 @@ const fighting=c=>!c.dead&&c.state==='fight'
 const localThreat=c=>!c.dead&&c.target===0&&(c.state==='fight'||c.state==='ready'&&time>=c.armedAt)
 const threats=()=>active().concat(residents.filter(localThreat))
 const byId=id=>actors[id]||residents[id-actors.length]
-const crowdSize=100
+const crowdSize=1000
 function populateStreets(restore=false){
  if(!restore)residents.length=streetShots.length=0
  for(const tag of residentTags)tag.hidden=true
  const hp=streetKit[mapId].hp
+ const residentBuckets=new Map()
+ const bucket=(x,z)=>floor(x/2)+256*floor(z/2)
+ function tooClose(x,z){
+  const bx=floor(x/2),bz=floor(z/2)
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)
+   for(const c of residentBuckets.get(bx+dx+256*(bz+dz))||[])
+    if((c.x-x)**2+(c.z-z)**2<4)return true
+  return false
+ }
+ function remember(c){
+  const key=bucket(c.x,c.z),near=residentBuckets.get(key)||[]
+  near.push(c);residentBuckets.set(key,near)
+ }
+ for(const c of residents)remember(c)
  // Alternate sidewalks on both axes. A separate pattern keeps the world and
  // combat random streams unchanged when a save is resumed.
  // Keep existing IDs stable. Fill extra places along busy central streets.
- for(let slot=restore?49:0;slot<245&&residents.length<crowdSize;slot++){
+ for(let slot=restore?49:0;slot<2048&&residents.length<crowdSize;slot++){
   const extra=slot>=49,index=extra?(3+17*(slot-49))%49:slot
   const ix=index%7-3,iz=floor(index/7)-3
   const first=extra?2+floor((slot-49)/49):0,count=!extra&&index%3===0?2:1
@@ -2192,14 +2206,15 @@ function populateStreets(restore=false){
      along=run
     }else if(index===3){x=j?-6:6;z=j?-170:-172}
     yaw=horizontal?(along>0?PI/2:-PI/2):(along>0?0:PI)
-    if(!blocked(x,z,undefined,.56)&&!residents.some(c=>dist(c,{x,z})<2)&&!actors.some(c=>!c.dead&&dist(c,{x,z})<2))break
+    if(!blocked(x,z,undefined,.56)&&!tooClose(x,z)&&!actors.some(c=>!c.dead&&dist(c,{x,z})<2))break
     x=null
    }
    if(x===null)continue
    const id=actors.length+residents.length
-   residents.push({id,local:true,team:2,x,z,y:altitude(x,z),vy:0,yaw,dir:yaw,step:id*.67,stride:0,
+   const resident={id,local:true,team:2,x,z,y:altitude(x,z),vy:0,yaw,dir:yaw,step:id*.67,stride:0,
     hp,max:hp,dead:0,slow:0,stun:0,fire:0,dot:0,state:'walk',target:-1,ready:0,until:0,wind:0,recoil:0,
-    brave:extra?index!==3&&(slot+wave)%7===0:index===3?j===1:(index+2*wave+mapId)%5===0&&!j,rounds:5,check:0,seen:0,turnAt:time+3+id%8})
+    brave:extra?index!==3&&(slot+wave)%7===0:index===3?j===1:(index+2*wave+mapId)%5===0&&!j,rounds:5,check:0,seen:0,turnAt:time+3+id%8}
+   residents.push(resident);remember(resident)
   }
  }
 }
@@ -3253,7 +3268,7 @@ function changeWorld(id){
  $('mapTitle').textContent=region.name.toUpperCase()
  seed=oldSeed
 }
-const ground={},cover={},living={},rig={},rings=buildRings()
+const ground={},cover={},crowd={},living={},rig={},rings=buildRings()
 
 let renderScale=1,eye,rt,up,fw,lens,aspect,shadowTime=-10,shadowX=0,shadowZ=0,shadowY=0
 const locationsByProgram=new Map()
@@ -3271,7 +3286,7 @@ function use(p){
  for(let [unit,name] of ['mapTex','heightTex','weightTex','layers','skyImage','signs','skyline','indirectMap','materialMap'].entries())gl.uniform1i(loc(p,name),unit)
  for(let [k,v] of Object.entries({eye,rt,up,fw,sun:light,sx:lx,sy:ly,focus,sunlight:region.warm}))gl.uniform3fv(loc(p,k),v)
  gl.uniform2f(loc(p,'lens'),lens/aspect,lens)
- if(p===landscape||p===sky)gl.uniform1f(loc(p,'rayBudget'),renderScale<.85?6:10)
+ if(p===landscape||p===sky)gl.uniform1f(loc(p,'rayBudget'),renderScale<.85||mapId===1?6:10)
  if(p===landscape||p===sky)gl.uniform1f(loc(p,'clockSec'),mode==='ready'?performance.now()*.001:time)
 }
 // City-specific street clothing, light rigs and improvised gear.
@@ -3309,7 +3324,7 @@ function streetWeapon(){
 function pedestrian(c,t,D){
  const zombie=mapId===3,armed=fighting(c)||c.state==='ready',flee=c.state==='flee'
  const coat=coats[mapId][c.id%4],faceColor=zombie?0x8d9c70:skin[c.id%5],hair=[0x302119,0x5c3326,0x242036,0xa57449][c.id%4]
- const sw=sin(c.step)*c.stride,near=D<27||armed&&D<41
+ const sw=sin(c.step)*c.stride,near=D<18||armed&&D<34
  const raise=c.wind?clamp((c.wind-time)*3,0,1):0,hit=c.recoil/.32
  const bob=.052*c.stride*sin(c.step)**2+.009*sin(t*3+c.id)
  group(c.x,c.y+bob,c.z,c.yaw,0,0,()=>{
@@ -3423,6 +3438,7 @@ function drawResidents(t){
 }
 function models(t){
  drawResidents(t)
+ upload(crowd,true)
  for(let d of drops)group(d.x,altitude(d.x,d.z)+.62+.095*sin(t*3),d.z,t*1.9,0,0,()=>{
   box(0,0,0,.52,.5,.52,ink)
   for(let s of [-1,1]){
@@ -3520,7 +3536,7 @@ function render(t){
  if(dirty){for(let o of props)if(o.hp>0){let b=o.base||0;group(0,b,0,0,0,0,()=>scenery({...o,h:o.h-b}))};upload(cover);dirty=false}
  models(t);upload(living,true);if(!player.dead)hands(t);upload(rig,true)
  gl.enable(gl.DEPTH_TEST)
- if(abs(t-shadowTime)>(renderScale<.85?.083:.049)||abs(player.x-shadowX)>1.5||abs(player.z-shadowZ)>1.5){
+ if(abs(t-shadowTime)>(mapId===1?.083:renderScale<.85?.083:.049)||abs(player.x-shadowX)>1.5||abs(player.z-shadowZ)>1.5){
   shadowX=player.x;shadowZ=player.z;shadowY=eye[1];
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,2048,2048)
   gl.clear(gl.DEPTH_BUFFER_BIT);use(shade);draw(rings);draw(ground);draw(cover);draw(living);shadowTime=t
@@ -3528,7 +3544,7 @@ function render(t){
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height)
  gl.clear(gl.DEPTH_BUFFER_BIT)
  use(landscape);gl.uniform1i(loc(landscape,'hand'),0)
- draw(ground);draw(cover);draw(living);draw(rings)
+ draw(ground);draw(cover);draw(crowd);draw(living);draw(rings)
  // Only shade exposed sky. Hidden pixels skip the atmospheric ray march.
  gl.depthFunc(gl.LEQUAL);use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
  gl.depthFunc(gl.LESS);gl.useProgram(landscape)
@@ -3957,7 +3973,7 @@ function staleSave(){
 }
 function saveRun(){
  if(!started||loadingRun||staleRun||mode==='locking'||(mode==='play'&&winner))return
- saveAt=performance.now()+1000
+ saveAt=performance.now()+5000
  try{
   // A previously paused tab must never overwrite a newer checkpoint or reset.
   if(localStorage.getItem(runKey)!==savedRaw){staleSave();return}
