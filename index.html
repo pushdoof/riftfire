@@ -250,6 +250,17 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 .localTag{position:absolute;transform:translate(-50%,-100%);font:bold 10px Arial;letter-spacing:.65px;padding:4px 7px;border-radius:4px;background:#091728e6;color:#bbf9ef;text-shadow:0 1px 2px #000;white-space:nowrap}
 .localTag.danger{color:#ffcf80;border-bottom:2px solid #ff8b4a}
 .localTag i{display:block;height:3px;background:linear-gradient(90deg,currentColor var(--left),#ffffff30 var(--left));margin-top:4px}
+#modeLink{display:block;border:1px solid #a8ee6244;background:linear-gradient(115deg,#1e3938,#0a1928);padding:12px 14px;margin:0 0 12px;color:#c1ff75;font:800 14px Arial;text-decoration:none;letter-spacing:.5px;border-radius:5px}
+#modeLink b{float:right;color:#ffb980}#modeLink:hover{border-color:#c1ff75}
+#roomLine{display:flex;gap:6px}#roomBox button,#roomCode{background:#162e40;color:#e2f4ff;border-radius:4px;border:1px solid #88b6c340;padding:9px 12px;font:700 13px Arial;letter-spacing:.4px}
+#roomCode{min-width:0;flex:1;text-transform:uppercase;text-align:center;color:#c5ff7b}
+#roomBox button:hover{background:#265568}#roomNote{font:13px/1.4 Arial;color:#b2cbdb;margin:8px 0}
+#destinations:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:10px 0}#destinations button{font-size:12px;padding:8px 2px}
+#destinations:before{content:'FAST TRAVEL';grid-column:1/-1;color:#85adbe;letter-spacing:2px;font:bold 10px Arial;padding:2px}
+#atlasBox{position:absolute;left:3vw;top:86px;width:clamp(134px,15vw,201px);border-radius:7px;overflow:hidden;background:#071521ed;border:1px solid #c3eaff66;box-shadow:0 8px 24px #0005}
+#atlasBox.big{width:min(70vh,80vw,620px);left:50%;top:50%;transform:translate(-50%,-50%)}
+#atlas{display:block;position:static;width:100%;height:auto}#mapTip,#mapKeys{font:700 12px/1.36 Arial;padding:7px 9px;color:#ffd183}#mapKeys{padding-top:0;color:#adbfce;font-size:11px}
+@media(max-width:800px){#atlasBox:not(.big){width:118px;left:7px;top:110px}#mapKeys{display:none}}
 </style></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
@@ -270,6 +281,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
  </g>
 </svg>
 <div id="readout"></div></div><div id="brand">RIFT<span>FIRE</span><br><small id="mapTitle">SAKURA WARD</small> <small id="frameRate" style="font:10px monospace;color:#b3cfdf"></small></div>
+<div id="atlasBox" hidden><canvas id="atlas" width="428" height="428"></canvas><div id="mapTip"></div><div id="mapKeys">M · Map　 E · Gate / Lift</div></div>
 <div class="center" id="score"><div class="team"><span id="leftSide">BLUE</span><b id="blue">0</b></div><div id="goal"></div><div class="team"><b id="red">0</b><span id="rightSide">RED</span></div></div>
 <button id="help">TAB　 GEAR</button><div class="center" id="where"></div><div id="incoming"></div><div id="markers"></div><div id="feed"></div><div id="mark"></div><div id="ret"><i style="--a:0deg"></i><i style="--a:90deg"></i><i style="--a:180deg"></i><i style="--a:270deg"></i></div><div class="center" id="combo"></div>
 <div class="center" id="notice"></div><div class="center" id="prompt"></div>
@@ -291,6 +303,12 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 <div id="kicker">ENDLESS RUN　 /　 SOLO</div>
 <h1 id="heading">RIFT<span>FIRE</span></h1>
 <div id="summary"></div>
+<a id="modeLink" href="?mode=world">Open World　 /　 Multiplayer <b> PvP </b></a>
+<div id="roomBox" hidden>
+ <div id="roomLine"><button id="roomHost">Host</button><input id="roomCode" maxlength="8" autocomplete="off" placeholder="Room code" aria-label="Room code"><button id="roomJoin">Join</button><button id="roomExit" hidden>Leave room</button></div>
+ <div id="roomNote" role="status">Play solo or host up to 4 players. Keep the host tab active.</div>
+ <div id="destinations" aria-label="Fast travel"></div>
+</div>
 <div id="mapControls">
  <div id="rotation" role="group" aria-label="Map mode">
   <button id="fixedMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>Single map</button>
@@ -320,6 +338,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 </section></article></div>
 <script>
 'use strict'
+const OW=typeof location!=='undefined'&&new URLSearchParams(location.search).get('mode')==='world'
 const $=s=>document.getElementById(s), canvas=$('game')
 function silhouette(k){
  let body=['M12 17h35l8-5h33v5h38v8H91l-6 6H55l-7-5H30L12 35Z','M18 18h24v-4h32v4h29v9H78v5H40L18 35Z','M6 14h51l6 4h58v12H67l-6 4H34L6 37Z','M3 20h32l8-7h37v4h64v6H80l-10 6H36L3 35Z'][k]
@@ -1187,9 +1206,9 @@ const rankAt=points=>1+floor(sqrt(144+points/10)-12)
 const rankCost=r=>250+20*(r-1)
 const level=()=>rankAt(xp),stage=()=>currentStage,hpMax=()=>240+upgrades[0]*40+(level()-1)*6
 const active=()=>actors.slice(1).filter(a=>!a.dead)
-const hostile=(a,b)=>a.team!==b.team
+const hostile=(a,b)=>a.team!==b.team||OW&&a!==b&&(a.remote||b.remote)
 const feed=[]
-const shirt=p=>p.boss?0xffbd43:p.elite?0x9931bf:[0xbf3441,0xd0562d,0x8b2837,0x675ed5][p.kind%4]
+const shirt=p=>p.remote?seatPaint[p.seat]:p.boss?0xffbd43:p.elite?0x9931bf:[0xbf3441,0xd0562d,0x8b2837,0x675ed5][p.kind%4]
 const tagColor=p=>p===player?'#c5ff65':p.boss?'#ffe16c':p.elite?'#e2a0ff':'#ff8a81'
 const keys={},actors=[],shots=[],fx=[],dist=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 let battleAge=0,combo=0,comboEnd=0,hurtAngle=0,hurtTimer=0,settle=0
@@ -1235,6 +1254,10 @@ function blocked(x,z,y=altitude(x,z),r=.4,height=1.94){
  return nearby(x,z).some(o=>o.h>y+.001&&(o.base||0)<y+height&&inside(x,z,o,r))
 }
 function move(p,dx,dz){
+ if(OW){
+  dx=clamp(p.x+dx,-221,221)-p.x;dz=clamp(p.z+dz,-221,221)-p.z
+  if(!realm.floor&&abs(p.x+dx-156)<66.42&&abs(p.z+dz-104)<66.42)return
+ }
  if(roofOnly(p)&&p.roofId>=0){
   const r=roofs[p.roofId],margin=(r.inset||0)+.47
   dx=clamp(p.x+dx,r.x-r.w+margin,r.x+r.w-margin)-p.x
@@ -1246,6 +1269,7 @@ function move(p,dx,dz){
  if(walking)p.y=altitude(p.x,p.z)
 }
 function fall(p,dt){
+ if(OW&&realm.floor&&p.y>realm.y+3.42){p.y=realm.y+3.42;p.vy=min(0,p.vy)}
  if(p.vault?.roofId!=null){crossRoofs(p,dt);return}
  let g=altitude(p.x,p.z)
  for(let o of nearby(p.x,p.z))if(inside(p.x,p.z,o,.4)&&o.h<=p.y+.04)g=max(g,o.h)
@@ -1264,6 +1288,10 @@ function steer(p,b,dt,speed){
 function effect(p,c,r=1){fx.push({x:p.x,y:(p.y||0)+.86,z:p.z,c,r,t:.42})}
 function damage(p,n,from){
  if(winner||p.dead||!hostile(p,from))return
+ if(OW){
+  if(p===player&&shielded(player))return
+  if(p.remote||p.boss&&realm.role==='guest')return netHit(p,n,from)
+ }
  if(p.local){
   if(!localThreat(p)||p.target!==from.id)return
   p.hp=max(0,p.hp-n)
@@ -1278,9 +1306,11 @@ function damage(p,n,from){
   if(n>=4)sound('hit')
  }
  p.hp=max(0,p.hp-n)
+ if(OW&&p.boss)realm.hp[p.n]=p.hp
  if(n>=4)effect(p,shirt(p),.37)
  if(p.hp>0)return
  p.dead=1;p.load=p.aim=0
+ if(OW)return defeatWorld(p,from)
  if(p===player){winner='lost';release();return}
  if(from.local){
   takedowns++
@@ -1336,7 +1366,7 @@ function trace(src,dir,reach,who,characters=true,aim=who?.target){
   let t=rayBox(src,dir,o.x,base+h,o.z,o.w,h,o.d,len)
   if(t<len){len=t;cover=o}
  }
- const candidates=characters?(who.local?[actors[aim]]:who===player?actors.concat(residents.filter(localThreat)):actors):[]
+ const candidates=!characters?[]:who.local?[actors[aim]]:who===player?threats():OW&&who.boss?[player,...realm.mates.values()]:actors
  for(let o of candidates){
   if(!o||o.dead||!hostile(who,o))continue
   let t=rayBox(src,dir,o.x,o.y+.765,o.z,.39,.765,.342,len)
@@ -1412,7 +1442,7 @@ const cutRankCap=5,enemyCutDelay=.8
 const katanaDelay=()=>(.94-.10*min(cutRankCap,upgrades[6]))
 // The loadout menu after a win equips gear for the upcoming level.
 const gearLevel=()=>wave+1+(winner==='clear'?1:0)
-const maceReady=()=>gearLevel()>=maceLevel
+const maceReady=()=>OW||gearLevel()>=maceLevel
 const gunLocked=id=>id%4===3&&level()<sniperRank
 function checkLoadout(){
  // Early saves and restarts can have a sniper equipped in any slot.
@@ -1693,7 +1723,8 @@ function shoot(p){
  const yaw=p.yaw,tilt=user?pitch:p.tilt,src=originOf(p)
  const spread=user?playerSpread(p):(g.spread*(k===2?.87:.44)+max(.014,.050-wave*.005))*(p.gear===3?.60:1)
  if(user)hearShot()
- witnessFire(p)
+ if(!OW||!realm.floor)witnessFire(p)
+ if(OW&&user)realm.spawn=0
  let critical=false
  for(let i=0;i<g.n;i++){
   let r=sqrt(rand())*spread,a=rand()*TAU
@@ -1701,11 +1732,13 @@ function shoot(p){
   if(user&&k===2&&i===0&&(guard||sighted(p)))r=0
   let v=user?shotDirection(yaw,tilt,r,a):facing(yaw+r*cos(a),tilt+r*sin(a))
   let hit=trace(src,v,g.reach,p)
-  if(user)reportShot(src,v,hit,g.family===5&&hit.len<g.reach)
+  if(OW&&user&&!i)netSend({t:'fire',f:realm.floor,from:realm.id,end:hit.end})
+  if(user&&!OW)reportShot(src,v,hit,g.family===5&&hit.len<g.reach)
   let power=g.power*(user?(1+.2*upgrades[1]+(level()-1)*.04)*(buffs.power?1.35:1):stage()[3]*(p.boss?1.08+.2*wave/(wave+4):1)*(p.gear===0?1.3:1))*clamp(1-(hit.len-g.range)/g.range*.56,.42,1)
+  if(OW&&p.boss)power*=1+.009*p.n
   if(hit.target){
    if(user)statusHit(hit.target,g,power)
-   else if(p.boss&&g.family===1){player.fire=1.25;player.dot=max(player.dot,power*.12)}
+   else if(p.boss&&hit.target===player&&g.family===1){player.fire=1.25;player.dot=max(player.dot,power*.12)}
    else if(p.boss&&g.family===3&&turret&&range(player,turret)<10&&visible(player,turret)){
     arc(player,turret,g.color);turret.life-=.8
    }
@@ -2165,7 +2198,7 @@ const streetKit=[
 ]
 const fighting=c=>!c.dead&&c.state==='fight'
 const localThreat=c=>!c.dead&&c.target===0&&(c.state==='fight'||c.state==='ready'&&time>=c.armedAt)
-const threats=()=>active().concat(residents.filter(localThreat))
+const threats=()=>active().concat(OW?[...realm.mates.values()].filter(p=>!p.dead):[],OW&&realm.floor?[]:residents.filter(localThreat))
 const byId=id=>actors[id]||residents[id-actors.length]
 const crowdSize=1000
 // Two-metre spatial cells. No pedestrian scans the entire crowd to steer.
@@ -2383,6 +2416,7 @@ function streetLife(dt){
 function step(dt){
  battleAge+=dt;time+=dt;notice-=dt;flash=max(0,flash-2*dt);hitTime-=dt
  if(winner){finishRound();return}
+ if(OW)worldUpdate(dt)
  for(let key of Object.keys(buffs))buffs[key]=max(0,buffs[key]-dt)
  itemWait=max(0,itemWait-dt);impact=max(0,impact-dt)
  for(let i=drops.length-1;i>=0;i--){
@@ -2399,7 +2433,7 @@ function step(dt){
  }
  drawAmount=clamp(drawAmount+dt*(aimingSpear()?6:-8),0,1)
  advanceSpears(dt)
- streetLife(dt)
+ if(!OW||!realm.floor)streetLife(dt)
  if(turret){
   turret.life-=dt;turret.attack-=dt
   let e=threats().filter(q=>visible(turret,q)&&dist(q,turret)<31).sort((a,b)=>dist(turret,a)-dist(turret,b))[0]
@@ -2409,6 +2443,7 @@ function step(dt){
  for(let p of actors){
   if(winner)break
   if(p.dead)continue
+  if(OW&&(realm.role==='guest'&&p.boss||p===player&&mode!=='play'))continue
   if(p!==player&&p.gear>=0&&(p.gearTime-=dt)<=0)p.gear=-1
   for(let i=0;i<3;i++)p.steelWait[i]=max(0,p.steelWait[i]-dt)
   for(let key of ['swing','leapWait','tossWait','returnTime','attack','think','kick','swap','delay','slow','stun','fire'])p[key]=max(0,p[key]-dt*(key==='kick'?7.6:1))
@@ -2443,7 +2478,7 @@ function step(dt){
    p.vz+=((cos(p.yaw)*f-sin(p.yaw)*a)*v-p.vz)*response
    if(!p.cut)move(p,p.vx*dt,p.vz*dt);p.walk=min(1,hypot(p.vx,p.vz)/9)
    if(held&&!armed)shoot(p)
-  }else ai(p,dt)
+  }else if(OW)worldAI(p,dt);else ai(p,dt)
   if(p.cut)aerialCut(p,dt)
   const fallSpeed=p.vy
   fall(p,dt)
@@ -2491,10 +2526,16 @@ function program(v,f){
 const common='uniform vec3 eye,rt,up,fw; uniform vec2 lens;'
 const atmosphere=`uniform highp sampler2D mapTex,skyImage;
 uniform vec3 sunlight,eye;
-uniform int biome;
+uniform int skyBiome;
+uniform float worldDay,hall;
+int biome;
 const float pi=3.14159265;
 vec3 env(vec3 v,float lod){
- return textureLod(skyImage,vec2(atan(v.x,v.z)/(2.*pi),asin(clamp(v.y,-1.,1.))/pi)+.5,lod).rgb;
+ vec3 sky=textureLod(skyImage,vec2(atan(v.x,v.z)/(2.*pi),asin(clamp(v.y,-1.,1.))/pi)+.5,lod).rgb;
+ if(worldDay<0.)return sky;
+ vec3 night=mix(vec3(.12,.14,.27),vec3(.013,.023,.09),smoothstep(-.01,.8,v.y));
+ float dusk=(1.-abs(worldDay*2.-1.))*exp(-abs(v.y)*3.);
+ return mix(night,sky,worldDay)+dusk*vec3(.52,.16,.035);
 }
 uniform highp sampler2D indirectMap;
 uniform float clockSec,rayBudget;
@@ -2845,6 +2886,8 @@ vec3 streets(vec2 p,vec3 base,float fog){
  return asphalt;
 }
 void main(){
+ biome=skyBiome;
+ if(worldDay>=0.&&!hand)biome=wp.z>=0.?(wp.x< -80.?1:0):(wp.x< -80.?2:wp.x>80.?3:4);
  vec3 N=normalize(cross(dFdx(wp),dFdy(wp))),V=hand?-wp:eye-wp;
  float fog=length(V);
  if(dot(curved,curved)>.025)N=normalize(curved);
@@ -2943,7 +2986,23 @@ void main(){
    vec3 glow=mix(vec3(.04,.68,1.),vec3(1.,.055,.43),step(.5,hash(floor((wp.xz+10.)/20.))));
    col+=glow*(.19*exp(-.38*distToWall-.58*abs(wp.y-4.1))+.068*exp(-.42*(20.-s.x-s.y)));
   }
-  col=mist(-V,fog,col);
+  if(mat==15){
+   vec2 lattice=abs(fract(uv*vec2(2.,2.))-.5);
+   float slat=smoothstep(.017,.052,min(lattice.x,lattice.y));
+   float glow=.72+.14*sin(uv.x*.96+wp.y*.23)+.084*grain;
+   col=mix(vec3(.18,.069,.038),vec3(1.,.795,.48)*glow,mix(.7,slat,1.-smoothstep(18.,59.,fog)));
+  }else if(mat==16){
+   vec2 tatami=abs(fract(uv*vec2(.5,1.))-.5);
+   col=vec3(.72,.55,.31)*(.82+.3*grain+.055*sin(uv.x*116.))*mix(.28,1.,smoothstep(.012,.033,min(tatami.x,tatami.y)));
+  }
+  if(hall>0.){
+   float pool=length(mod(wp.xz-vec2(90.,38.),12.)-6.);
+   if(mat!=10)col*=vec3(1.07,.98,.9)*(.85+.4*exp(-.098*pool*pool));
+   col=mix(col,vec3(.29,.115,.06),smoothstep(8.,70.,fog)*.26);
+  }else{
+   if(worldDay>=0.&&mat!=10&&mat!=13&&mat!=14&&mat!=15)col*=mix(vec3(.49,.61,.9),vec3(1.),worldDay);
+   col=mist(-V,fog,col);
+  }
  }else{
   float inside=0.;
   vec3 l=normalize(vec3(-.45,1.,-.41));
@@ -2976,10 +3035,16 @@ void main(){
 }`,sunspace+atmosphere+`
 in vec3 ray;out vec4 outColor;
 void main(){
+ biome=skyBiome;
  vec3 d=normalize(ray);
  float a=max(0.,dot(d,sun));
  vec3 skyColor=env(d,0.)+sunlight*(.34*pow(a,120.)+smoothstep(.9994,.99964,a));
  if(biome==4)skyColor=env(d,0.)+vec3(.23,.24,.42)*pow(a,17.);
+ if(worldDay>=0.){
+  vec2 s=floor(d.xz/max(.05,d.y)*400.);
+  float star=fract(sin(dot(s,vec2(21.42,84.73)))*4152.);
+  skyColor+=smoothstep(.998,.9999,star)*smoothstep(.06,.42,d.y)*(1.-worldDay);
+ }
  outColor=vec4(mist(d,194.,skyColor),1.);
 }`)
 // Camera-relative tiles of world-space rain. Project both ends of each streak
@@ -3355,7 +3420,7 @@ function changeWorld(id){
  light=unit(region.sun);lx=unit(cross([0,1,0],light));ly=cross(light,lx)
  solid.length=props.length=0
  locations=collapse();terrain();bakeTerrain();bakeSky()
- buildCity();roofs=solid.filter(o=>o.roof);bakeLightField();bakeMaterials();bakeReflectionGrid();indexCity();upload(ground);refresh();shadowTime=-10
+ if(OW)buildFrontier();else buildCity();roofs=solid.filter(o=>o.roof);bakeLightField();bakeMaterials();bakeReflectionGrid();indexCity();upload(ground);refresh();shadowTime=-10
  patrol=[[0,-.45],[0,0],[1,0],[1,1],[2,1],[2,0],[2,-1],[1,-1],[1,-2],[-1,-2],[-1,-1],[-2,-1],[-2,0],[-2,1],[-1,1],[-1,2],[1,2],[1,1],[-1,1],[-1,0],[-1,-1],[0,-1]].map(([x,z])=>({x:x*region.pitch,z:z*region.pitch}))
  $('mapTitle').textContent=region.name.toUpperCase()
  seed=oldSeed
@@ -3377,9 +3442,11 @@ function use(p){
  gl.useProgram(p)
  const focus=[round(shadowX*9)/9,round(shadowY*9)/9,round(shadowZ*9)/9]
  gl.uniform2f(loc(p,'anchor'),eye[0],eye[2])
- gl.uniform1i(loc(p,'biome'),mapId)
+ gl.uniform1i(loc(p,'skyBiome'),mapId)
+ gl.uniform1f(loc(p,'worldDay'),OW?realm.day:-1)
+ gl.uniform1f(loc(p,'hall'),OW?realm.floor:0)
  for(let [unit,name] of ['mapTex','heightTex','weightTex','layers','skyImage','signs','skyline','indirectMap','materialMap'].entries())gl.uniform1i(loc(p,name),unit)
- for(let [k,v] of Object.entries({eye,rt,up,fw,sun:light,sx:lx,sy:ly,focus,sunlight:region.warm}))gl.uniform3fv(loc(p,k),v)
+ for(let [k,v] of Object.entries({eye,rt,up,fw,sun:light,sx:lx,sy:ly,focus,sunlight:OW?realm.light:region.warm}))gl.uniform3fv(loc(p,k),v)
  gl.uniform2f(loc(p,'lens'),lens/aspect,lens)
  if(p===landscape||p===sky){
   gl.uniform1i(loc(p,'advancedEffects'),performanceMode?0:1)
@@ -3569,8 +3636,11 @@ function drawResidents(t){
   const d=sqrt(d2)
   if(behindTower(dx,dy,dz,d))continue
   visibleResidents.push(c)
+  const localMap=mapId
+  if(OW)mapId=district(c.x,c.z)
   if(d<(performanceMode?12:18)*zoomOf(player)||c.target>=0)pedestrian(c,t,d)
   else distantWalker(c)
+  if(OW)mapId=localMap
  }
  for(const s of streetShots){
   const tip=s.pos,tail=add(tip,scale(s.dir,-.74))
@@ -3580,7 +3650,11 @@ function drawResidents(t){
  }
 }
 function models(t){
- drawResidents(t)
+ if(OW){
+  for(const q of realm.mates.values())if(!q.dead)trooper(q,t)
+  if(realm.floor){visibleResidents.length=0;drawDoors()}
+ }
+ if(!OW||!realm.floor)drawResidents(t)
  for(let d of drops)group(d.x,altitude(d.x,d.z)+.62+.095*sin(t*3),d.z,t*1.9,0,0,()=>{
   box(0,0,0,.52,.5,.52,ink)
   for(let s of [-1,1]){
@@ -3654,7 +3728,7 @@ function models(t){
   let x=sin(t*.068+i)*36,y=23+sin(i*9.5)*7,z=cos(t*.068+i)*58,w=sin(t*5+i)*.42
   for(let a of [-1,1])face([[x,y,z-.27],[x+a*.82,y+w,z],[x,y,z+.27]],ink)
  }
- if(mapId===0||mapId===3)for(let i=0;i<172;i++){
+ if((!OW||!realm.floor)&&(mapId===0||mapId===3))for(let i=0;i<172;i++){
   const x=player.x+((i*17.193+t*1.36)%40)-20,z=player.z+((i*31.19+t*.86)%40)-20
   const y=player.y+11-((i*5.53+t*(1+.3*sin(i)))%13),r=.045+.031*sin(i)
   face([[x-r,y,z],[x+r,y+r*sin(t*4+i),z+r],[x,y+r,z-r]],mapId===0?0xffa3c1:0xd4a370,null,1.48)
@@ -3681,12 +3755,14 @@ function render(t){
  if(abs(t-shadowTime)>(mapId===1?.083:renderScale<.85?.083:.049)||abs(player.x-shadowX)>1.5||abs(player.z-shadowZ)>1.5){
   shadowX=player.x;shadowZ=player.z;shadowY=eye[1];
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,2048,2048)
-  gl.clear(gl.DEPTH_BUFFER_BIT);use(shade);draw(rings);draw(ground);draw(cover);draw(living);shadowTime=t
+  gl.clear(gl.DEPTH_BUFFER_BIT);use(shade)
+  if(OW&&realm.floor)draw(dojo);else{draw(rings);draw(ground);draw(cover)}
+  draw(living);shadowTime=t
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height)
  gl.clear(gl.DEPTH_BUFFER_BIT)
  use(landscape);gl.uniform1i(loc(landscape,'hand'),0)
- draw(ground,true);draw(cover);draw(living);draw(rings)
+ if(OW&&realm.floor){draw(dojo);draw(living)}else{draw(ground,true);draw(cover);draw(living);draw(rings)}
  // Only shade exposed sky. Hidden pixels skip the atmospheric ray march.
  gl.depthFunc(gl.LEQUAL);use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
  gl.depthFunc(gl.LESS);gl.useProgram(landscape)
@@ -3875,6 +3951,7 @@ function hud(){
  $('ammoState').textContent=p.load?'RELOADING　'+(p.load/(1+upgrades[2]*.2)).toFixed(1)+' s':g.label.toUpperCase()
  $('fill').style.width=100*(p.load?1-p.load/g.load:p.ammo[k]/g.size)+'%'
  }
+ if(OW)frontierHud()
  drawSight(p,g)
  if(notice<=0)$('notice').textContent=''
  const danger=enemies.find(e=>e.airHammer&&dist(e.airHammer,p)<e.airHammer.radius+.75)
@@ -3970,6 +4047,7 @@ $('confirmRun').onclick=()=>{
  roundReset();drawMenu()
 }
 function drawMenu(){
+ if(OW)return frontierMenu()
  const clear=winner==='clear',loss=winner==='lost',next=wave+(clear?1:0)
  const spec=difficulty(next),m=maps[plannedMap]
  $('kicker').textContent='ENDLESS RUN　 /　 '+(started?(shuffleMaps?'RANDOM MAPS':'SINGLE MAP'):'SOLO')
@@ -4001,10 +4079,11 @@ function openMenu(end=false){
 function locked(){return (document.pointerLockElement||document.webkitPointerLockElement)===canvas}
 function enterRound(unlocked){
  if(mode!=='locking')return
- if(!started||winner)advance()
+ if(!OW&&(!started||winner))advance()
  free=unlocked;mode='play';started=true;document.body.classList.add('playing')
  saveRun()
- if(armed)say(steelKit[selectedSteel][2],3.8)
+ if(OW)say('M · Map　 E · Use gate or lift　 Tab · Gear',3)
+ else if(armed)say(steelKit[selectedSteel][2],3.8)
  else if(free)say('Drag or use arrows to look · Click to fire · Esc to pause',6)
  else say('LEVEL '+(wave+1)+'  ·  '+stage()[0].toUpperCase()+'  /  '+stage()[1]+' enemies',2.2)
 }
@@ -4029,6 +4108,7 @@ function captureMouse(){
 }
 const guideHTML=$('guide').innerHTML
 function start(){
+ if(OW&&realm.role==='guest'&&!realm.ready)return
  if(mode==='play'||mode==='locking'||mode==='celebrate')return
  try{context??=new AudioContext();context.resume()}catch{}
  release();mode='locking';$('guide').innerHTML=guideHTML;$('menu').hidden=true;$('hud').hidden=false;free=true
@@ -4041,6 +4121,7 @@ for(let ev of ['pointerlockerror','webkitpointerlockerror'])document.addEventLis
 addEventListener('blur',parkRun)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)parkRun()})
 addEventListener('keydown',e=>{
+ if(e.target?.tagName==='INPUT')return
  if(mode==='celebrate'||e.target?.tagName==='SELECT'&&mode!=='play')return
  let k=e.code;keys[k]=true
  if(k==='Tab'&&(mode==='ready'||mode==='end'))return
@@ -4051,6 +4132,8 @@ addEventListener('keydown',e=>{
  if(k==='Enter'&&mode!=='play'&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='A')return start()
  if(k==='Escape'&&mode==='play')return openMenu()
  if(mode!=='play'||player.dead)return
+ if(OW&&k==='KeyM'){realm.big=!realm.big;$('atlasBox').classList.toggle('big',realm.big);worldAtlas();return}
+ if(OW&&k==='KeyE'&&(realm.floor?min(dist(player,roomPos(55)),dist(player,roomPos(65)))<4.5:dist(player,gate)<8))return worldInteraction()
  if(k==='ShiftLeft'||k==='ShiftRight'){
   if(armed)return
   guard=!guard
@@ -4128,6 +4211,7 @@ function staleSave(){
  saveNote('Another tab changed this run. Reload to use its save.',true)
 }
 function saveRun(){
+ if(OW){saveAt=performance.now()+4000;worldSave();return}
  if(!started||loadingRun||staleRun||mode==='locking'||(mode==='play'&&winner))return
  saveAt=performance.now()+5000
  try{
@@ -4304,9 +4388,621 @@ function parkRun(){
 }
 addEventListener('pagehide',parkRun)
 addEventListener('storage',e=>{
+ if(OW)return
  if(e.key!==runKey&&e.key!==null)return
  if(e.newValue!==savedRaw)staleSave()
 })
+
+// Open World • one continuous outdoor map, with separately streamed tower interiors.
+const fort={x:156,z:104,w:66,d:66},gate={x:85,z:104},dojo={},worldKey='riftfire.frontier.v1'
+const places=[['Sakura Ward',0,104],['Old Foundry',-120,104],['Skyport',-120,-106],['Ashfall',120,-106],['Neon Heights',0,-106],['Kurenai Keep',85,104]]
+const wardMax=i=>320+22*i+7*floor(i/5)**2
+const realm={floor:0,clock:8.5,day:1,light:[1,1,1],hp:Array.from({length:50},(_,i)=>wardMax(i)),outside:[],walls:[],doors:[],big:false,spawn:0,back:0,
+ role:'solo',code:'',id:0,mates:new Map(),links:new Map(),last:0,seq:0,kills:0,death:0,message:'',doorTime:0}
+const district=(x,z)=>z>=0?(x< -80?1:0):(x< -80?2:x>80?3:4)
+const cedar=0x512521, vermilion=0xbc3226, paper=0xf6d8a1, charcoal=0x202338, brass=0xeeb856
+register(15,[paper]);register(16,[0xb99760])
+function arch(x,y,z,w,rot=0){
+ group(x,y,z,rot,0,0,()=>{
+  for(const s of [-1,1]){
+   tube(s*w*.38,0,0,w*.042,w*.028,w*.86,vermilion)
+   tube(s*w*.38,0,0,w*.051,w*.044,w*.14,charcoal)
+   box(s*w*.43,w*.66,0,.34,w*.29,.34,cedar)
+   tube(s*w*.43,w*.44,0,w*.046,w*.048,w*.15,0xffb050,8,2)
+  }
+  box(0,w*.69,0,w*1.05,w*.05,w*.063,vermilion)
+  box(0,w*.84,0,w*1.19,w*.075,w*.112,vermilion)
+  box(0,w*.902,0,w*1.25,w*.06,w*.15,charcoal)
+  box(0,w*.762,0,w*.12,w*.195,w*.108,brass)
+  for(let side of [-1,1])group(side*w*.65,w*.924,0,0,0,side*.17,()=>box(0,0,0,w*.15,w*.061,w*.15,charcoal))
+ })
+}
+function buildKeep(){
+ const {x,z}=fort
+ solid.push({...fort,h:74,kind:'keep'})
+ group(x,0,z,0,0,0,()=>{
+  box(0,2.1,0,132,4.2,132,0x625f5f)
+  for(let l=0;l<10;l++){
+   const h=4+l*6
+   box(0,h+2.8,0,132,5.6,132,l%2?0xb04932:0x9b2d23)
+   eaves(h+6,133,133)
+   for(let j=0;j<4;j++)group(0,h,0,j*PI/2,0,0,()=>{
+    box(0,2.72,66.12,131,2.18,.19,paper)
+    box(0,1.36,66.23,132,.24,.41,brass)
+    for(let m=-5;m<=5;m++){
+     box(12*m,2.52,66.25,.54,5.3,.6,cedar)
+     if((l+m)%2===0)tube(12*m,2.42,66.91,.47,.46,1.38,0xff8026,7,2)
+    }
+   })
+  }
+  for(let l=0;l<3;l++){
+   const w=53-l*12
+   box(0,66+l*5,0,w,5,w,vermilion);eaves(69+l*5,w+4,w+4)
+  }
+  tube(0,78,0,1.04,.025,12,brass)
+  gem(0,84,0,1.88,4,brass,2)
+  box(-66.55,4.8,0,1,9.6,12,charcoal)
+  for(let s of [-1,1])box(-67,4.4,s*2.59,.22,8.8,4.9,cedar)
+ })
+ arch(86,0,z,13,PI/2)
+ for(let u=0;u<3;u++)arch(62+8*u,0,z,7.5,PI/2)
+ for(const s of [-1,1])for(let n=0;n<5;n++)blossom(54+7*n,z+s*10)
+}
+function buildFrontier(){
+ printAds()
+ const town=(x,z)=>{mapId=district(x,z);region=maps[mapId]}
+ const keepZone=(x,z)=>x>64&&z>18&&z<190
+ for(let x=-220;x<=220;x+=20)for(let z=-220;z<=220;z+=20){
+  if(x%60===0||z%60===0||keepZone(x,z)||x>=40&&z===100)continue
+  town(x,z)
+  const outer=max(abs(x),abs(z))>195
+  if(!outer&&rand()<.093){
+   if(!mapId)blossom(x,z)
+   else box(x,.12,z,10,.24,10,0x626671)
+  }else highrise(x,z,1+floor(rand()*3),outer)
+ }
+ for(let x=-180;x<=180;x+=60)for(let z=-180;z<=180;z+=60){
+  if(keepZone(x,z))continue
+  town(x,z)
+  if(mapId!==4)districtStreet(x,z)
+  if(mapId===4||mapId===2)signals(x-7.75,z+7.75,0)
+  if(z<180&&!keepZone(x,z+30)&&!(z===60&&x===60))parkedCar(x+5.5,z+24,false,mapId===3?0x745033:0x537e99)
+ }
+ town(0,100);buildKeep()
+}
+const roomPos=k=>({x:96+12*(k%11),z:44+12*floor(k/11)})
+const roomIndex=p=>clamp(floor((p.x-90)/12),0,10)+11*clamp(floor((p.z-38)/12),0,10)
+function mazeFor(level){
+ let rng=level*85433+43
+ const dice=n=>{rng=(Math.imul(1664525,rng)+1013904223)>>>0;return floor(n*rng/4294967296)}
+ const paths=Array.from({length:121},()=>[]),stack=[55],seen=new Set(stack),walls=[],doors=[]
+ const link=(a,b)=>{paths[a].push(b);paths[b].push(a)}
+ while(stack.length){
+  const a=stack[stack.length-1]
+  const next=[a-11,a+11,a%11?a-1:-1,a%11<10?a+1:-1].filter(b=>b>=0&&b<121&&!seen.has(b))
+  if(!next.length){stack.pop();continue}
+  const b=next[dice(next.length)];link(a,b);seen.add(b);stack.push(b)
+ }
+ for(let k=0;k<121;k++){
+  const {x,z}=roomPos(k)
+  if(k%11===0)walls.push({x:x-6,z,vertical:true})
+  if(k<11)walls.push({x,z:z-6,vertical:false})
+  for(const vertical of [true,false]){
+   const edge=vertical?k%11===10:k>=110,b=k+(vertical?1:11)
+   if(!edge&&!paths[k].includes(b)&&dice(6)===0)link(k,b)
+   const passage=!edge&&paths[k].includes(b)
+   const wall={x:x+(vertical?6:0),z:z+(vertical?0:6),vertical,passage}
+   walls.push(wall)
+   if(passage)doors.push({...wall,open:0,hold:0})
+  }
+ }
+ const posts=[14,91,60,31,107].map(k=>k+dice(2)+11*dice(2))
+ return {paths,walls,doors,posts}
+}
+function roomBox(w,shift,height,length,thickness,col,glow=1){
+ box(w.x+(w.vertical?0:shift),height[0],w.z+(w.vertical?shift:0),w.vertical?thickness:length,height[1],w.vertical?length:thickness,col,glow)
+}
+function makeHall(level){
+ Object.assign(realm,mazeFor(level))
+ solid.length=0
+ const y=(level-1)*6;realm.y=y
+ box(156,y-.16,104,132,.32,132,0xb99760)
+ solid.push({...fort,base:y-.32,h:y})
+ box(156,y+5.7,104,132,.32,132,cedar)
+ for(const w of realm.walls){
+  const barrier=(shift,len)=>solid.push({x:w.x+(w.vertical?0:shift),z:w.z+(w.vertical?shift:0),base:y,h:y+6,w:w.vertical?.16:len/2,d:w.vertical?len/2:.16})
+  for(const side of w.passage?[-1,1]:[0]){
+   const offset=side*3.94,len=side?4.12:12
+   barrier(offset,len)
+   roomBox(w,offset,[y+2.92,5.32],len,.232,paper)
+   roomBox(w,offset,[y+.47,.94],len,.29,cedar)
+  }
+  roomBox(w,0,[y+5,.96],12,.42,cedar)
+  roomBox(w,-6,[y+2.8,5.6],.43,.43,vermilion)
+  if(w.passage){
+   for(let s of [-1,1])roomBox(w,s*1.94,[y+2.4,4.8],.22,.46,cedar)
+   roomBox(w,0,[y+4.18,.63],4,.44,vermilion)
+  }
+ }
+ for(const d of realm.doors){
+  d.hit={x:d.x,z:d.z,base:y,h:y+4,w:d.vertical?.1:1.86,d:d.vertical?1.86:.1}
+  solid.push(d.hit)
+ }
+ for(let k=0;k<121;k++){
+  const {x,z}=roomPos(k)
+  box(x,y+5.4,z,12,.33,.27,charcoal)
+  box(x,y+5.4,z,.27,.33,12,charcoal)
+  tube(x,y+4.01,z,.39,.39,1.16,0xffb046,8,1.96)
+  for(const j of [3.94,5.14])tube(x,y+j,z,.44,.44,.12,cedar)
+ }
+ for(const k of [55,65]){
+  const p=roomPos(k)
+  tube(p.x,y+.012,p.z,2,2,.034,k===55?ice:gold,24,1.83)
+  tube(p.x,y+.05,p.z,1.84,1.84,.05,cedar,24)
+  gem(p.x,y+1.25,p.z,.3,.76,k===55?ice:gold,2)
+ }
+ upload(dojo);refresh()
+}
+function doorStep(dt){
+ const team=[player,...realm.mates.values()]
+ for(const d of realm.doors){
+  if(team.some(p=>!p.dead&&(p.x-d.x)**2+(p.z-d.z)**2<16))d.hold=time+1.2
+  const step=clamp(dt*4.8,0,1)
+  d.open=clamp(d.open+(d.hold>time?step:-step),0,1)
+  d.hit.h=d.open>.63?d.hit.base:realm.y+4
+ }
+}
+function drawDoors(){
+ for(const d of realm.doors){
+  if((player.x-d.x)**2+(player.z-d.z)**2>3600)continue
+  for(const side of [-1,1]){
+   const shift=side*(.94+1.89*d.open)
+   roomBox(d,shift,[realm.y+1.96,3.91],1.89,.14,paper,1.28)
+   roomBox(d,shift-side*.89,[realm.y+1.96,3.91],.112,.23,brass)
+   roomBox(d,shift-side*.69,[realm.y+1.32,.39],.096,.25,cedar)
+  }
+ }
+}
+
+function sunClock(){
+ const u=(realm.clock-6)*TAU/24,day=realm.day=smooth(-.17,.25,sin(u))
+ light=unit([cos(u),.12+.95*abs(sin(u)),.36*sin(u+.86)])
+ lx=unit(cross([0,1,0],light));ly=cross(light,lx)
+ realm.light=[.27+.73*day,.38+day*(.24+.34*max(0,sin(u))),.65+day*(.24-.27*(1-abs(sin(u))))]
+}
+function districtNow(){
+ const id=realm.floor?0:district(player.x,player.z)
+ if(id!==mapId){mapId=id;region=maps[id]}
+ $('mapTitle').textContent=realm.floor?'KURENAI · F'+realm.floor:region.name.toUpperCase()
+}
+function worldSpawn(point){
+ let spot=point||(realm.floor?roomPos(55):placesToPoint(0))
+ if(realm.id){
+  const delta=[0,2.6,-2.6,0][realm.id]
+  for(const [dx,dz] of [[realm.id===3?2.6:0,delta],[delta,realm.id===3?-2.6:0],[0,-delta],[-delta,0]]){
+   const x=spot.x+dx,z=spot.z+dz
+   if(abs(x)<=221&&abs(z)<=221&&!blocked(x,z,realm.floor?realm.y:altitude(x,z))){spot={x,z};break}
+  }
+ }
+ player.startX=spot.x;player.startZ=spot.z
+ reset(player)
+ player.kind=weaponSlots[slot];player.steel=selectedSteel
+ player.y=realm.floor?realm.y:altitude(spot.x,spot.z)
+ player.yaw=PI/2;pitch=.018
+ player.hp=player.max=hpMax();realm.spawn=time+3.5;realm.back=0
+ charges=items.map(a=>a[2]+upgrades[4]);buffs={};turret=null
+ impact=settle=hurtTimer=flash=0;release();districtNow()
+}
+function placesToPoint(i){return {x:places[i][1],z:places[i][2]}}
+function enterZone(f,at){
+ const changed=realm.floor!==f
+ realm.floor=f;realm.y=f?(f-1)*6:0
+ wave=f?f-1:0;currentStage=difficulty(wave)
+ for(const a of actors.slice(1))a.dead=1
+ streetShots.length=shots.length=fx.length=drops.length=spears.length=0
+ if(f){
+  makeHall(f)
+  for(let i=0;i<5;i++){
+   const p=actors[i+1],n=(f-1)*5+i,spot=roomPos(realm.posts[i])
+   p.startX=spot.x;p.startZ=spot.z;p.kind=(n*5)%24;reset(p)
+   p.goal=null;p.y=realm.y;p.boss=true;p.n=n;p.max=wardMax(n);p.hp=realm.hp[n];p.dead=+!p.hp
+   p.name='Warden '+(n+1);p.steel=2;p.state='patrol';p.team=1;p.yaw=-PI/2;p.delay=.65
+   p.baseX=spot.x;p.baseZ=spot.z;p.next=0;equipEnemy(p,i)
+  }
+ }else{
+  solid.length=0;solid.push(...realm.outside);realm.doors=[];realm.walls=[];refresh()
+ }
+ worldSpawn(at)
+ shadowTime=-10
+ if(changed){realm.seq++;realm.mates.clear()}
+ if(started)say(f?'KURENAI KEEP · FLOOR '+f+' / 10':region.name.toUpperCase(),2)
+}
+function worldAI(p,dt){
+ if(p.stun)return
+ const targets=[player,...realm.mates.values()].filter(q=>!q.dead&&!shielded(q)&&range(p,q)<32&&visible(p,q)).sort((a,b)=>dist(p,a)-dist(p,b))
+ const q=targets[0]
+ if(!q){
+  p.state='patrol'
+  const angle=time*.43+p.n*1.73,b={x:p.baseX+sin(angle)*2.9,z:p.baseZ+cos(angle)*2.9}
+  p.yaw=atan2(b.x-p.x,b.z-p.z);steer(p,b,dt,1.48)
+  if(p.ammo[p.kind]<guns[p.kind].size*.4)reload(p)
+  return
+ }
+ if(p.state!=='alert')p.delay=.49-.004*p.n
+ p.state='alert';p.focus={x:q.x,y:q.y,z:q.z}
+ const d=range(p,q),angle=atan2(q.x-p.x,q.z-p.z)
+ p.yaw=angle;p.tilt=atan2(q.y-p.y-.5,max(.1,d))
+ p.phase=+(p.hp<p.max*.43)
+ if(d<2.9){
+  if(!p.attack&&!p.delay){swing(p,'smash',.7);damage(q,18+floor(p.n*.64),p);effect(p,gold,2.9)}
+  return
+ }
+ if(d>11&&dist(p,{x:p.baseX,z:p.baseZ})<4.3)steer(p,q,dt,2.1+.043*p.n)
+ if(!p.attack&&!p.load&&!p.swap&&!p.delay){
+  wardenGun(p,d,q)
+  if(!p.swap){shoot(p);p.attack*=1.35-.011*p.n}
+ }
+}
+function shielded(q){return q===player?!started||time<realm.spawn:q.remote&&q.shield}
+function defeatWorld(p,from){
+ if(p===player){
+  realm.death++;realm.back=time+3.5;release();say('DOWN · Respawning in 3.5 s',3)
+  if(from.remote)netSend({t:'score',to:from.seat,f:realm.floor})
+  return
+ }
+ realm.hp[p.n]=0
+ const count=realm.hp.filter(n=>!n).length
+ say(count===50?'KEEP CONQUERED · 50 / 50':active().length?'WARDEN '+(p.n+1)+' DOWN':'Floor clear · Take the gold lift',3)
+ sound('score');worldSave()
+}
+function worldSave(){
+ if(!OW||realm.role==='guest'||!started)return
+ try{
+  localStorage.setItem(worldKey,JSON.stringify({hp:realm.hp,clock:realm.clock,floor:realm.floor,gun:weaponSlots,bag,spot:[player.x,player.z]}))
+  saveNote('World checkpoint saved on this device')
+ }catch{saveNote('World storage unavailable',true)}
+}
+function openFrontier(){
+ let saved=null
+ try{
+  const profile=JSON.parse(localStorage.getItem(runKey)||'null')
+  if(profile&&Number.isSafeInteger(profile.xp)&&profile.xp>=0)xp=bankXP=profile.rankCurve?profile.xp:migrateXP(profile.xp)
+  saved=JSON.parse(localStorage.getItem(worldKey)||'null')
+ }catch{}
+ changeWorld(0)
+ realm.outside=solid.slice()
+ for(const a of actors.slice(1))a.dead=1
+ player.x=0;player.z=104
+ populateStreets()
+ let f=0,at
+ if(saved&&Array.isArray(saved.hp)&&saved.hp.length===50&&saved.hp.every((h,i)=>Number.isFinite(h)&&h>=0&&h<=wardMax(i))){
+  realm.hp=saved.hp
+  if(Number.isFinite(saved.clock))realm.clock=saved.clock%24
+  if(Number.isInteger(saved.floor)&&saved.floor>=0&&saved.floor<=10)f=saved.floor
+  if(!f&&Array.isArray(saved.spot)&&saved.spot.length===2&&saved.spot.every(x=>Number.isFinite(x)&&abs(x)<=225)&&!blocked(...saved.spot))at={x:saved.spot[0],z:saved.spot[1]}
+  for(const [list,limit,target] of [[saved.gun,24,weaponSlots],[saved.bag,16,bag]])
+   if(Array.isArray(list)&&list.length===4&&list.every(i=>Number.isInteger(i)&&i>=0&&i<limit))target.splice(0,4,...list)
+ }
+ checkLoadout();enterZone(f,at);sunClock();drawMenu()
+}
+function worldInteraction(){
+ if(player.dead)return
+ if(realm.role==='guest'){say('The host controls the keep gates');return}
+ const f=realm.floor
+ if(!f){
+  if(dist(player,gate)>8)return say('Follow the gold gate marker · M opens the map')
+  enterZone(1)
+ }else if(dist(player,roomPos(65))<4.5){
+  if(active().length)return say('Defeat all five Wardens on this floor')
+  if(f===10){enterZone(0,gate);say('KURENAI CONQUERED · All 50 Wardens defeated',6)}
+  else enterZone(f+1)
+ }else if(dist(player,roomPos(55))<4.5){
+  if(f===1)enterZone(0,gate)
+  else enterZone(f-1,roomPos(65))
+ }else return say('Find a lift · M opens the map')
+ worldSave();syncWorld()
+}
+function worldUpdate(dt){
+ realm.clock=(realm.clock+dt/30)%24
+ sunClock()
+ if(realm.floor)doorStep(dt)
+ if(player.dead&&time>=realm.back)worldSpawn()
+ for(const q of realm.mates.values()){
+  const k=1-Math.exp(-dt*19),d=dist(q,q.goal)
+  q.x+=k*(q.goal.x-q.x);q.z+=k*(q.goal.z-q.z);q.y+=k*(q.goal.y-q.y)
+  q.stride+=k*(min(1,d*3)-q.stride);q.step+=dt*10*q.stride
+  q.kick=max(0,q.kick-6*dt)
+ }
+ if(realm.role==='guest'&&realm.floor)for(const a of active())if(a.goal){
+  const k=1-Math.exp(-dt*18);a.x+=k*(a.goal.x-a.x);a.z+=k*(a.goal.z-a.z)
+ }
+ if(!realm.floor&&mapId!==district(player.x,player.z))districtNow()
+}
+
+// Listen server. Only the room owner runs Warden AI and changes the floor.
+// Guests send poses and action requests. No user-entered names or chat.
+const seatNames=['Jade','River','Ember','Orchid'],seatPaint=[0x4ee9ac,0x5ec2ff,0xff8958,0xd38aff]
+const netOK=(x,a,b)=>Number.isFinite(x)&&x>=a&&x<=b
+const goodSeat=n=>Number.isInteger(n)&&n>=0&&n<4
+function netStatus(s){
+ realm.message=s;$('roomNote').textContent=s
+ if(mode==='play')say(s,2.3)
+}
+function posePacket(){
+ return {t:'pose',seat:realm.id,f:realm.floor,x:player.x,y:player.y,z:player.z,yaw:player.yaw,
+  gun:player.kind,hp:player.hp,max:player.max,shield:shielded(player),blade:armed?player.steel:-1}
+}
+function readPose(m,seat){
+ if(!m||!goodSeat(seat)||seat===realm.id||m.f!==realm.floor||!netOK(m.x,-244,244)||!netOK(m.z,-244,244)||
+  !netOK(m.y,-2,500)||!netOK(m.yaw,-1e7,1e7)||!Number.isInteger(m.gun)||!guns[m.gun]||!netOK(m.hp,0,50000)||!netOK(m.max,1,50000))return
+ let q=realm.mates.get(seat)
+ if(!q){
+  q={startX:m.x,startZ:m.z,team:0,kind:m.gun}
+  reset(q);q.remote=true;q.seat=seat;q.name=seatNames[seat]
+  realm.mates.set(seat,q)
+ }
+ if(!q.goal||dist(q,m)>12||abs(q.y-m.y)>8){q.x=m.x;q.y=m.y;q.z=m.z}
+ q.goal={x:m.x,y:m.y,z:m.z};q.yaw=m.yaw;q.kind=m.gun;q.hp=m.hp;q.max=m.max
+ q.dead=+!q.hp;q.shield=!!m.shield;q.blade=[0,1,2].includes(m.blade)?m.blade:-1
+}
+function netSend(m,except=-1){
+ if(realm.role==='solo')return
+ for(const [seat,c] of realm.links)if(seat!==except&&c.open)try{c.send(m)}catch{}
+}
+function syncWorld(){
+ if(realm.role!=='host')return
+ netSend({t:'world',hx:player.x,hz:player.z,clock:realm.clock,f:realm.floor,seq:realm.seq,hp:realm.hp,
+  actors:active().map(a=>[a.id,a.x,a.z,a.yaw,a.kind,a.kick]),seats:[0,...realm.links.keys()]})
+}
+function netHit(p,n,from){
+ const fromSeat=from.remote?from.seat:from===player?realm.id:-1
+ if(p.remote){
+  if(p.shield||p.dead)return
+  netSend({t:'hit',to:p.seat,amount:min(600,n),from:fromSeat,f:realm.floor})
+  if(from===player)hitTime=.13
+  return
+ }
+ if(p.boss&&realm.role==='guest'){
+  netSend({t:'boss',id:p.id,amount:min(1200,n),f:realm.floor})
+  hitTime=.13
+ }
+}
+function receive(m,seat){
+ if(!m||typeof m!=='object')return
+ const host=realm.role==='host'
+ if(!host&&m.t==='welcome'&&goodSeat(m.seat)){
+  realm.id=m.seat;realm.ready=true;realm.seq=-1
+  netStatus('Connected · '+seatNames[m.seat]+' · PvP on');drawMenu();return
+ }
+ if(!host&&!realm.ready)return
+ if(m.t==='pose'){
+  const id=host?seat:m.seat
+  readPose(m,id)
+  if(host&&realm.mates.has(id))netSend({...m,seat:id},id)
+  return
+ }
+ if(!host&&m.t==='world'&&Number.isInteger(m.f)&&netOK(m.f,0,10)&&Array.isArray(m.hp)&&m.hp.length===50&&
+  m.hp.every((h,i)=>netOK(h,0,wardMax(i)))&&netOK(m.clock,0,24)&&Array.isArray(m.actors)&&Array.isArray(m.seats)&&Number.isSafeInteger(m.seq)){
+  realm.hp=m.hp.slice();realm.clock=m.clock
+  if(realm.seq!==m.seq||realm.floor!==m.f){
+   realm.mates.clear()
+   enterZone(m.f,m.f?roomPos(realm.seq!==-1&&m.f<realm.floor?65:55):netOK(m.hx,-221,221)&&netOK(m.hz,-221,221)?{x:m.hx,z:m.hz}:placesToPoint(0))
+   realm.seq=m.seq
+   if(mode!=='play')drawMenu()
+  }
+  for(const id of realm.mates.keys())if(!m.seats.includes(id))realm.mates.delete(id)
+  for(const p of active())if(realm.hp[p.n]===0)p.dead=1
+  for(const row of m.actors){
+   if(!Array.isArray(row)||!row.every(Number.isFinite)||row.length!==6)continue
+   const [i,x,z,yaw,k,kick]=row,p=actors[i]
+   if(!p||!p.boss||!guns[k]||i<1||i>5)continue
+   p.goal={x,z};p.yaw=yaw;p.kind=k;p.kick=kick;p.hp=realm.hp[p.n];p.dead=+!p.hp
+  }
+  return
+ }
+ if(m.f!==realm.floor)return
+ const q=realm.mates.get(host?seat:m.from)
+ if(m.t==='boss'&&host&&q&&!q.dead&&Number.isInteger(m.id)&&netOK(m.id,1,5)&&netOK(m.amount,0,1200)){
+  const p=actors[m.id]
+  if(!p.dead&&p.boss&&range(q,p)<150&&visible(q,p))damage(p,m.amount,q)
+ }
+ if(m.t==='hit'&&goodSeat(m.to)&&netOK(m.amount,0,600)){
+  if(host){
+   const victim=m.to===0?player:realm.mates.get(m.to)
+   if(!q||q.dead||!victim||victim===q||shielded(victim)||!visible(q,victim))return
+   if(m.to!==0){netSend({...m,from:seat},seat);return}
+  }
+  if(m.to===realm.id)damage(player,m.amount,q||{team:1,x:player.x,z:player.z+1,kind:0})
+ }
+ if(m.t==='score'&&goodSeat(m.to)){
+  if(m.to===realm.id){realm.kills++;say('Duel won · '+realm.kills+' eliminations')}
+  else if(host)netSend(m,seat)
+ }
+ if(m.t==='fire'&&q&&Array.isArray(m.end)&&m.end.length===3&&m.end.every(n=>netOK(n,-650,650))){
+  q.kick=1;shots.push({a:originOf(q),b:m.end,t:.098,r:.021,c:seatPaint[q.seat]})
+  if(host)netSend({...m,from:seat},seat)
+ }
+}
+function dispatchLink(c,host){
+ let slot=0
+ function connect(){
+  if(host){
+   slot=[1,2,3].find(i=>!realm.links.has(i))
+   if(!slot){c.send({t:'full'});setTimeout(()=>c.close(),250);return}
+  }
+  realm.links.set(slot,c)
+  if(host){
+   c.send({t:'welcome',seat:slot});syncWorld();c.send(posePacket())
+   netStatus(seatNames[slot]+' joined · '+(1+realm.links.size)+'/4 · Online play continues in menus')
+  }
+ }
+ c.on('data',m=>{
+  if(m?.t==='full'&&!host){netStatus('Room full');return}
+  if(realm.links.get(slot)===c)receive(m,slot)
+ })
+ c.on('close',()=>{
+  if(realm.links.get(slot)!==c)return
+  realm.links.delete(slot);realm.mates.delete(slot)
+  if(!host){realm.ready=false;realm.mates.clear();openMenu();netStatus('Host disconnected · Leave room to return to solo')}
+  else netStatus(seatNames[slot]+' left')
+ })
+ c.on('error',()=>netStatus('Connection interrupted · Try reconnecting'))
+ if(c.open)connect();else c.on('open',connect)
+}
+function heartbeat(){
+ if(!realm.links.size)return
+ netSend(posePacket())
+ if(realm.role==='host')syncWorld()
+}
+function loadNetwork(){
+ if(typeof Peer!=='undefined')return Promise.resolve()
+ return new Promise((resolve,reject)=>{
+  const s=document.createElement('script')
+  s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js'
+  s.onload=resolve;s.onerror=reject;document.head.append(s)
+ })
+}
+async function online(host){
+ const code=host?Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join(''):$('roomCode').value.trim().toUpperCase()
+ if(!/^[A-Z2-9]{8}$/.test(code))return netStatus('Enter the host’s eight-character code')
+ if(realm.connecting||realm.links.size||realm.role!=='solo')return
+ realm.peer?.destroy();realm.connecting=true
+ netStatus(host?'Starting server…':'Joining room…')
+ try{
+  await loadNetwork()
+  const prefix='riftfire-keep-v1-'
+  const peer=realm.peer=new Peer(host?prefix+code:undefined,{secure:true,debug:0})
+  peer.on('connection',c=>{if(host&&realm.role==='host')dispatchLink(c,true);else c.close()})
+  peer.on('error',e=>{
+   if(peer!==realm.peer)return
+   realm.connecting=false
+   netStatus(e.type==='peer-unavailable'?'Room unavailable · Check the code':'Network unavailable · Retry or play solo')
+  })
+  peer.on('open',()=>{
+   if(peer!==realm.peer)return
+   realm.connecting=false;realm.role=host?'host':'guest';realm.code=code;realm.ready=host
+   $('roomCode').value=code
+   if(host)netStatus('Server live · Share '+code+' · PvP on')
+   else{
+    const c=peer.connect(prefix+code,{reliable:true,serialization:'json'})
+    dispatchLink(c,false)
+    setTimeout(()=>{if(peer===realm.peer&&!realm.ready)netStatus('No connection · Check the host or try another network')},12500)
+   }
+   drawMenu()
+  })
+ }catch{realm.connecting=false;netStatus('Could not load multiplayer · Solo is available')}
+}
+
+function frontierMenu(){
+ const f=realm.floor,guest=realm.role==='guest'
+ $('kicker').textContent='OPEN WORLD　 /　 PvP　 ·　 '+(realm.mates.size+1)+' OF 4'
+ $('heading').innerHTML='RIFT<span>FIRE</span>'
+ $('summary').textContent='Explore five connected districts. Cross the red gates east of Sakura Ward and clear ten floors of Kurenai Keep. The host leads everyone through the lifts.'
+ $('mapControls').hidden=$('newRun').hidden=$('resetConfirm').hidden=true
+ $('roomBox').hidden=false
+ $('modeLink').href='./';$('modeLink').textContent='Return to campaign'
+ $('guide').innerHTML='M map　·　E enter / use lift　·　Tab gear<br>WASD move　·　V sprint　·　Space jump<br>Click fire　·　Shift aim　·　R reload<br>1–4 guns　·　5–7 melee　·　F switch<br>Q E X Z items · E uses gates first'
+ $('route').innerHTML='<div class="current"><b>'+(f?'Kurenai Keep · F'+f:region.name)+'<em>'+realm.hp.filter(v=>v<=0).length+' / 50 Wardens defeated</em></b><span>'+worldHour()+'<br>'+ (realm.code||'SOLO')+'</span></div>'
+ $('saveNote').textContent=guest?'The host saves this world':'World checkpoint separate from campaign'
+ $('resume').textContent=started?'RESUME WORLD':'ENTER WORLD'
+ $('resume').disabled=guest&&!realm.ready
+ $('roomHost').hidden=$('roomJoin').hidden=realm.role!=='solo'
+ $('roomExit').hidden=realm.role==='solo'
+ $('roomCode').readOnly=realm.role!=='solo'
+ $('destinations').hidden=!!f||guest
+ drawKit()
+}
+function worldHour(){
+ const n=floor(realm.clock*60)
+ return String(floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
+}
+function worldAtlas(){
+ const el=$('atlas'),ctx=el.getContext('2d'),f=realm.floor
+ const X=x=>f?16+(x-90)*3:214+x*.91,Z=z=>f?412-(z-38)*3:214-z*.91
+ ctx.fillStyle='#071521';ctx.fillRect(0,0,428,428)
+ function dotAt(p,r,color){
+  ctx.beginPath();ctx.arc(X(p.x),Z(p.z),r,0,TAU);ctx.fillStyle=color;ctx.fill()
+ }
+ function line(a,b,c,d,color,w){
+  ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(X(a),Z(b));ctx.lineTo(X(c),Z(d));ctx.stroke()
+ }
+ if(f){
+  for(const w of realm.walls){
+   let dx=w.vertical?0:1,dz=w.vertical?1:0
+   for(const s of [-1,1]){
+    let n=w.passage?2:0
+    line(w.x+s*dx*n,w.z+s*dz*n,w.x+s*dx*6,w.z+s*dz*6,'#d4b388',3)
+   }
+  }
+  dotAt(roomPos(55),8,'#62ecff');dotAt(roomPos(65),8,'#ffcd46')
+  for(const p of active())dotAt(p,7,'#ff524c')
+ }else{
+  for(const [i,a] of places.entries()){
+   const x=[-80,-228,-228,80,-80,90][i],z=[226,226,0,0,0,170][i]
+   ctx.fillStyle=['#583c50','#543c29','#244962','#594333','#32295d','#714023'][i]
+   ctx.fillRect(X(x),Z(z),[160,148,148,148,160,132][i]*.91,(i===5?132:226)*.91)
+  }
+  for(let u=-180;u<=180;u+=60){
+   line(u,-225,u,225,'#c5d6ff44',8);line(-225,u,225,u,'#c5d6ff44',8)
+  }
+  for(const r of roofs){ctx.fillStyle='#0004';ctx.fillRect(X(r.x-r.w),Z(r.z+r.d),r.w*1.82,r.d*1.82)}
+  ctx.fillStyle='#ab5934';ctx.fillRect(X(90),Z(170),120,120)
+  for(let i=0;i<6;i++){
+   ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold '+(realm.big?14:20)+'px Arial'
+   ctx.fillText((realm.big?places[i][0]:['SAKURA','FOUNDRY','SKYPORT','ASHFALL','NEON','KEEP'][i]),X([0,-156,-156,156,0,156][i]),Z(places[i][2]+20))
+  }
+  dotAt(gate,9,'#ffce60')
+ }
+ for(const p of realm.mates.values())if(!p.dead)dotAt(p,7,'#fc7dc2')
+ ctx.save();ctx.translate(X(player.x),Z(player.z));ctx.rotate(player.yaw)
+ ctx.fillStyle='#c1ff62';ctx.strokeStyle='#09202d';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(10,12);ctx.lineTo(0,8);ctx.lineTo(-10,12);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()
+}
+function frontierHud(){
+ const f=realm.floor,n=realm.hp.filter(h=>!h).length
+ $('blue').textContent=realm.mates.size+1;$('red').textContent=f?active().length:50-n
+ $('leftSide').textContent='ONLINE';$('rightSide').textContent='WARDENS'
+ html('goal','<span>'+worldHour()+'　·　PvP</span>'+(f?'FLOOR '+f+' / 10':'OPEN WORLD'))
+ html('where',seatNames[realm.id].toUpperCase()+'　·　'+realm.kills+' K / '+realm.death+' D　·　'+(realm.code||'SOLO')+'　·　'+n+'/50')
+ $('mark').style.display='none'
+ const boss=active().sort((a,b)=>dist(a,player)-dist(b,player))[0]
+ html('enemyBar',boss?'WARDEN '+(boss.n+1)+'　·　'+round(dist(boss,player))+' m　·　'+Math.ceil(boss.hp)+' HP<div><i style="width:'+100*boss.hp/boss.max+'%"></i></div>':'')
+ let tip=f?'Red dots · Wardens　/　Gold · Lift':'Kurenai Keep · '+round(dist(player,gate))+' m'
+ if(!f&&dist(player,gate)<8)tip='E · Enter Kurenai Keep'
+ if(f&&dist(player,roomPos(55))<4.5)tip=f===1?'E · Leave keep':'E · Descend'
+ if(f&&dist(player,roomPos(65))<4.5)tip=active().length?'Lift sealed · Clear floor':f===10?'E · Claim victory':'E · Ascend'
+ if(player.dead)tip='Respawn · '+max(0,realm.back-time).toFixed(1)+'s'
+ else if(time<realm.spawn)tip='Spawn shield · '+(realm.spawn-time).toFixed(1)+'s'
+ $('mapTip').textContent=tip
+ if(time>=realm.redraw||!realm.redraw){worldAtlas();realm.redraw=time+.085}
+ for(let id=0;id<4;id++){
+  const p=realm.mates.get(id),el=$('rival'+id)
+  if(!p||p.dead||!visible(player,p)){el.hidden=true;continue}
+  place(el,p,p.y+2.3,false)
+  el.textContent=p.name+' · '+(p.shield?'SHIELD':Math.ceil(p.hp)+' HP')
+ }
+}
+function setupFrontier(){
+ $('atlasBox').hidden=false
+ $('roomHost').onclick=()=>online(true);$('roomJoin').onclick=()=>online(false)
+ $('roomExit').onclick=()=>{realm.peer?.destroy();location.reload()}
+ for(let i=0;i<4;i++){
+  const el=document.createElement('div');el.id='rival'+i;el.className='localTag danger';el.hidden=true;$('markers').append(el)
+ }
+ for(const [i,a] of places.entries()){
+  const button=document.createElement('button')
+  button.textContent=a[0]
+  button.onclick=()=>{
+   if(realm.floor||realm.role==='guest')return
+   const q=placesToPoint(i)
+   for(let step=0;step<12&&blocked(q.x,q.z);step++)q.z+=1.55
+   player.x=q.x;player.z=q.z;player.y=altitude(q.x,q.z);player.vy=0;player.cut=player.airHammer=null
+   player.yaw=PI/2;pitch=0;realm.spawn=time+2;districtNow();drawMenu();render(time)
+  }
+  $('destinations').append(button)
+ }
+ openFrontier()
+ if(typeof setInterval==='function')setInterval(heartbeat,80)
+}
 
 // A map link chooses a fresh starting map only when there is no run to resume.
 if(typeof location!=='undefined'){
@@ -4318,7 +5014,7 @@ plannedMap=firstMap
 $('mapPicker').value=String(firstMap)
 addEventListener('resize',()=>{resize();if(mode==='pause'||mode==='end')render(time)})
 resize();$('hud').hidden=true
-if(!loadRun()){roundReset();drawMenu()}
+if(OW)setupFrontier();else if(!loadRun()){roundReset();drawMenu()}
 let last=performance.now(),meterAt=last,frames=0
 function loop(now){
  if(mode==='play'){
@@ -4330,7 +5026,7 @@ function loop(now){
  // Equal substeps avoid a final nearly-zero move being rounded to zero at
  // 30/60 Hz. A rounded-off move used to turn the entire crowd at once.
  const parts=Math.ceil(dt*60-1e-8)
- for(let i=0;i<parts&&mode==='play';i++)step(dt/parts)
+ for(let i=0;i<parts&&(mode==='play'||OW&&realm.links.size&&realm.ready);i++)step(dt/parts)
  if(mode==='play'&&now>=saveAt&&!staleRun)saveRun()
  if(mode==='ready'||mode==='play')render(mode==='ready'?now/1000:time)
  requestAnimationFrame(loop)
