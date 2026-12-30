@@ -1126,8 +1126,8 @@ const opening=[
  ['Nightfall',9,172,.42,4.5],
  ['Overrun',12,208,.47,5]
 ]
-const wardenHP=i=>2*(i<5?[180,274,394,542,720][i]:round(720*difficulty(i)[2]/208))
-const enemyHP=p=>p.boss?wardenHP(wave):round(stage()[2]*2.5*(p.elite?1.25:1))
+const wardenHP=i=>round(1.8*(i<5?[180,274,394,542,720][i]:round(720*difficulty(i)[2]/208)))
+const enemyHP=p=>p.boss?wardenHP(wave):round(stage()[2]*2.1*(p.elite?1.25:1))
 function difficulty(i){
  if(i<5)return opening[i]
  const n=i-4
@@ -1709,7 +1709,7 @@ function seesPlayer(p){
  // Close encounters bypass the view cone, but never solid cover.
  if(d<=closeRange)return visible(p,player)
  const tracking=p.state==='alert',reported=time<p.reportUntil
- const sight=reported?165:(tracking?105:72)+min(48,wave*3)
+ const sight=reported?165:(tracking?92:60)+min(40,wave*2.5)
  if(d>sight)return false
  const forward=sin(p.yaw)*(player.x-p.x)+cos(p.yaw)*(player.z-p.z)
  return forward>=d*(tracking?.12:.42)&&visible(p,player)
@@ -1980,7 +1980,7 @@ function ai(p,dt){
   return
  }
  if(p.state!=='alert'){
-  p.delay=time<p.reportUntil ? .09 : dist(p,player)<=closeRange ? .18 : max(.19,.48-.045*wave)
+  p.delay=time<p.reportUntil ? .09 : dist(p,player)<=closeRange ? .28 : max(.34,.63-.045*wave)
   p.route=null
  }
  p.state='alert'
@@ -2009,7 +2009,7 @@ function ai(p,dt){
  p.yaw=atan2(e.x-p.x,e.z-p.z);p.tilt=atan2(e.y-p.y-.48,max(.1,dist(e,p)))
  if(d<=(roofOnly(p)?guns[p.kind].reach:min(guns[p.kind].reach,[55,41,21,82][k]))&&p.delay<=0&&!p.attack&&!p.load&&!p.swap&&visible(p,e)){
   shoot(p)
-  if((k===0||k===1)&&p.ammo[p.kind]%5===0)p.delay=p.phase?.22:.38+rand()*.35
+  if((k===0||k===1)&&p.ammo[p.kind]%5===0)p.delay=p.phase?.30:.48+rand()*.35
  }
 }
 function deployEnemies(){
@@ -3144,9 +3144,6 @@ function loadRun(){
    for(const p of s.fighters){
     if(p.dead)continue
     if(p.team){
-     const health=p.hp/p.max
-     p.max=p.boss?wardenHP(s.wave):round(difficulty(s.wave)[2]*2.5*(p.elite?1.25:1))
-     p.hp=p.max*health
      p.steelWait[0]=min(enemyCutDelay,p.steelWait[0])
     }
     if(s.mapId!==4){
@@ -3176,6 +3173,14 @@ function loadRun(){
  currentStage=difficulty(wave)
  s.fighters.forEach((state,i)=>{
   if(state.cut)state.cut.hits=new Set(state.cut.hits.map(id=>actors[id]))
+  // Retune existing fights once, keeping each surviving enemy's health percentage.
+  if(i&&!state.dead){
+   const maximum=enemyHP(state)
+   if(state.max>0&&state.max!==maximum){
+    state.hp=maximum*(state.hp/state.max)
+    state.max=maximum
+   }
+  }
   Object.assign(actors[i],state)
  })
  for(const shot of s.spears)spears.push({...shot,p:actors[shot.p]})
