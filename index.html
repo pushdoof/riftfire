@@ -1568,7 +1568,7 @@ const steelKit=[
  ['Katana',0x6af8f3,'Aim up and click to launch. Chain cuts in midair to reach rooftops.'],
  ['Spear',0x97fc59,'Tap left click to jab. Hold to aim, then release to throw.'],
  ['Mace',0xffbd45,'Tap Space up to five times. Land to slam, or click in the air to dive.'],
- ['Bloody Hand',0xff5167,'Hold left click to lift an enemy. Aim and release to throw.']
+ ['Bloody Hand',0xff5167,'Hold left click to lift an enemy or civilian. Aim and release to throw.']
 ]
 // The relic lives outside the run so a reset cannot take it away.
 const handKey='riftfire.relic.bloody-hand.v1',handLink=typeof location!=='undefined'&&new URLSearchParams(location.search).get('claim')==='bloody-hand'
@@ -1617,7 +1617,7 @@ function handPanel(){
  const owned=handRank===2,ready=handRank===1,on=armed&&selectedSteel===3
  $('relic').hidden=tab!==3&&!ready
  $('handStatus').textContent=(owned?'UNLOCKED':ready?'REWARD READY':'SPECIAL  /  LOCKED')+'　 ·　 8'
- $('handInfo').textContent=owned?'Hold left click to lift an enemy. Aim and release to throw.':ready?'Map cleared. Claim your reward to use it in both modes.':'Eliminate every civilian on one map.  '+civilCount+' / '+(civilTotal||crowdSize)
+ $('handInfo').textContent=owned?'Hold left click to lift an enemy or civilian. Aim and release to throw.':ready?'Map cleared. Claim your reward to use it in both modes.':'Eliminate every civilian on one map.  '+civilCount+' / '+(civilTotal||crowdSize)
  if(!handStored)$('handInfo').textContent+='  Storage off · session only.'
  $('handClaim').hidden=!handRank
  $('handClaim').textContent=ready?'Claim ›':on?'Equipped':'Equip ›'
@@ -1626,16 +1626,19 @@ function handPanel(){
 $('handClaim').onclick=e=>{e.preventDefault();claimHand()}
 addEventListener('storage',e=>{if(e.key===handKey){readHand();handPanel()}})
 
-// One tether per caster. Only the host simulates enemy movement and impact.
+// One tether per caster. The host simulates all lifted NPCs and impacts.
 const grips=new Map(),handHue=0xff304e,handDelay=1.6
 let clutch=false,handCool=0,handFlex=0,handCast=0
 const torso=p=>[p.x,p.y+1,p.z]
 const gripTime=p=>p.boss?2.2:5
+// The keep shares its coordinates with the outdoor map. Never grab a pedestrian through its floor.
+const handNPC=a=>a&&!a.dead&&!a.remote&&(a.team===1||a.local&&!realm.floor)
 function handTarget(q,yaw,tilt,reach,skip){
  const src=originOf(q),dir=facing(yaw,tilt)
  let best=Infinity,chosen
- for(const a of actors){
-  if(!a.team||a.dead||a===skip||grips.has(a))continue
+ for(const a of directTargets(src,reach)){
+  if(!handNPC(a)||a===skip||grips.has(a))continue
+  if(abs(a.x-q.x)>reach+2||abs(a.z-q.z)>reach+2)continue
   const v=sub(torso(a),src),d=dot(v,dir)
   if(d<.2||d>reach)continue
   const u=sub(v,scale(dir,d)),r=.68+.013*d
@@ -1646,9 +1649,12 @@ function handTarget(q,yaw,tilt,reach,skip){
  return chosen
 }
 function grasp(q,a){
- if(!a||a.dead||!a.team||grips.has(a)||q.dead||time<(q.gripUntil||0))return false
+ if(!handNPC(a)||grips.has(a)||q.dead||time<(q.gripUntil||0))return false
  for(const h of grips.values())if(h.q===q)return false
- Object.assign(a,{airHammer:null,cut:null,vault:null,roofId:-1,route:null,vy:0,swing:0,walk:0,jumps:0,kick:0})
+ if(a.local){
+  runFrom(a,q)
+  a.bumpX=a.bumpZ=a.stride=a.recoil=a.vy=a.idleDt=0
+ }else Object.assign(a,{airHammer:null,cut:null,vault:null,roofId:-1,route:null,vy:0,swing:0,walk:0,jumps:0,kick:0})
  grips.set(a,{q,seat:q.remote?q.seat:0,age:0,v:null})
  effect(a,handHue,.78)
  return true
@@ -1659,7 +1665,8 @@ function dropGrip(a,h){
  if(!h.v&&h.q.remote)try{realm.links.get(h.seat)?.send({t:'missGrip',seq:realm.seq,f:realm.floor})}catch{}
  if(!a.dead){
   a.stun=max(a.stun,.48);a.vy=0
-  if(!OW)investigate(a,{x:h.q.x,y:h.q.y,z:h.q.z},4)
+  if(a.local)runFrom(a,h.q)
+  else if(!OW)investigate(a,{x:h.q.x,y:h.q.y,z:h.q.z},4)
  }
 }
 function castEnemy(a,h,yaw,tilt){
@@ -1675,7 +1682,7 @@ function castEnemy(a,h,yaw,tilt){
 function pressGrip(){
  if(clutch||handCool||winner||handRank!==2||player.stun)return
  const a=handTarget(player,player.yaw,pitch,42)
- if(!a){say('Aim at an enemy within 42 m',1);return}
+ if(!a){say('Aim at an enemy or civilian within 42 m',1);return}
  if(realm.role==='guest'){
   netSend(posePacket())
   netSend({t:'grasp',seq:realm.seq,id:a.id,f:realm.floor,yaw:player.yaw,tilt:pitch})
@@ -1699,8 +1706,8 @@ function clearGrips(){
 function gripCommand(m,q){
  if(!q||q.dead||winner||(!OW&&mode!=='play')||m.seq!==realm.seq||!netOK(m.yaw,-1e7,1e7)||!netOK(m.tilt,-1.25,1.25))return
  if(m.t==='grasp'){
-  const a=Number.isInteger(m.id)&&actors[m.id]
-  if(q.blade===3&&a&&a.team&&range(q,a)<45&&visible(q,a)&&
+  const a=Number.isInteger(m.id)&&byId(m.id)
+  if(q.blade===3&&handNPC(a)&&range(q,a)<45&&visible(q,a)&&
    dot(unit(sub(torso(a),originOf(q))),facing(m.yaw,m.tilt))>.78&&grasp(q,a))return
   try{realm.links.get(q.seat)?.send({t:'missGrip',seq:realm.seq,f:realm.floor})}catch{}
  }else for(const [a,h] of grips)if(h.q===q&&!h.v){
@@ -1708,17 +1715,28 @@ function gripCommand(m,q){
  }
 }
 function gripRows(){
- return Array.from(grips,([a,h])=>[a.id,h.seat,+!!h.v,round(h.age*100)])
+ return Array.from(grips,([a,h])=>{
+  const row=[a.id,h.seat,+!!h.v,round(h.age*100)]
+  // Carry lifted pedestrians at the combat tick rate, independently of crowd updates.
+  if(a.local)row.push(a.x,a.y,a.z,a.yaw)
+  return row
+ })
 }
 function readGrips(rows){
  grips.clear()
  if(!Array.isArray(rows)||rows.length>4)return
  for(const row of rows){
   if(!Array.isArray(row))continue
-  const [i,seat,flying,age]=row,a=actors[i]
-  if(!Number.isInteger(i)||!a?.team||a.dead||!goodSeat(seat)||!netOK(age,0,600))continue
-  const q=seat===realm.id?player:realm.mates.get(seat)
-  if(q)grips.set(a,{q,seat,v:!!flying,age:age/100})
+  const [i,seat,flying,age,x,y,z,yaw]=row
+  if(!Number.isInteger(i)||!goodSeat(seat)||!netOK(age,0,600))continue
+  const a=byId(i),q=seat===realm.id?player:realm.mates.get(seat)
+  if(!q||!handNPC(a))continue
+  if(a.local){
+   if(!a.net||!netOK(x,-222,222)||!netOK(z,-222,222)||!netOK(y,-5,500)||!Number.isFinite(yaw))continue
+   Object.assign(a.net,{x,y,z,a:yaw})
+   a.stride=a.wind=0
+  }
+  grips.set(a,{q,seat,v:!!flying,age:age/100})
  }
 }
 function handImpact(a,h,other){
@@ -1726,8 +1744,8 @@ function handImpact(a,h,other){
  effect(a,handHue,4.7)
  if(h.q===player){sound('hit');impact=.14}
  dropGrip(a,h)
- for(const b of active()){
-  if(b===a||range(a,b)>5.4||!visible(a,b))continue
+ for(const b of directTargets(torso(a),5.4)){
+  if(b===a||!handNPC(b)||range(a,b)>5.4||!visible(a,b))continue
   const hit=b===other
   b.stun=max(b.stun,hit?1.25:.68)
   damage(b,round(power*(hit?1.3:.55)*(b.boss?.64:1)),h.q)
@@ -1768,7 +1786,7 @@ function stepGrips(dt){
    h.v[1]-=10*dt
    const moved=moveGripped(a,scale(h.v,dt),true)
    let other
-   for(const b of actors)if(b.team&&a!==b&&!b.dead&&abs(a.y-b.y)<1.84&&dist(a,b)<1.16&&visible(a,b)){other=b;break}
+   for(const b of directTargets(torso(a),2))if(a!==b&&handNPC(b)&&abs(a.y-b.y)<1.84&&dist(a,b)<1.16&&visible(a,b)){other=b;break}
    if(!moved||other||h.age>1.9)handImpact(a,h,other)
   }
   if(winner)break
@@ -2796,7 +2814,7 @@ function roadContacts(){
   for(let line=k-256*pad;line<=k+256*pad;line+=256)for(let cell=line-pad;cell<=line+pad;cell++)
    for(let i=occupiedCells[cell];i>=0;i=nextResident[i]){
     const c=residents[i]
-    if(c.dead||c.y>altitude(v.x,v.z)+1.46)continue
+    if(c.dead||grips.has(c)||c.y>altitude(v.x,v.z)+1.46)continue
     const x=c.x-mx,z=c.z-mz
     if(abs(x*a-z*b)>w||abs(x*b+z*a)>l)continue
     const key=pool===traffic?100+v.phase:v.id
@@ -2820,7 +2838,7 @@ function hurtWalker(c,n,yaw){
   c.dead=1;streetDown();c.downAt=time;c.yaw=yaw;c.stride=c.wind=c.recoil=0;c.state='walk';c.target=-1
  }else c.recoil=.25
  if(realm.role==='host'&&(n>=1||c.dead))
-  netSend({t:'injury',f:0,id:c.id,h:c.hp,x:c.x,z:c.z,yaw:c.yaw,v:c.vy,dx:c.bumpX||0,dz:c.bumpZ||0})
+  netSend({t:'injury',f:0,id:c.id,h:c.hp,x:c.x,y:c.y,z:c.z,yaw:c.yaw,v:c.vy,dx:c.bumpX||0,dz:c.bumpZ||0})
 }
 function tumble(c,dt){
  if(c.bumpX||c.bumpZ){
@@ -2853,7 +2871,7 @@ function streetLife(dt){
   }
   for(const f of ['slow','fire','stun','recoil'])if(c[f])c[f]=max(0,c[f]-dt)
   if(c.fire)damage(c,c.dot*dt,player);else c.dot=0
-  if(c.dead)continue
+  if(c.dead||grips.has(c))continue
   tumble(c,dt)
   c.stride*=Math.exp(-3*dt)
   if(c.stun){c.wind=0;continue}
@@ -4360,7 +4378,7 @@ function localLabels(occupied){
  let count=0
  for(const c of visibleResidents){
   if(c.dead)continue
-  const d=range(c,player),alert=fighting(c)||c.state==='ready'
+  const grip=grips.get(c),d=range(c,player),alert=!!grip||fighting(c)||c.state==='ready'
   if(d>(alert?43:12)||dot(fw,unit(sub(originOf(c),eye)))<(alert?.41:.94)||!visible(player,c))continue
   let tag=residentTags[count]
   if(!tag){
@@ -4375,7 +4393,7 @@ function localLabels(occupied){
   tag.style.top=max(48,y)+'px';occupied.push([x,y]);count++
   const hostile=alert&&c.target===0
   tag.className='localTag'+(hostile?' danger':'')
-  const msg=alert?(hostile?'! ':OW?'! ':'VS GUARD · ')+streetKit[mapId].name.toUpperCase()+
+  const msg=grip?(grip.v?'HURLED':'LIFTED')+' · '+(mapId===3?'INFECTED':'CIVILIAN'):alert?(hostile?'! ':OW?'! ':'VS GUARD · ')+streetKit[mapId].name.toUpperCase()+
    (c.state==='ready'?' · '+max(0,c.ready-time).toFixed(1)+'s':mapId===4?' · '+c.rounds+'/5':c.wind?' · !':''):
    (mapId===3?'INFECTED':'CIVILIAN')+(c.state==='flee'?' · FLEEING':'')
   const label=msg+(localThreat(c)||c.hp<c.max?'<i style="--left:'+clamp(100*c.hp/c.max,0,100)+'%"></i>':'')
@@ -5709,8 +5727,9 @@ function guestStreet(m){
  if(m.t==='injury'){
   const c=Number.isInteger(m.id)&&residents[m.id-actors.length]
   if(!c||![m.dx,m.dz,m.v,m.yaw,m.h,m.x,m.z].every(Number.isFinite)||!netOK(m.h,0,c.max)||!netOK(m.x,-245,245)||!netOK(m.z,-245,245))return
+  if(netOK(m.y,-5,500))c.y=m.y
   c.hp=m.h;c.x=m.x;c.z=m.z;c.bumpX=m.dx;c.bumpZ=m.dz;c.vy=m.v;c.recoil=.25
-  if(!m.h){c.dead=1;c.yaw=m.yaw;c.downAt=time;c.wind=c.stride=c.recoil=0;c.state='walk';c.net=null}
+  if(!m.h){grips.delete(c);c.dead=1;c.yaw=m.yaw;c.downAt=time;c.wind=c.stride=c.recoil=0;c.state='walk';c.net=null}
   return
  }
  if(!Array.isArray(m.rows)||m.rows.length>crowdSize)return
@@ -5724,7 +5743,7 @@ function guestStreet(m){
   const [i,u,v,a,h,s,mine,ammo,wait,y]=row,c=residents[i]
   if(!Number.isInteger(i)||!c||!Number.isInteger(s)||!crowdStates[s]||!netOK(u,-12200,12200)||!netOK(v,-12200,12200)||!netOK(a,-315,315)||!netOK(h,1,c.max))continue
   const x=u/50,z=v/50
-  if(c.dead||!c.net||hypot(c.x-x,c.z-z)>5){c.x=x;c.z=z;c.yaw=a/100;c.y=altitude(x,z)}
+  if(c.dead||!c.net||!grips.has(c)&&hypot(c.x-x,c.z-z)>5){c.x=x;c.z=z;c.yaw=a/100;c.y=altitude(x,z)}
   c.net={x,z,a:a/100,y:netOK(y,-50,2000)?y/50:altitude(x,z),serial}
   c.hp=h;c.dead=0;c.state=crowdStates[s];c.target=s>1?mine?0:1:-1
   c.rounds=netOK(ammo,0,5)?ammo:5;c.ready=time+(netOK(wait,0,500)?wait/10:0);c.armedAt=0;c.clear=true
@@ -5738,10 +5757,11 @@ function animateStreet(dt){
   if(c.dead){if(time-c.downAt<1.6)tumble(c,dt);continue}
   const n=c.net
   if(!n)continue
-  const dx=(n.x-c.x)*k,dz=(n.z-c.z)*k,d=hypot(dx,dz)
-  c.x+=dx;c.z+=dz;c.y+=(n.y-c.y)*k
-  c.yaw+=atan2(sin(n.a-c.yaw),cos(n.a-c.yaw))*k
-  c.stride+=(min(1,d/max(.001,dt*1.7))-c.stride)*k
+  const lifted=grips.has(c),follow=lifted?1-Math.exp(-dt*22):k
+  const dx=(n.x-c.x)*follow,dz=(n.z-c.z)*follow,d=hypot(dx,dz)
+  c.x+=dx;c.z+=dz;c.y+=(n.y-c.y)*follow
+  c.yaw+=atan2(sin(n.a-c.yaw),cos(n.a-c.yaw))*follow
+  c.stride=lifted?0:c.stride+(min(1,d/max(.001,dt*1.7))-c.stride)*k
   c.step+=d*c.gait;c.recoil=max(0,c.recoil-dt)
   placeResident(c,c.id-actors.length)
  }
