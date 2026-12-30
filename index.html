@@ -704,7 +704,7 @@ function districtStreet(x,z){
   if(!x&&z%120===0){
    box(0,19,z-20,26,3.6,4,paints[2][2])
    box(0,17.1,z-20,26,.34,4.45,0x43eaff,2)
-   solid.push({x:0,z:z-20,w:13,d:2.1,base:16.9,h:20.8})
+   solid.push({x:0,z:z-20,w:13,d:2.1,base:16.9,h:20.8,kind:'building'})
   }
  }else if(mapId===3){
   for(let s of [-1,1])for(let i=0;i<8;i++){
@@ -844,7 +844,7 @@ function buildCity(){
  }
  box(0,193,206,.66,26,.66,steel)
  gem(0,206,206,.68,1.75,0xff3228,2)
- solid.push({x:0,z:206,w:14,d:14,h:180})
+ solid.push({x:0,z:206,w:14,d:14,h:180,kind:'building'})
  }else{
   const height=[66,74,185,53][mapId]
   districtBlock(0,0,206,22,22,height,0,false)
@@ -1348,8 +1348,11 @@ function indexObstacles(){
  }
 }
 function nearby(x,z){return cells.get(cell(x,z))||[]}
+function blockingObject(x,z,y,r,height){
+ return nearby(x,z).find(o=>o.h>y+.001&&(o.base||0)<y+height&&inside(x,z,o,r))
+}
 function blocked(x,z,y=altitude(x,z),r=.4,height=1.94){
- return nearby(x,z).some(o=>o.h>y+.001&&(o.base||0)<y+height&&inside(x,z,o,r))
+ return !!blockingObject(x,z,y,r,height)
 }
 function move(p,dx,dz){
  if(OW){
@@ -1745,10 +1748,12 @@ function readGrips(rows){
   grips.set(a,{q,seat,v:!!flying,age:age/100})
  }
 }
-function handImpact(a,h,other){
- const power=round(385+stage()[2]*.9)
- effect(a,handHue,4.7)
- if(h.q===player){sound('hit');impact=.14}
+function handImpact(a,h,other,surface){
+ // Only a direct collision with another NPC or a structure gets the full shockwave.
+ const hard=!!other||surface==='building'
+ const power=round(385+stage()[2]*.9)*(hard?1:.25)
+ effect(a,handHue,hard?4.7:2.35)
+ if(h.q===player){sound('hit',0,hard?1:.55);impact=hard?.14:.05}
  dropGrip(a,h)
  for(const b of directTargets(torso(a),5.4)){
   if(b===a||!handNPC(b)||range(a,b)>5.4||!visible(a,b))continue
@@ -1762,10 +1767,15 @@ function moveGripped(a,delta,flying){
  const steps=max(1,Math.ceil(hypot(...delta)/.22))
  for(let i=0;i<steps;i++){
   const x=a.x+delta[0]/steps,z=a.z+delta[2]/steps,y=a.y+delta[1]/steps,g=altitude(x,z)
-  if(abs(x)>221||abs(z)>221||OW&&realm.floor&&y>realm.y+16.35||blocked(x,z,max(y,g),.39,1.93)||flying&&y<=g)return false
+  if(abs(x)>221||abs(z)>221||OW&&realm.floor&&y>realm.y+16.35)return 'limit'
+  const obstacle=blockingObject(x,z,max(y,g),.39,1.93)
+  if(obstacle){
+   return obstacle.roof||obstacle.kind==='building'||obstacle.kind==='keep'||realm.floor?'building':'prop'
+  }
   a.x=x;a.z=z;a.y=max(g,y)
+  if(flying&&y<=g)return 'ground'
  }
- return true
+ return null
 }
 function stepGrips(dt){
  handCool=max(0,handCool-dt);handCast=max(0,handCast-dt)
@@ -1784,16 +1794,17 @@ function stepGrips(dt){
    const goal=add(add(originOf(q),scale(dir,4.6)),scale(side,1.28))
    goal[1]+=.49+.12*sin(5*h.age)
    const delta=sub(goal,torso(a)),n=hypot(...delta)
-   if(!moveGripped(a,scale(delta,min(1-Math.exp(-dt*14),dt*68/(n||1))),false)){
+   if(moveGripped(a,scale(delta,min(1-Math.exp(-dt*14),dt*68/(n||1))),false)){
     dropGrip(a,h);if(q===player)say('Grip blocked',.9);continue
    }
    a.yaw=a.poseYaw=q.yaw+PI
   }else{
    h.v[1]-=10*dt
-   const moved=moveGripped(a,scale(h.v,dt),true)
+   const surface=moveGripped(a,scale(h.v,dt),true)
    let other
    for(const b of directTargets(torso(a),2))if(a!==b&&handNPC(b)&&abs(a.y-b.y)<1.84&&dist(a,b)<1.16&&visible(a,b)){other=b;break}
-   if(!moved||other||h.age>1.9)handImpact(a,h,other)
+   if(other||surface&&surface!=='limit')handImpact(a,h,other,surface)
+   else if(surface==='limit'||h.age>1.9)dropGrip(a,h)
   }
   if(winner)break
  }
