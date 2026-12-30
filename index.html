@@ -2217,7 +2217,7 @@ function populateStreets(restore=false){
  }
 }
 function runFrom(c,p){
- c.state='flee';c.wind=0;c.target=-1;c.until=time+5+c.id%4
+ c.state='flee';c.pauseUntil=0;c.blockedFor=0;c.wind=0;c.target=-1;c.until=time+5+c.id%4
  c.dir=atan2(c.x-p.x,c.z-p.z)+(c.id%3-1)*.24
 }
 function witnessFire(shooter){
@@ -2263,7 +2263,33 @@ function respond(c,p){
  }else streetImpact(c,p)
  if(range(c,player)<38)sound(mapId===4||mapId===2?'zap':'hit',1,.26)
 }
+function streetTurn(c,blockedAhead){
+ // Randomness follows each walker's own decisions, independent of frame rate.
+ c.trip=(c.trip||0)+1
+ const salt=Math.imul(c.trip,7919)
+ const side=crowdNoise(c.id,salt)<.5?1:-1
+ const base=round(c.dir/(PI/2))*PI/2
+ const choices=blockedAhead?[side,-side,2]:[side,-side,0,2]
+ for(const offset of choices){
+  const a=base+offset*PI/2+(crowdNoise(c.id,salt+127)-.5)*.16
+  if(blocked(c.x+sin(a)*1.1,c.z+cos(a)*1.1,undefined,.46)||
+     blocked(c.x+sin(a)*2.8,c.z+cos(a)*2.8,undefined,.46))continue
+  c.dir=a;break
+ }
+ if(c.state==='walk'){
+  c.turnAt=time+6+crowdNoise(c.id,salt+37)*14
+  if(!blockedAhead&&crowdNoise(c.id,salt+89)<.18)c.pauseUntil=time+.6+crowdNoise(c.id,salt+1)*2.15
+ }
+ c.blockedFor=0
+}
 function walkStreet(c,a,speed,dt){
+ if(dt<1e-7)return
+ if(c.state==='walk'){
+  if(c.pauseUntil>time)return
+  // Curve into corners at an individual rate rather than sliding sideways.
+  const delta=a-c.yaw,rate=dt*(2.6+1.3*c.pace)
+  a=c.yaw+clamp(atan2(sin(delta),cos(delta)),-rate,rate)
+ }
  let vx=sin(a),vz=cos(a),px=0,pz=0
  const k=crowdCell(c.x,c.z)
  // Give passing walkers room, and favor one side in head-on encounters.
@@ -2283,10 +2309,13 @@ function walkStreet(c,a,speed,dt){
  c.yaw+=clamp(atan2(sin(turn),cos(turn)),-dt*7,dt*7)
  move(c,step*vx*norm,step*vz*norm)
  const moved=hypot(c.x-oldX,c.z-oldZ)
- if(moved<step*.25){
-  c.dir=a+(crowdNoise(c.id,floor(time*3))>.5?PI/2:-PI/2)
-  if(fighting(c))c.dodge=time+.55
- }
+ if(step>1e-6&&moved<step*.25){
+  c.blockedFor=(c.blockedFor||0)+dt
+  if(c.blockedFor>.11+.19*crowdNoise(c.id,193)){
+   c.dir=a;streetTurn(c,true)
+   if(fighting(c))c.dodge=time+.55
+  }
+ }else c.blockedFor=0
  c.stride+=min(1,dt*10)*(min(1,moved/(4*dt)+.2)-c.stride)
  c.step+=moved*c.gait
 }
@@ -2318,12 +2347,7 @@ function streetLife(dt){
   if(c.state==='walk'||c.state==='flee'){
    if(c.state==='flee'&&time>=c.until){c.state='walk';c.turnAt=0}
    if(max(abs(c.x),abs(c.z))>190)c.dir=atan2(-c.x,-c.z)
-   else if(c.state==='walk'&&time>=c.turnAt){
-    const phase=floor(time*2)
-    c.turnAt=time+5+crowdNoise(c.id,phase+97)*16
-    const turn=crowdNoise(c.id,phase)
-    c.dir=round(c.dir/(PI/2))*PI/2+(turn<.38?PI/2:turn<.76?-PI/2:PI)
-   }
+   else if(c.state==='walk'&&time>=c.turnAt)streetTurn(c,false)
    walkStreet(c,c.dir,factor*c.pace*(c.state==='flee'?(mapId===3?3.55:6.3):mapId===3?.84:1.42),c.state==='walk'&&c.idleDt?c.idleDt:dt)
    c.idleDt=0
    continue
@@ -4303,7 +4327,10 @@ function loop(now){
  }else{frames=0;meterAt=now}
  pace(now-last)
  let dt=clamp((now-last)/1000,0,.08);last=now
- while(dt>0&&mode==='play'){let part=min(dt,1/60);step(part);dt-=part}
+ // Equal substeps avoid a final nearly-zero move being rounded to zero at
+ // 30/60 Hz. A rounded-off move used to turn the entire crowd at once.
+ const parts=Math.ceil(dt*60-1e-8)
+ for(let i=0;i<parts&&mode==='play';i++)step(dt/parts)
  if(mode==='play'&&now>=saveAt&&!staleRun)saveRun()
  if(mode==='ready'||mode==='play')render(mode==='ready'?now/1000:time)
  requestAnimationFrame(loop)
