@@ -2167,8 +2167,37 @@ const localThreat=c=>!c.dead&&c.target===0&&(c.state==='fight'||c.state==='ready
 const threats=()=>active().concat(residents.filter(localThreat))
 const byId=id=>actors[id]||residents[id-actors.length]
 const crowdSize=1000
+const residentProfiles=[
+ {pace:.76,turnEvery:7.5,pauseEvery:18,pauseFor:.55,reaction:.08,turns:[PI]},
+ {pace:.88,turnEvery:10,pauseEvery:25,pauseFor:.8,reaction:.14,turns:[PI/2,PI/2,PI/2,PI/2]},
+ {pace:.98,turnEvery:12,pauseEvery:32,pauseFor:1.15,reaction:.2,turns:[-PI/2,-PI/2,-PI/2,-PI/2]},
+ {pace:1.08,turnEvery:8.5,pauseEvery:29,pauseFor:.65,reaction:.28,turns:[PI,PI/2,PI]},
+ {pace:1.18,turnEvery:13,pauseEvery:39,pauseFor:1.4,reaction:.38,turns:[PI/2,PI]},
+ {pace:.82,turnEvery:6.5,pauseEvery:22,pauseFor:1.05,reaction:.5,turns:[-PI/2,PI]},
+ {pace:1.02,turnEvery:11,pauseEvery:35,pauseFor:.45,reaction:.64,turns:[PI/2,-PI/2,PI]},
+ {pace:1.24,turnEvery:9.5,pauseEvery:27,pauseFor:.9,reaction:.76,turns:[PI/2,PI/2,-PI/2,-PI/2]}
+]
+function residentHash(id){
+ let n=Math.imul(id+1,0x9e3779b1)>>>0
+ n^=n>>>16;n=Math.imul(n,0x85ebca6b)>>>0;n^=n>>>13
+ return n>>>0
+}
+const residentProfileId=id=>residentHash(id)%residentProfiles.length
+const residentProfile=c=>residentProfiles[c.profile]
+const residentPhase=id=>((residentHash(id)>>>8)&1023)/1023
+const residentTimers=['slow','fire','stun','recoil']
+const residentLabelCandidates=[]
+let residentLabelsAt=-Infinity,residentSeen=false
+function ensureResidentProfile(c){
+ if(!Number.isInteger(c.profile)||c.profile<0||c.profile>=residentProfiles.length)c.profile=residentProfileId(c.id)
+ const profile=residentProfile(c)
+ if(!Number.isFinite(c.pauseAt))c.pauseAt=time+profile.pauseEvery*(.35+residentPhase(c.id))
+ if(!Number.isFinite(c.pauseUntil))c.pauseUntil=0
+ if(!Number.isSafeInteger(c.routeStep)||c.routeStep<0)c.routeStep=0
+}
 function populateStreets(restore=false){
  if(!restore)residents.length=streetShots.length=0
+ residentLabelsAt=-Infinity;residentLabelCandidates.length=0;residentSeen=false
  for(const tag of residentTags)tag.hidden=true
  const hp=streetKit[mapId].hp
  const residentBuckets=new Map()
@@ -2184,7 +2213,7 @@ function populateStreets(restore=false){
   const key=bucket(c.x,c.z),near=residentBuckets.get(key)||[]
   near.push(c);residentBuckets.set(key,near)
  }
- for(const c of residents)remember(c)
+ for(const c of residents){ensureResidentProfile(c);remember(c)}
  // Alternate sidewalks on both axes. A separate pattern keeps the world and
  // combat random streams unchanged when a save is resumed.
  // Keep existing IDs stable. Fill extra places along busy central streets.
@@ -2211,9 +2240,13 @@ function populateStreets(restore=false){
    }
    if(x===null)continue
    const id=actors.length+residents.length
+   const profile=residentProfileId(id),behavior=residentProfiles[profile]
    const resident={id,local:true,team:2,x,z,y:altitude(x,z),vy:0,yaw,dir:yaw,step:id*.67,stride:0,
     hp,max:hp,dead:0,slow:0,stun:0,fire:0,dot:0,state:'walk',target:-1,ready:0,until:0,wind:0,recoil:0,
-    brave:extra?index!==3&&(slot+wave)%7===0:index===3?j===1:(index+2*wave+mapId)%5===0&&!j,rounds:5,check:0,seen:0,turnAt:time+3+id%8}
+    profile,pauseAt:time+behavior.pauseEvery*(.35+residentPhase(id)),pauseUntil:0,routeStep:0,
+    brave:(extra?index!==3&&(slot+wave)%7===0:index===3?j===1:(index+2*wave+mapId)%5===0&&!j)||
+     residentPhase(id+crowdSize)<behavior.reaction,
+    rounds:5,check:0,seen:0,turnAt:time+3+id%8}
    residents.push(resident);remember(resident)
   }
  }
@@ -2288,11 +2321,12 @@ function streetLife(dt){
  }
  for(const c of residents){
   if(c.dead||winner)continue
-  if(c.state==='walk'&&dist(c,player)>85&&!c.vy){
+  const dx=c.x-player.x,dz=c.z-player.z
+  if(c.state==='walk'&&dx*dx+dz*dz>7225&&!c.vy){
    c.idleDt=(c.idleDt||0)+dt
    if(c.idleDt<.1)continue
   }
-  for(const f of ['slow','fire','stun','recoil'])if(c[f])c[f]=max(0,c[f]-dt)
+  for(const f of residentTimers)if(c[f])c[f]=max(0,c[f]-dt)
   if(c.fire)damage(c,c.dot*dt,player);else c.dot=0
   if(c.dead)continue
   if(c.vy||c.y>altitude(c.x,c.z)+.04)fall(c,dt)
@@ -2301,11 +2335,21 @@ function streetLife(dt){
   let factor=c.slow?.45:1
   if(c.state==='walk'||c.state==='flee'){
    if(c.state==='flee'&&time>=c.until){c.state='walk';c.turnAt=0}
+   if(c.state==='walk'){
+    const profile=residentProfile(c)
+    if(c.pauseUntil>time){c.stride=0;c.idleDt=0;continue}
+    if(time>=c.pauseAt){c.pauseUntil=time+profile.pauseFor;c.pauseAt=time+profile.pauseEvery;c.stride=0;c.idleDt=0;continue}
+   }
    if(max(abs(c.x),abs(c.z))>190)c.dir=atan2(-c.x,-c.z)
    else if(c.state==='walk'&&time>=c.turnAt){
-    c.turnAt=time+10+c.id%7;c.dir=round(c.dir/(PI/2))*PI/2+PI
+    const profile=residentProfile(c)
+    c.turnAt=time+profile.turnEvery+residentPhase(c.id+round(profile.turnEvery))*3
+    c.dir=atan2(sin(c.dir+profile.turns[c.routeStep%profile.turns.length]),
+     cos(c.dir+profile.turns[c.routeStep%profile.turns.length]))
+    c.routeStep++
    }
-   walkStreet(c,c.dir,factor*(c.state==='flee'?(mapId===3?3.55:6.3):mapId===3?.84:1.42),c.state==='walk'&&c.idleDt?c.idleDt:dt)
+   const pace=c.state==='flee'?1:residentProfile(c).pace
+   walkStreet(c,c.dir,factor*pace*(c.state==='flee'?(mapId===3?3.55:6.3):mapId===3?.84:1.42),c.state==='walk'&&c.idleDt?c.idleDt:dt)
    c.idleDt=0
    continue
   }
@@ -2993,12 +3037,12 @@ void main(){
 }`)
 const lensPass=program(fullScreen,`in vec2 st;out vec4 frag;
 uniform highp sampler2D source,flare;
-uniform int biome;
+uniform int biome;uniform float sharpness;
 float lum(vec3 c){return dot(c,vec3(.25,.65,.1));}
 void main(){
  vec2 pixel=1./vec2(textureSize(source,0));
  vec3 c=texture(source,st).rgb;
- if(pixel.y>.00042){
+ if(pixel.y>.00012){
   vec3 a=texture(source,st+pixel*vec2(-.55,-.55)).rgb;
   vec3 b=texture(source,st+pixel*vec2(.55,-.55)).rgb;
   vec3 d=texture(source,st+pixel*vec2(-.55,.55)).rgb;
@@ -3008,7 +3052,7 @@ void main(){
   if(contrast>.078){
    vec2 offset=edge/contrast*pixel*.68;
    vec3 aa=(textureLod(source,st+offset,0.).rgb+textureLod(source,st-offset,0.).rgb)*.5;
-   c=mix(c,aa,.58*smoothstep(.07,.34,contrast));
+   c+=(c-aa)*sharpness*smoothstep(.07,.34,contrast);
   }
  }
  float lod=max(.0,log2(float(textureSize(source,0).y)/840.));
@@ -3053,6 +3097,7 @@ function finishLens(){
  gl.activeTexture(gl.TEXTURE0+10);gl.generateMipmap(gl.TEXTURE_2D)
  gl.useProgram(lensPass);gl.uniform1i(loc(lensPass,'source'),9);gl.uniform1i(loc(lensPass,'flare'),10)
  gl.uniform1i(loc(lensPass,'biome'),mapId)
+ gl.uniform1f(loc(lensPass,'sharpness'),.2+.2*renderScale)
  gl.drawArrays(gl.TRIANGLES,0,3)
  gl.activeTexture(gl.TEXTURE0);gl.enable(gl.DEPTH_TEST)
 }
@@ -3421,10 +3466,12 @@ function pedestrian(c,t,D){
  })
 }
 function drawResidents(t){
+ const limit=sighted(player)?105:71,limit2=limit*limit
  for(const c of residents){
   if(c.dead)continue
+  const dx=c.x-player.x,dz=c.z-player.z
+  if(dx*dx+dz*dz>limit2)continue
   const d=range(c,player)
-  if(d>(sighted(player)?105:71))continue
   const v=sub([c.x,c.y+1,c.z],eye),z=dot(v,fw)
   if(z<-.7||abs(dot(v,rt))*lens>z*aspect+1.65*lens||abs(dot(v,up))*lens>z+1.65*lens)continue
   pedestrian(c,t,d)
@@ -3584,12 +3631,12 @@ $('resolution').onchange=()=>{
 let frameAvg=16.67,pressure=0,headroom=0
 function pace(ms){
  if(fixedHeight||mode!=='play'||ms>250||ms<=0)return
- frameAvg+=.065*(ms-frameAvg)
- pressure=frameAvg>21?pressure+ms:0
- headroom=frameAvg<17.45?headroom+ms:0
+ frameAvg+=.08*(ms-frameAvg)
+ pressure=frameAvg>18.5?pressure+ms:max(0,pressure-ms)
+ headroom=frameAvg<16.2?headroom+ms:0
  let next=renderScale
- if(pressure>920)next=max(.7,renderScale-.1)
- else if(headroom>5500)next=min(1,renderScale+.1)
+ if(pressure>540)next=max(.7,renderScale-.1)
+ else if(headroom>1600)next=min(1,renderScale+.05)
  if(abs(next-renderScale)>.01){
   renderScale=round(next*10)/10;pressure=headroom=0;frameAvg=17;resize()
  }
@@ -3621,12 +3668,24 @@ function drawSight(p,g){
  const hit=trace(eye,fw,g.reach,p)
  $('readout').textContent=g.zoom+'×  '+(hit.len>=g.reach?'>'+g.reach:round(hit.len))+' m'
 }
-function localLabels(occupied){
- let count=0
+function refreshResidentLabels(){
+ if(time<residentLabelsAt)return
+ residentLabelsAt=time+.1;residentLabelCandidates.length=0;residentSeen=false
  for(const c of residents){
   if(c.dead)continue
-  const d=range(c,player),alert=fighting(c)||c.state==='ready'
-  if(d>(alert?43:12)||dot(fw,unit(sub(originOf(c),eye)))<(alert?.41:.94)||!visible(player,c))continue
+  if(localThreat(c)&&c.clear)residentSeen=true
+  const alert=fighting(c)||c.state==='ready',limit=alert?43:12
+  const dx=c.x-player.x,dz=c.z-player.z
+  if(dx*dx+dz*dz>limit*limit||
+   dot(fw,unit(sub(originOf(c),eye)))<(alert?.41:.94)||!visible(player,c))continue
+  residentLabelCandidates.push(c)
+ }
+}
+function localLabels(occupied){
+ refreshResidentLabels()
+ let count=0
+ for(const c of residentLabelCandidates){
+  const alert=fighting(c)||c.state==='ready'
   let tag=residentTags[count]
   if(!tag){
    tag=document.createElement('div');residentTags.push(tag);$('markers').append(tag)
@@ -3650,6 +3709,7 @@ function localLabels(occupied){
 }
 function hud(){
  const p=player,k=p.kind,g=guns[k],enemies=active()
+ refreshResidentLabels()
  let closest=enemies.sort((a,b)=>dist(a,p)-dist(b,p))[0],boss=enemies.find(a=>a.boss)
  const mark=$('mark')
  mark.style.display='none'
@@ -3664,7 +3724,7 @@ function hud(){
  $('leftSide').textContent='RANK'
  $('rightSide').textContent='LEFT'
  $('blue').textContent=level();$('red').textContent=stage()[1]-takedowns
- const seen=residents.some(c=>localThreat(c)&&c.clear)||enemies.some(a=>a.state==='alert'),searching=enemies.some(a=>a.state==='search')
+ const seen=residentSeen||enemies.some(a=>a.state==='alert'),searching=enemies.some(a=>a.state==='search')
  const awareness=seen?'SPOTTED':searching?'SEARCHING':'HIDDEN'
  html('where','<b style="color:'+(seen?'#ff9484':searching?'#ffce74':'#c5ff65')+'">'+awareness+'</b>　 ·　 '+takedowns+' / '+stage()[1]+' DEFEATED　 ·　 '+xp+' XP')
  html('feed',feed.filter(f=>f.end>time).map(f=>'<div>'+f.name+'<b>+'+f.gained+' XP</b></div>').join(''))
@@ -4025,7 +4085,11 @@ function validRun(s){
    point(c)&&c.id===actors.length+i&&c.team===2&&c.local===true&&
    ['walk','ready','fight','flee'].includes(c.state)&&index(c.rounds,6)&&
    [c.hp,c.y,c.vy,c.yaw,c.dir,c.step,c.ready,c.until,c.check,c.seen,c.turnAt,c.wind,c.stride,c.recoil].every(Number.isFinite)&&
-   (c.state==='ready'||c.state==='fight'?index(c.target,actors.length):c.target===-1)))return false
+   (c.state==='ready'||c.state==='fight'?index(c.target,actors.length):c.target===-1)&&
+   (c.profile===undefined||index(c.profile,residentProfiles.length))&&
+   (c.pauseAt===undefined||Number.isFinite(c.pauseAt))&&
+   (c.pauseUntil===undefined||Number.isFinite(c.pauseUntil))&&
+   (c.routeStep===undefined||nat(c.routeStep))))return false
   if(!Array.isArray(s.streetShots)||!s.streetShots.every(b=>index(b.p-actors.length,s.residents.length)&&
    index(b.aim,actors.length)&&vec(b.dir)&&vec(b.pos)&&[b.age,b.speed,b.gravity].every(Number.isFinite)))return false
  }
@@ -4104,6 +4168,7 @@ function loadRun(){
  currentStage=difficulty(wave)
  if(s.residents){
   residents.splice(0,residents.length,...s.residents)
+  for(const c of residents)ensureResidentProfile(c)
   for(const shot of s.streetShots)streetShots.push({...shot,p:byId(shot.p)})
  }
  s.fighters.forEach((state,i)=>{
