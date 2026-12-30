@@ -106,6 +106,10 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #clip{height:4px;margin:6px 0;background:#ffffff26}#clip i{background:var(--gun);height:100%;display:block}
 #ammo em{font:700 10px Arial;letter-spacing:1.6px}#crest{color:#c1fa57;border:1px solid #c1fa57;font:900 29px Arial}
 #vitals{padding:12px 18px 12px 13px;background:#071227b8;border-radius:4px}#name{font-size:15px}
+#status{display:flex;justify-content:space-between;align-items:center;font:800 10px Arial;letter-spacing:1px;margin-top:7px}
+#status span{color:#e3f1ff;font-variant-numeric:tabular-nums}
+#careerTrack{height:5px;background:#ffffff26;margin:5px 0 1px;border-radius:3px;overflow:hidden}
+#careerFill{display:block;height:100%;background:linear-gradient(90deg,#6addf3,#c1ff59);transition:width .28s ease-out}
 #scope{
  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
  width:88vmin;height:88vmin;border-radius:50%;overflow:hidden;
@@ -263,7 +267,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 <div class="center" id="score"><div class="team"><span id="leftSide">BLUE</span><b id="blue">0</b></div><div id="goal"></div><div class="team"><b id="red">0</b><span id="rightSide">RED</span></div></div>
 <button id="help">TAB　 GEAR</button><div class="center" id="where"></div><div id="incoming"></div><div id="markers"></div><div id="feed"></div><div id="mark"></div><div id="ret"><i style="--a:0deg"></i><i style="--a:90deg"></i><i style="--a:180deg"></i><i style="--a:270deg"></i></div><div class="center" id="combo"></div>
 <div class="center" id="notice"></div><div class="center" id="prompt"></div>
-<div id="quick" class="center"></div><div id="effects" class="center"></div><div id="enemyBar" class="center"></div><div id="vitals"><div id="crest"></div><div><span id="name"></span><span id="num">100</span><div id="hp"><div id="life"></div></div><small id="status">BLUE KEEP</small></div></div>
+<div id="quick" class="center"></div><div id="effects" class="center"></div><div id="enemyBar" class="center"></div><div id="vitals"><div id="crest"></div><div><span id="name"></span><span id="num">100</span><div id="hp"><div id="life"></div></div><small id="status"></small><div id="careerTrack"><i id="careerFill"></i></div></div></div>
 <div id="ammo"><small id="weapon"></small><div><b id="rounds"></b> <span id="capacity"></span></div><div id="clip"><i id="fill"></i></div><em id="ammoState"></em></div>
 </div><div id="veil"></div>
 <div id="winPopup" role="status" aria-live="polite" hidden>
@@ -286,13 +290,13 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
   <button id="fixedMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>Single map</button>
   <button id="shuffleMode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-3m4-6c1-1 2-3 4-3h3m-3-3 3 3-3 3"/></svg>Random maps</button>
  </div>
- <label id="mapChoice">Map <select id="mapPicker" aria-label="Map"><option value="0">Sakura Ward</option><option value="1">Old Foundry</option><option value="2">Skyport</option><option value="3">Ashfall</option><option value="4">Neon Heights</option></select></label>
+ <label id="mapChoice">Map <select id="mapPicker" aria-label="Map"><option value="0">Sakura Ward</option><option value="1">Old Foundry</option><option value="2">Skyport</option><option value="3">Ashfall</option><option value="4">Neon Heights · Rain</option></select></label>
 </div>
 <div id="route"></div>
 <button id="resume">START LEVEL 1　›</button>
 <div id="saveNote" role="status">Autosaves in this browser</div>
 <button id="newRun" hidden>New run</button>
-<div id="resetConfirm" hidden>Delete this saved run and start over?<button id="confirmRun">Reset</button><button id="cancelRun">Cancel</button></div>
+<div id="resetConfirm" hidden>Restart at level 1? You keep your rank, XP and gun unlocks. Skills reset.<button id="confirmRun">Reset</button><button id="cancelRun">Cancel</button></div>
 <div id="desktopHint">Play on a computer with a keyboard and mouse.</div>
 <p id="guide">WASD move　·　Hold V to sprint　·　Space jump<br>Left click fire　·　Shift toggles aim　·　R reload<br>Drag or use arrows if mouse capture is off<br>1–4 guns　·　5 Katana　·　6 Spear　·　F toggle melee<br>7 Mace from level 15　·　Hold left click to aim spear<br>Q E X Z items　·　Tab gear　·　Esc pause</p>
 <nav id="music" aria-label="Background music on YouTube">
@@ -385,7 +389,7 @@ const maps=[
  {name:'Old Foundry',biome:'Brick mills and water towers',seed:2281,sun:[.7,.36,.71],warm:[1,.69,.38],land:[0x877059,0xb69677,0x554838,0xe9c09a],accent:0xffb445,pitch:60},
  {name:'Skyport',biome:'Solar towers and skybridges',seed:4873,sun:[-.54,.71,.53],warm:[.87,.97,1],land:[0x526176,0x8291a8,0x435472,0xdbe8f3],accent:0x44eeff,pitch:60},
  {name:'Ashfall',biome:'Ruined towers in a dust storm',seed:6729,sun:[.28,.32,.9],warm:[1,.54,.25],land:[0x886249,0xb58b57,0x604935,0xd4975c],accent:0xff8e3a,pitch:60},
- {name:'Neon Heights',biome:'Downtown at dusk',seed:9059,sun:[-.056,.255,1],warm:[1,.605,.41],land:[0x394453,0x566377,0x3b4352,0x535865],accent:0x2dfcff,pitch:60}
+ {name:'Neon Heights',biome:'Rain after dark',seed:9059,sun:[-.056,.255,1],warm:[.39,.46,.7],land:[0x394453,0x566377,0x3b4352,0x535865],accent:0x2dfcff,pitch:60}
 ]
 const W=513,mid=256,heights=new Float32Array(W*W),wash=new Float32Array(W*W)
 let mapId=-1,firstMap=0,region=maps[0],locations=[],patrol=[]
@@ -671,7 +675,7 @@ function highrise(x,z,kind,outer){
  if(x===-20&&z===-40){floors=13;key=3;trim=0xff4385}
  if(x===20&&z===-40){floors=21;key=0;trim=0x16e8ef}
  let h=floors*3.6
- solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.58,roof:true})
+ solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.58,roof:true,trim,ad:outer?-1:key})
  group(x,y,z,0,0,0,()=>{
   let stepBack=floors>=16&&rand()<.72,top=stepBack?h-18:h
   if(stepBack)solid[solid.length-1].inset=2
@@ -954,10 +958,28 @@ function forged(k){
   tube(0,.848,0,.12,.074,.05,ink,8);gem(0,.91,0,.08,.14,glow,1.95)
  }
 }
+// Visual pose follows velocity and intent independently of aim and hit tests.
+function animatePose(p,dt,fallSpeed){
+ const follow=(x,target,k)=>x+(target-x)*(1-Math.exp(-k*dt))
+ const airborne=abs(p.vy)>.05
+ p.stride=follow(p.stride,airborne?0:p.walk,13)
+ p.airPose=follow(p.airPose,airborne?clamp(p.vy/14,-1,1):0,12)
+ if(fallSpeed< -4&&p.vy===0)p.landing=min(1,-fallSpeed/17)
+ else p.landing=max(0,p.landing-dt*3.55)
+ if(p===player){
+  p.sprint=follow(p.sprint,keys.KeyV&&!guard&&p.walk>.55&&!airborne?1:0,11)
+  p.drawLift=max(0,p.drawLift-dt*4.6)
+ }else{
+  const prior=p.poseYaw??p.yaw,turn=p.yaw-prior
+  p.poseYaw=prior+atan2(sin(turn),cos(turn))*(1-Math.exp(-dt*17))
+  p.poseTilt=follow(p.poseTilt,p.tilt,16)
+ }
+}
 function steelView(p,t){
- const k=p.steel,phase=p.swing?1-p.swing/p.swingMax:0
- const arc=sin(PI*phase),lift=p.airHammer?1:0
- let x=.30+.012*cos(p.step)*p.walk,y=-.235+.014*sin(p.step*2)*p.walk+.004*cos(t*3),z=.52
+ const k=p.steel,phase=p.swing?smooth(0,1,1-p.swing/p.swingMax):0
+ const arc=sin(PI*phase),lift=p.airHammer?smooth(0,1,p.jumps*.56):0
+ let x=.30+.012*cos(p.step)*p.stride,y=-.235+.012*sin(p.step*2)*p.stride+.004*cos(t*3),z=.52
+ y-=.2*smooth(0,1,p.drawLift)+.032*p.airPose+.055*sin(PI*p.landing)
  let tilt=.73,roll=-.18,yaw=-.32
  if(k===0){
   // Sweep across the reticle from high right to low left, then recover.
@@ -988,22 +1010,27 @@ function steelView(p,t){
  })
 }
 function enemySteel(p){
- const phase=p.swing?1-p.swing/p.swingMax:0
+ const phase=p.swing?smooth(0,1,1-p.swing/p.swingMax):0
  const swing=sin(PI*phase)
  if(p.steel===1&&p.returnTime)return
  group(.18,1.28,.34,0,p.airHammer?.12:p.steel===1?1.36:1.64*swing, -.45+(p.steel===0?1.9:.6)*swing,()=>forged(p.steel))
 }
 function hands(t){
- const p=player,k=p.kind%4,a=p.aim,g=guns[p.kind],kick=p.kick*p.kick
+ const p=player,k=p.kind%4,a=smooth(0,1,p.aim),g=guns[p.kind],kick=smooth(0,.2,1-p.kick)*smooth(0,.85,p.kick)
  if(armed){steelView(p,t);return}
  if(scoped(p))return
- let r=p.load?sin(PI*p.load/g.load):0,swap=sin(PI*p.swap/.29)
- let sway=(1-a)*(.005*sin(t*2.6)+.015*p.walk*cos(p.step))
- group((1-a)*.218+sway,-.151-(1-a)*.073+.026*kick*(1-a)-.102*r-.23*swap+.008*(1-a)*p.walk*sin(p.step*2),.572-.063*kick+.057*a,-.146*(1-a)-.4*r,-.084*(1-a)-.065*kick*(1-a)+.38*swap,-.56*r,()=>{
-  receiver(k,p.kick,r,true)
+ const phase=1-p.load/g.load
+ const r=smooth(0,.29,phase)*(1-smooth(.61,1,phase)),swap=smooth(0,.29,p.swap)
+ const mag=smooth(.18,.48,phase)*(1-smooth(.5,.82,phase))
+ const hip=1-a,run=p.sprint*hip
+ const sway=hip*(.0035*sin(t*2.6)+.012*p.stride*cos(p.step))
+ const dip=hip*(.032*p.airPose+.045*sin(PI*p.landing)+.035*run)
+ group(hip*.218+sway-.041*run,-.151-hip*.073+.017*kick*hip-.095*r-.31*swap+.007*hip*p.stride*sin(p.step*2)-dip,
+ .572-.052*kick+.057*a,-.146*hip-.37*r-.14*run,-.084*hip-.072*kick*hip+.38*swap+.11*run,-.51*r-.115*run+.018*hip*p.stride*cos(p.step),()=>{
+  receiver(k,kick,mag,true)
   if(g.family)for(let s of [-1,1])for(let j=0;j<g.family;j++)box(s*.066,.027,-.104+j*.034,.012,.045,.017,g.color,1.88)
   for(let s of [-1,1]){
-   let x=s>0?.018:-.048,y=s>0?-.124:-.081-r*.202,z=s>0?-.098:.225-.15*r
+   let x=s>0?.018:-.048,y=s>0?-.124:-.081-mag*.216,z=s>0?-.098:.225-.15*r
    let hand=[x,y,z],elbow=[s*.33,-.385,-.36],wrist=[x+.063*s,y-.042,z-.078]
    limb(elbow,wrist,.106,.062,0x253443,12)
    limb(wrist,hand,.069,.069,0x141d29,11)
@@ -1019,10 +1046,12 @@ function hands(t){
 function trooper(p,t){
  let k=p.kind%4,c=shirt(p),d=deep[p.team],a=guns[p.kind].color,S=ink,w=.28
  let close=range(p,player)<18,N=close?10:6
- let sw=sin(p.step)*p.walk*.61,bob=abs(sw)*.082+.013*sin(t*3+p.startX),twist=sw*.06
- group(p.x,p.y+.022,p.z,p.yaw,0,0,()=>{
+ let sw=sin(p.step)*p.stride*.61,bob=.046*p.stride*sin(p.step)**2+.011*sin(t*3+p.startX)-.055*sin(PI*p.landing),twist=sw*.08
+ group(p.x,p.y+.022,p.z,p.poseYaw??p.yaw,0,0,()=>{
   for(let s of [-1,1]){
-   let knee=[s*.175,.434,sw*s*.29+.11],foot=[s*.21,.113+max(0,sw*s*.28),sw*s*.66+s*.11]
+   const lift=max(0,s*cos(p.step))*p.stride,air=abs(p.airPose)
+   let knee=[s*.175,.434+.084*lift+.072*air,sw*s*.29+.11+air*.13]
+   let foot=[s*.21,.113+.15*lift+.115*air,sw*s*.56+s*.10-air*.19]
    limb([s*.147,.86+bob,0],knee,.139,.101,ink,N)
    limb(knee,foot,.105,.075,d,N)
    contour(...foot,[[-.087,.107,.186,.07],[-.04,.111,.204,.07],[.007,.109,.183,.06],[.063,.096,.116],[.109,.086,.089]],ink,N)
@@ -1032,7 +1061,7 @@ function trooper(p,t){
     oval(...knee,.114,.119,.129,d,8)
    }
   }
-  group(0,bob,0,twist,.045+.042*p.walk,0,()=>{
+  group(0,bob,0,twist,.045+.042*p.stride+.07*abs(p.airPose),0,()=>{
    contour(0,0,0,[[.727,.159,.137],[.78,.272,.177],[.914,.26,.165]],ink,N)
    contour(0,0,0,[[.852,w,.186],[.923,w*1.05,.193],[.959,w,.174],[.987,w*1.02,.185],[1.079,w*.91,.168],[1.251,w*1.09,.207],[1.366,w*1.16,.215],[1.413,w*1.11,.19],[1.479,.137,.125]],c,N)
    contour(0,0,0,[[1.447,.175,.158],[1.497,.137,.126]],d,N)
@@ -1047,7 +1076,7 @@ function trooper(p,t){
    box(0,1.16,.203,.195,.247,.042,ink)
    box(0,1.24,.228,.15,.024,.017,c,1.84)
    if(p.swing||p.airHammer||p.cut||p.vault)enemySteel(p)
-   else group(.148,1.401,.463-p.kick*.042,0,-p.tilt+(p.load?.47:.7*sin(PI*p.swap/.29)),0,()=>receiver(k,p.kick,0,false,p.kind))
+   else group(.148,1.401,.463-p.kick*.042,0,-p.poseTilt+(p.load?.47:.7*sin(PI*p.swap/.29)),0,()=>receiver(k,p.kick,0,false,p.kind))
    if(p.elite||p.boss)for(let side of [-1,1]){
     box(side*.34,1.435,0,.231,.187,.31,p.boss?gold:0x573985)
     box(side*.34,1.45,.16,.188,.032,.021,0xffdb71,1.96)
@@ -1144,7 +1173,11 @@ const roles=['Ranger','Runner','Vanguard','Sentry']
 let drops=[]
 let wave=0,spawned=0,takedowns=0,xp=0,bankXP=0,winner=null,upgrades=Array(skills.length).fill(0),skillPoints=0,tab=0,slot=0,invSlot=0
 let weaponSlots=[0,5,10,12],bag=[0,1,2,3],charges=[],buffs={},turret=null,itemWait=0
-const level=()=>1+floor(xp/150),stage=()=>currentStage,hpMax=()=>240+upgrades[0]*40+(level()-1)*6
+// A rank costs 250 XP at the start and 20 XP more each time.
+const rankFloor=r=>(r-1)*(240+10*(r-1))
+const rankAt=points=>1+floor(sqrt(144+points/10)-12)
+const rankCost=r=>250+20*(r-1)
+const level=()=>rankAt(xp),stage=()=>currentStage,hpMax=()=>240+upgrades[0]*40+(level()-1)*6
 const active=()=>actors.slice(1).filter(a=>!a.dead)
 const hostile=(a,b)=>a.team!==b.team
 const feed=[]
@@ -1155,7 +1188,7 @@ let battleAge=0,combo=0,comboEnd=0,hurtAngle=0,hurtTimer=0,settle=0
 let mode='ready',pitch=.016,time=0,notice=0,flash=0,hitTime=0,held=false,guard=false,free=false,started=false
 function say(msg,d=1.8){$('notice').textContent=msg;notice=d}
 function reset(p){
- Object.assign(p,{roofId:-1,previousRoof:-1,vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
+ Object.assign(p,{stride:0,poseYaw:null,poseTilt:0,airPose:0,landing:0,sprint:0,drawLift:0,roofId:-1,previousRoof:-1,vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
 }
 function spawn(team,kind){
  let id=actors.length,p={id,team,startX:0,startZ:team?23:-23,kind,name:names[id],kos:0,losses:0}
@@ -1240,7 +1273,7 @@ function damage(p,n,from){
  if(takedowns%3===0&&takedowns<stage()[1])drops.push({x:p.x,z:p.z,life:18})
  if(upgrades[5])player.ammo[player.kind]=min(guns[player.kind].size,player.ammo[player.kind]+3*upgrades[5])
  feed.unshift({name:p.name,gained,end:time+3.4});feed.length=min(feed.length,3)
- say(level()>prev?'Rank '+level()+' · Max HP and damage increased':'+'+gained+' XP  ·  '+p.name,1.14)
+ say(prev<sniperRank&&level()>=sniperRank?'Rank 7 · Six snipers unlocked':level()>prev?'Rank '+level()+' · Max HP and damage increased':'+'+gained+' XP  ·  '+p.name,1.14)
  sound('score')
  if(takedowns===stage()[1])winner='clear'
 }
@@ -1352,13 +1385,13 @@ const steelKit=[
 ]
 const spears=[]
 let armed=false,selectedSteel=0,impact=0
-const maceLevel=15,sniperLevel=7
+const maceLevel=15,sniperRank=7
 const cutRankCap=5,enemyCutDelay=.8
 const katanaDelay=()=>(.94-.10*min(cutRankCap,upgrades[6]))
 // The loadout menu after a win equips gear for the upcoming level.
 const gearLevel=()=>wave+1+(winner==='clear'?1:0)
 const maceReady=()=>gearLevel()>=maceLevel
-const gunLocked=id=>id%4===3&&gearLevel()<sniperLevel
+const gunLocked=id=>id%4===3&&level()<sniperRank
 function checkLoadout(){
  // Early saves and restarts can have a sniper equipped in any slot.
  for(let i=0;i<weaponSlots.length;i++){
@@ -1372,7 +1405,7 @@ function equipSteel(id){
  if(id===2&&!maceReady()){if(mode==='play')say('Mace unlocks at level '+maceLevel);return}
  if(player.airHammer||player.cut||id<0||id>2)return
  cancelSpear()
- selectedSteel=id;player.steel=id;armed=true;guard=held=false
+ selectedSteel=id;player.steel=id;player.drawLift=1;armed=true;guard=held=false
  player.load=player.swap=player.aim=player.kick=settle=0
  sound('swap')
  if(mode==='play')say(steelKit[id][2],2.6)
@@ -1615,7 +1648,7 @@ function meleeAI(p,d,angle,e,dt){
 // Sight and shot use the same camera axis, zoom and cone angle.
 function sighted(p){return p.aim>=.999&&!p.load&&!p.swap&&!armed&&!p.dead}
 function scoped(p){return sighted(p)&&(p.kind%4===0||p.kind%4===3)}
-function zoomOf(p){return 1+(guns[p.kind].zoom-1)*p.aim+(p===player?.2*drawAmount:0)}
+function zoomOf(p){return 1+(guns[p.kind].zoom-1)*smooth(0,1,p.aim)+(p===player?.2*drawAmount:0)}
 function playerSpread(p){
  const g=guns[p.kind]
  if((guard||sighted(p))&&p.kind%4!==2)return 0
@@ -2093,7 +2126,8 @@ function roundReset(){
  deployEnemies()
 }
 function advance(){
- if(winner==='clear'){wave++;bankXP=xp}
+ if(winner==='clear')wave++
+ bankXP=xp
  roundReset()
 }
 function step(dt){
@@ -2154,8 +2188,10 @@ function step(dt){
    if(held&&!armed)shoot(p)
   }else ai(p,dt)
   if(p.cut)aerialCut(p,dt)
+  const fallSpeed=p.vy
   fall(p,dt)
-  p.step+=dt*p.walk*10
+  animatePose(p,dt,fallSpeed)
+  p.step+=dt*p.stride*(p===player?9.1+2.1*p.sprint:9.6)
   if(winner)break
  }
  for(let i=shots.length-1;i>=0;i--)if((shots[i].t-=dt)<=0)shots.splice(i,1)
@@ -2165,7 +2201,7 @@ function step(dt){
 function finishRound(){
  if(mode!=='play')return
  render(time)
- if(winner==='lost'){xp=bankXP;openMenu(true);return}
+ if(winner==='lost'){openMenu(true);return}
  skillPoints++
  plannedMap=shuffleMaps?pickOtherMap(mapId):mapId
  // Freeze this frame and ignore fire, tab, focus and pointer-lock events until home.
@@ -2283,6 +2319,93 @@ vec3 groundColor(vec2 p){
 }
 // View-dependent box projection through a pane onto a virtual room.
 uniform highp sampler2D signs;
+// One reflected bounce through the city grid. A texel stores a building's
+// half-extents, roof height and setback. The second row stores its lights.
+uniform highp sampler2D skyline;
+uniform float rayBudget;
+vec3 reflectionRay(vec3 origin,vec3 dir,vec3 fallback){
+ vec2 d=dir.xz;
+ vec2 side=mix(vec2(-1.),vec2(1.),step(vec2(0.),d));
+ vec2 inv=side/max(abs(d),vec2(.00001));
+ vec2 cell=floor(origin.xz*.05+.5);
+ vec2 tEdge=(20.*cell+side*10.-origin.xz)*inv;
+ vec2 delta=20.*abs(inv);
+ float road=dir.y<-.001?-origin.y/dir.y:1e5;
+ float limit=min(road,152.);
+ for(int i=0;i<10;i++){
+  ivec2 tile=ivec2(cell)+ivec2(11);
+  if(any(lessThan(tile,ivec2(0)))||any(greaterThan(tile,ivec2(22)))||float(i)>=rayBudget)break;
+  vec4 boxData=texelFetch(skyline,tile,0);
+  if(boxData.z>0.){
+   vec2 center=cell*20.;
+   vec2 a=(center-origin.xz)*inv;
+   vec2 extent=boxData.xy*abs(inv);
+   vec2 nearT=a-extent,farT=a+extent;
+   float t=max(nearT.x,nearT.y),exitT=min(farT.x,farT.y);
+   float roof=boxData.z;
+   if(boxData.w>0.&&origin.y+t*dir.y>roof-18.){
+    extent-=boxData.w*abs(inv);
+    nearT=a-extent;farT=a+extent;
+    t=max(nearT.x,nearT.y);exitT=min(farT.x,farT.y);
+   }
+   float hitY=origin.y+t*dir.y;
+   if(t>.025&&t<min(limit,exitT)&&hitY>=0.&&hitY<roof){
+    vec4 lights=texelFetch(skyline,tile+ivec2(0,23),0);
+    vec2 local=origin.xz+t*d-center;
+    bool front=nearT.y>nearT.x;
+    float span=front?boxData.x:boxData.y;
+    float u=front?local.x:local.y;
+    vec2 grid=vec2(u/2.5,hitY/3.6);
+    vec2 pane=fract(grid);
+    float lit=hash(floor(grid)+cell*17.);
+    vec3 tint=mix(vec3(.32,.65,.94),vec3(.99,.59,.29),step(.63,lit));
+    float mask=step(.085,pane.x)*step(pane.x,.92)*step(.16,pane.y)*step(pane.y,.86);
+    vec3 hit=vec3(.044,.079,.143)+mask*tint*(.06+.63*step(.59,lit));
+    if(biome==4){
+     float strip=abs(abs(u)-span);
+     hit+=lights.rgb*(.85*exp(-strip*4.)+.36*exp(-abs(hitY-3.5)*3.));
+     if(lights.a>=0.&&abs(hitY-5.52)<span*.1975&&abs(u)<span*.79){
+      float ad=mod(lights.a+(front?0.:4.),8.);
+      vec2 uv=vec2(.5+u/(span*1.58),(ad+.5-(hitY-5.52)/(span*.395))/8.);
+      hit=textureLod(signs,uv,1.55).rgb*1.6;
+     }
+    }
+    return mix(hit,fallback,smoothstep(38.,162.,t));
+   }
+   if(dir.y<-.001){
+    float cap=(roof-origin.y)/dir.y;
+    if(cap>max(.04,t)&&cap<min(exitT,limit))return vec3(.12,.16,.23);
+   }
+  }
+  if(min(tEdge.x,tEdge.y)>limit)break;
+  if(tEdge.x<tEdge.y){cell.x+=side.x;tEdge.x+=delta.x;}
+  else{cell.y+=side.y;tEdge.y+=delta.y;}
+ }
+ return road<150.?mix(vec3(.056,.077,.112),fallback,smoothstep(25.,150.,road)):fallback;
+}
+// Disturb the reflected ray with expanding rain rings and broken water films.
+vec3 wetRoad(vec3 P,vec3 V,vec3 dry,float fog){
+ vec2 p=P.xz;
+ vec2 cell=floor(p*1.33),uv=fract(p*1.33);
+ float rand0=hash(cell);
+ vec2 dr=uv-vec2(.28+.44*rand0,.28+.44*hash(cell+72.));
+ float age=fract(clockSec*1.52+rand0*12.);
+ float r=length(dr),ring=r-age*.32;
+ float ripple=sin(ring*108.)*exp(-abs(ring)*48.)*(1.-age)*(1.-smoothstep(8.,25.,fog));
+ float puddle=smoothstep(.34,.68,grit(p*.58));
+ vec2 ripples=vec2(noise(p*6.),noise(p*6.+44.))-.5;
+ vec2 n=ripples*mix(.054,.012,puddle)+dr/max(.02,r)*ripple*.066;
+ vec3 R=reflect(-V,normalize(vec3(n.x,1.,n.y)));
+ R.y=max(.016,R.y);
+ vec3 skyLight=env(R,1.8);
+ vec3 reflected=reflectionRay(P+vec3(0.,.045,0.),R,skyLight);
+ float grazing=pow(1.-clamp(V.y,0.,1.),3.);
+ float wet=(.11+.21*puddle+.37*grazing)*(.72+.39*noise(p*22.));
+ vec3 result=mix(dry*.74,reflected,wet);
+ result+=min(vec3(.21),reflected*reflected*.09)*puddle;
+ result+=max(0.,ripple)*vec3(.28,.47,.76)+vec3(.02,.032,.066);
+ return result;
+}
 // Project a view ray through each pane into a separate 3D office.
 // A second plane inside the box gives furniture independent parallax.
 vec3 office(vec3 P,vec3 N,vec3 V,vec3 paint,float fog){
@@ -2343,9 +2466,21 @@ vec3 office(vec3 P,vec3 N,vec3 V,vec3 paint,float fog){
  if(pane.y>1.-.65*pow(fract(id*47.),4.))room=lamp*(.54+.16*step(.3,fract(pane.y*19.)));
  room*=mix(.09,.97,dark);
  vec3 refl=reflect(-V,N);
- float tower=.14+.57*hash(vec2(floor(atan(refl.x,refl.z)*16.),wall));
- vec3 sheen=mix(vec3(.054,.115,.196)+.09*paint,env(refl,1.6),smoothstep(tower-.01,tower+.01,refl.y));
- float fresnel=.19+.56*pow(1.-abs(dot(V,N)),3.);
+ vec3 sheen=env(refl,1.45);
+ float grazing=pow(1.-abs(dot(V,N)),3.);
+ float fresnel=.20+.60*grazing;
+ if(fog<94.){
+  if(biome==4){
+   float bead=noise(vec2(grid.x*45.,grid.y*4.+clockSec*.69));
+   refl=normalize(refl+T*.016*smoothstep(.63,.93,bead));
+  }
+  vec3 hit=reflectionRay(P+N*.055,refl,sheen);
+  sheen=mix(hit,sheen,smoothstep(63.,94.,fog));
+ }
+ if(biome==4){
+  room*=mix(vec3(.22,.36,.52),vec3(.86,.86,.97),step(.69,id));
+  fresnel=.36+.51*grazing;
+ }
  vec3 windowColor=mix(room,sheen,fresnel)+.075*paint;
  if(abs(st.x-.5)<.011||abs(st.y-.74)<.012)windowColor=frame*.59;
  return mix(windowColor,windowColor*.8+frame*.2,smoothstep(80.,180.,fog));
@@ -2463,12 +2598,22 @@ void main(){
   lighting+=visibility*(.16+.55*sunAmount)*sunlight;
   if(mat==4||mat==6||mat==8)col=mix(col,env(reflect(-V,N),mat==4?1.5:3.),mat==4?.38:.16);
   col=col*lighting+glint*visibility;
+  if(biome==4&&mat==11&&fog<90.){
+   col=mix(wetRoad(wp,V,col,fog),col,smoothstep(54.,90.,fog));
+  }
   if(mat==10)col=rgb;
   if(mat==13&&n.y<.5)col=office(wp,N,V,rgb,fog);
-  if(mat==14)col=texture(signs,rgb.xy).rgb*1.23;
+  if(mat==14)col=texture(signs,rgb.xy).rgb*1.37;
+  if(biome==4&&mat!=10&&mat!=14){
+   vec2 street=abs(mod(wp.xz+30.,60.)-30.);
+   vec2 s=abs(mod(wp.xz+10.,20.)-10.);
+   float distToWall=abs(min(street.x,street.y)-10.4);
+   vec3 glow=mix(vec3(.04,.68,1.),vec3(1.,.055,.43),step(.5,hash(floor((wp.xz+10.)/20.))));
+   col+=glow*(.19*exp(-.38*distToWall-.58*abs(wp.y-4.1))+.068*exp(-.42*(20.-s.x-s.y)));
+  }
   vec3 extinction=exp(-max(0.,fog-14.)*vec3(.0029,.0037,.0054));
   if(biome==3)extinction=exp(-max(0.,fog-9.)*vec3(.007,.009,.012));
-  if(biome==4)extinction=exp(-max(0.,fog-10.)*vec3(.0026,.00245,.00225));
+  if(biome==4)extinction=exp(-max(0.,fog-6.)*vec3(.0065,.006,.0048));
   col=mix(env(-V,2.),col,extinction)+shafts(-V,fog)*(biome==4?.45:1.);
  }else{
   float inside=0.;
@@ -2476,6 +2621,17 @@ void main(){
   vec3 fill=mix(vec3(.55,.62,.69),vec3(.58,.39,.302),inside);
   col*=fill+(.54+.16*inside)*max(0.,dot(N,l))*vec3(1.,.91,.78);
   col+=vec3(.31,.214,.132)*max(0.,dot(N,normalize(vec3(.8,.33,.6))))*pow(1.-max(dot(N,V),0.),2.);
+  if(mat==10)col=rgb;
+  else{
+   vec3 bounce=reflect(-V,N);
+   float edge=pow(1.-abs(dot(V,N)),2.);
+   col*=.94+.1*noise(wp.xy*492.+wp.z*107.);
+   col+=vec3(.45,.65,.82)*(.095*edge+.16*pow(max(0.,dot(bounce,normalize(vec3(-.5,.8,.3)))),20.));
+   if(biome==4){
+    vec3 lightTint=mix(vec3(.17,.72,1.),vec3(.98,.14,.53),.5+.5*sin(eye.z*.116+eye.x*.083+bounce.x*2.));
+    col=col*vec3(.77,.83,.98)+lightTint*(.19*edge+.082*max(N.y,0.));
+   }
+  }
  }
  
  col=(col-.42)*1.06+.42;
@@ -2494,8 +2650,55 @@ void main(){
  vec3 d=normalize(ray);
  float a=max(0.,dot(d,sun));
  vec3 skyColor=env(d,0.)+sunlight*(.34*pow(a,120.)+smoothstep(.9994,.99964,a))+shafts(d,90.);
+ if(biome==4)skyColor=env(d,0.)+vec3(.23,.24,.42)*pow(a,17.);
  outColor=vec4(skyColor,1.);
 }`)
+// Camera-relative tiles of world-space rain. Project both ends of each streak
+// so the depth buffer occludes rain behind cars, rooftops and walls.
+const rain=program(common+`
+uniform float seconds;
+uniform vec2 viewportSize;
+out vec4 drop;
+float random1(float n){return fract(sin(n*12.9898)*43758.5453);}
+vec3 cameraPoint(vec3 v){return vec3(dot(v,rt),dot(v,up),dot(v,fw));}
+void main(){
+ float i=float(gl_VertexID/6);
+ int v=gl_VertexID%6;
+ float a=random1(i+17.),b=random1(i+127.),c=random1(i+251.);
+ float zSpan=i<2400.?22.:48.;
+ vec3 size=vec3(zSpan,19.,zSpan);
+ vec3 speed=vec3(2.6,-16.-7.*a,.68);
+ vec3 pos=mod(vec3(a,b,c)*size+seconds*speed-eye+size*.5,size)-size*.5;
+ float u=(v==0||v==3||v==5)?0.:1.;
+ float side=(v==0||v==1||v==3)?-1.:1.;
+ vec3 head=cameraPoint(pos);
+ vec3 tail=cameraPoint(pos-speed*(.014+.015*c));
+ vec3 line=mix(head,tail,u);
+ vec2 dir=(tail.xy*head.z-head.xy*tail.z)*lens;
+ vec2 normal=normalize(vec2(-dir.y,dir.x)+.000001);
+ float width=clamp(4./max(head.z,.5),.62,1.65);
+ vec2 xy=line.xy*lens+normal*side*width*line.z*2./viewportSize;
+ gl_Position=vec4(xy,line.z*1.0001-.078,line.z);
+ float fade=smoothstep(.8,2.5,head.z)*(1.-smoothstep(.32,.5,max(abs(pos.x),abs(pos.z))/zSpan));
+ drop=vec4(u,side,fade*(.13+.34*b),c);
+}`,`
+in vec4 drop;
+out vec4 outColor;
+void main(){
+ float mask=(1.-abs(drop.y))*(1.-drop.x*drop.x);
+ vec3 col=mix(vec3(.43,.74,.97),vec3(.91,.63,.91),drop.w*.67);
+ outColor=vec4(col,drop.z*mask);
+}`)
+function drawRain(t){
+ gl.useProgram(rain)
+ for(const [key,value] of Object.entries({eye,rt,up,fw}))gl.uniform3fv(loc(rain,key),value)
+ gl.uniform2f(loc(rain,'lens'),lens/aspect,lens)
+ gl.uniform2f(loc(rain,'viewportSize'),canvas.width,canvas.height)
+ gl.uniform1f(loc(rain,'seconds'),t)
+ gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE)
+ gl.drawArrays(gl.TRIANGLES,0,6*(renderScale<.85?3200:5300))
+ gl.disable(gl.BLEND);gl.depthMask(true);gl.useProgram(landscape)
+}
 const depth=gl.createTexture(),fb=gl.createFramebuffer()
 gl.bindTexture(gl.TEXTURE_2D,depth)
 gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,2048,2048)
@@ -2585,7 +2788,7 @@ function bakeSky(){
     sky=blend(sky,warm*.9,clouds*.79)+aerosol*warm
     if(mapId===3)sky=blend(sky,[.98,.58,.31][c],.57)
     if(mapId===0)sky=blend(sky,[1,.66,.77][c],.29)
-    if(mapId===4)sky=blend(sky,[.105,.105,.31][c],.47*smooth(.02,.68,y))
+    if(mapId===4)sky=blend([.39,.25,.43][c],[.044,.068,.16][c],smooth(0,.53,y))+.15*clouds+.055*sky
     let bounced=((region.land[0]>>(16-8*c))&255)/440+.08
     data[idx+c]=clamp(round(255*blend(bounced,sky,smooth(-.25,0,y))),0,255)
    }
@@ -2594,6 +2797,21 @@ function bakeSky(){
  }
  image2D(4,environment,w,h,data,true);gl.activeTexture(gl.TEXTURE0)
 }
+const skyline=gl.createTexture()
+function bakeReflectionGrid(){
+ // 23 by 23 city lots, 20 metres apart. Rays can hit off-screen buildings.
+ const data=new Float32Array(23*46*4)
+ for(const r of roofs){
+  const k=4*(11+round(r.x/20)+23*(11+round(r.z/20)))
+  data.set([r.w,r.d,r.h,r.inset||0],k)
+  const c=r.trim||region.accent
+  data.set([((c>>16)&255)/255,((c>>8)&255)/255,(c&255)/255,r.ad??-1],k+23*23*4)
+ }
+ gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,skyline)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,23,46,0,gl.RGBA,gl.FLOAT,data)
+ for(let k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
+ gl.activeTexture(gl.TEXTURE0)
+}
 function changeWorld(id){
  if(id===mapId)return
  const oldSeed=seed
@@ -2601,23 +2819,30 @@ function changeWorld(id){
  light=unit(region.sun);lx=unit(cross([0,1,0],light));ly=cross(light,lx)
  solid.length=props.length=0
  locations=collapse();terrain();bakeTerrain();bakeSky()
- buildCity();roofs=solid.filter(o=>o.roof);upload(ground);refresh();shadowTime=-10
+ buildCity();roofs=solid.filter(o=>o.roof);bakeReflectionGrid();upload(ground);refresh();shadowTime=-10
  patrol=[[0,-.45],[0,0],[1,0],[1,1],[2,1],[2,0],[2,-1],[1,-1],[1,-2],[-1,-2],[-1,-1],[-2,-1],[-2,0],[-2,1],[-1,1],[-1,2],[1,2],[1,1],[-1,1],[-1,0],[-1,-1],[0,-1]].map(([x,z])=>({x:x*region.pitch,z:z*region.pitch}))
  $('mapTitle').textContent=region.name.toUpperCase()
  seed=oldSeed
 }
 const ground={},cover={},living={},rig={},rings=buildRings()
 
-let eye,rt,up,fw,lens,aspect,shadowTime=-10,shadowX=0,shadowZ=0,shadowY=0
-function loc(p,k){return gl.getUniformLocation(p,k)}
+let renderScale=1,eye,rt,up,fw,lens,aspect,shadowTime=-10,shadowX=0,shadowZ=0,shadowY=0
+const locationsByProgram=new Map()
+function loc(p,k){
+ let slots=locationsByProgram.get(p)
+ if(!slots){slots=new Map();locationsByProgram.set(p,slots)}
+ if(!slots.has(k))slots.set(k,gl.getUniformLocation(p,k))
+ return slots.get(k)
+}
 function use(p){
  gl.useProgram(p)
  const focus=[round(shadowX*9)/9,round(shadowY*9)/9,round(shadowZ*9)/9]
  gl.uniform2f(loc(p,'anchor'),eye[0],eye[2])
  gl.uniform1i(loc(p,'biome'),mapId)
- for(let [unit,name] of ['mapTex','heightTex','weightTex','layers','skyImage','signs'].entries())gl.uniform1i(loc(p,name),unit)
+ for(let [unit,name] of ['mapTex','heightTex','weightTex','layers','skyImage','signs','skyline'].entries())gl.uniform1i(loc(p,name),unit)
  for(let [k,v] of Object.entries({eye,rt,up,fw,sun:light,sx:lx,sy:ly,focus,sunlight:region.warm}))gl.uniform3fv(loc(p,k),v)
  gl.uniform2f(loc(p,'lens'),lens/aspect,lens)
+ if(p===landscape)gl.uniform1f(loc(p,'rayBudget'),renderScale<.85?6:10)
  if(p===landscape)gl.uniform1f(loc(p,'clockSec'),mode==='ready'?performance.now()*.001:time)
 }
 function models(t){
@@ -2662,13 +2887,15 @@ function models(t){
 
  for(let p of actors)if(p!==player&&!p.dead){
   let D=range(p,player),v=sub([p.x,p.y+1,p.z],eye)
-  if(D<32||dot(v,fw)>D*.3){
-   if(D<45||sighted(player)&&D<105)trooper(p,t)
+  if(D<8||dot(v,fw)>D*.24){
+   const forward=dot(v,fw)
+   if(abs(dot(v,rt))*lens>forward*aspect+2.4*lens||abs(dot(v,up))*lens>forward+2.4*lens)continue
+   if(D<34||sighted(player)&&D<94)trooper(p,t)
    else{
     // Simplified silhouettes at the far end of the valley.
     group(p.x,p.y,p.z,p.yaw,0,0,()=>{
      for(let side of [-1,1]){
-      let b=side*sin(p.step)*p.walk*.28
+      let b=side*sin(p.step)*p.stride*.28
       rod([side*.14,.83,0],[side*.15,.1,b],.139,ink,.105,5)
       rod([side*.29,1.33,0],[side*.33,1,-b+.15],.12,skin[p.kind%4],.08,5)
      }
@@ -2709,28 +2936,47 @@ function models(t){
 function render(t){
  aspect=innerWidth/innerHeight;lens=1.42*min(1,aspect/1.34)
  let a=player.yaw
- lens*=zoomOf(player)-(keys.KeyV&&player.walk&&!guard?.045:0)
+ lens*=zoomOf(player)-.045*player.sprint*(1-player.aim)
  rt=[cos(a),0,-sin(a)];fw=facing(a,pitch);up=cross(fw,rt)
  eye=originOf(player)
  if(impact>0)eye[1]+=impact*.68*sin(impact*59)
  if(dirty){for(let o of props)if(o.hp>0){let b=o.base||0;group(0,b,0,0,0,0,()=>scenery({...o,h:o.h-b}))};upload(cover);dirty=false}
  models(t);upload(living,true);if(!player.dead)hands(t);upload(rig,true)
  gl.enable(gl.DEPTH_TEST)
- if(abs(t-shadowTime)>.049||abs(player.x-shadowX)>1.5||abs(player.z-shadowZ)>1.5){
+ if(abs(t-shadowTime)>(renderScale<.85?.083:.049)||abs(player.x-shadowX)>1.5||abs(player.z-shadowZ)>1.5){
   shadowX=player.x;shadowZ=player.z;shadowY=eye[1];
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,2048,2048)
   gl.clear(gl.DEPTH_BUFFER_BIT);use(shade);draw(rings);draw(ground);draw(cover);draw(living);shadowTime=t
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height)
- gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
- gl.enable(gl.DEPTH_TEST);use(landscape);gl.uniform1i(loc(landscape,'hand'),0)
- draw(rings);draw(ground);draw(cover);draw(living)
+ gl.clear(gl.DEPTH_BUFFER_BIT)
+ use(landscape);gl.uniform1i(loc(landscape,'hand'),0)
+ draw(ground);draw(cover);draw(living);draw(rings)
+ // Only shade exposed sky. Hidden pixels skip the atmospheric ray march.
+ gl.depthFunc(gl.LEQUAL);use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
+ gl.depthFunc(gl.LESS);gl.useProgram(landscape)
+ if(mapId===4)drawRain(t)
  gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniform1i(loc(landscape,'hand'),1);draw(rig)
  hud()
 }
 function resize(){
- let ratio=min(devicePixelRatio||1,1.35,1920/innerWidth)
- canvas.width=round(innerWidth*ratio);canvas.height=round(innerHeight*ratio)
+ const ratio=min(devicePixelRatio||1,1.35,1920/innerWidth)*renderScale
+ const w=max(1,round(innerWidth*ratio)),h=max(1,round(innerHeight*ratio))
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+}
+// Only change internal 3D resolution after sustained frame pressure. HUD stays native.
+let frameAvg=16.67,pressure=0,headroom=0
+function pace(ms){
+ if(mode!=='play'||ms>110||ms<=0)return
+ frameAvg+=.065*(ms-frameAvg)
+ pressure=frameAvg>21?pressure+ms:0
+ headroom=frameAvg<17.45?headroom+ms:0
+ let next=renderScale
+ if(pressure>920)next=max(.7,renderScale-.1)
+ else if(headroom>5500)next=min(1,renderScale+.1)
+ if(abs(next-renderScale)>.01){
+  renderScale=round(next*10)/10;pressure=headroom=0;frameAvg=17;resize()
+ }
 }
 function place(el,p,h,stick){
  const d=sub([p.x,h,p.z],eye),z=dot(d,fw),x=dot(d,rt),y=dot(d,up)
@@ -2798,14 +3044,17 @@ function hud(){
   tag.style.top=max(50,Y)+'px';occupied.push([X,Y])
   const c=tagColor(o);tag.style.setProperty('--team',c)
   const gear=o.airHammer?'SLAM':o.vault?(o.vault.reason==='escape'?'RETREAT':'AIR CUT'):o.cut?'CUT':o.gear>=0?'⚡ '+items[o.gear][0]:o.kit.slice(o.used).map(id=>items[id][0]).join(' · ')
-  tag.innerHTML='<span>'+Math.ceil(o.hp)+'</span><b>'+(o.stun?'✦ ':o.fire?'◆ ':o.slow?'❄ ':'')+o.name.toUpperCase()+'</b> '+guns[o.kind].name+'<small'+(o.gear>=0?' class="inUse"':'')+'>'+steelKit[o.steel][0]+(gear?' · '+gear:'')+'</small><div><i style="background:'+c+';width:'+100*o.hp/o.max+'%"></i></div>'
+  const label='<span>'+Math.ceil(o.hp)+'</span><b>'+(o.stun?'✦ ':o.fire?'◆ ':o.slow?'❄ ':'')+o.name.toUpperCase()+'</b> '+guns[o.kind].name+'<small'+(o.gear>=0?' class="inUse"':'')+'>'+steelKit[o.steel][0]+(gear?' · '+gear:'')+'</small><div><i style="background:'+c+';width:'+100*o.hp/o.max+'%"></i></div>'
+  if(tag.last!==label){tag.innerHTML=label;tag.last=label}
  }
  $('combo').textContent=combo>1&&time<comboEnd?combo+' HIT COMBO':''
  $('life').style.width=100*p.hp/p.max+'%';$('num').textContent=Math.ceil(p.hp)
  $('incoming').style.opacity=p.dead?0:min(1,hurtTimer*2)
  $('incoming').style.transform='rotate('+(hurtAngle-p.yaw)+'rad)'
  $('veil').style.opacity=flash;$('ret').classList.toggle('hit',hitTime>0)
- $('status').textContent='NEXT RANK　'+(150-xp%150)+' XP'
+ const rank=level(),earned=xp-rankFloor(rank),needed=rankCost(rank)
+ html('status','RANK '+rank+'<span>'+earned+' / '+needed+' XP</span>')
+ $('careerFill').style.width=100*earned/needed+'%'
  $('crest').textContent='+';$('name').textContent='HEALTH'
  $('ammo').classList.toggle('steel',armed)
  if(armed){
@@ -2847,8 +3096,8 @@ function spend(i){
  drawKit()
 }
 function drawKit(){
- $('profile').innerHTML='<strong>RANK '+level()+'</strong><b>'+xp+' XP　 /　 '+hpMax()+' HP　 /　 +'+((level()-1)*4+20*upgrades[1])+'% DMG</b>'
- $('xpFill').style.width=(xp%150)/1.5+'%'
+ $('profile').innerHTML='<strong>RANK '+level()+'</strong><b>'+(xp-rankFloor(level()))+' / '+rankCost(level())+' XP　 /　 '+hpMax()+' HP　 /　 +'+((level()-1)*4+20*upgrades[1])+'% DMG</b>'
+ $('xpFill').style.width=100*(xp-rankFloor(level()))/rankCost(level())+'%'
  $('skillsTab').textContent='SKILLS'+(skillPoints?'　+'+skillPoints:'')
  for(let [j,id] of ['arsenal','items','skillsTab','steelTab'].entries())$(id).classList.toggle('selected',tab===j)
  let belt=$('belt'),catalog=$('catalog'),scroll=catalog.scrollTop
@@ -2868,7 +3117,7 @@ function drawKit(){
     equipSteel(i);drawKit()
    },i===2&&!maceReady()))
  }else if(tab===2){
-  $('statline').textContent=skillPoints?skillPoints+' skill point(s) available. Pick a skill to upgrade it for this run.':'Rank up every 150 XP for +6 max HP and +4% damage. Earn a skill point per level. Upgrades stack.'
+  $('statline').textContent=skillPoints?skillPoints+' skill point(s) available. Pick a skill to upgrade it for this run.':'Each rank grants +6 max HP and +4% damage. XP costs rise by 20 per rank. Earn a skill point per level. Upgrades stack.'
   skills.forEach(([name,desc,symbol],i)=>{
    const capped=i===6&&upgrades[i]>=cutRankCap
    const detail=i===6?'Katana cooldown · '+katanaDelay().toFixed(2)+'s'+(capped?'':' → '+(katanaDelay()-.10).toFixed(2)+'s'):desc
@@ -2880,10 +3129,10 @@ function drawKit(){
    if(tab)invSlot=j;else choose(j)
    drawKit()
   }))
-  $('statline').textContent=tab?'Choose an item for '+itemKeys[selected]+'. Charges refill each level.':'Editing slot '+(selected+1)+' · '+(gearLevel()<sniperLevel?'Snipers unlock at level 7.':'Select a weapon below.')
+  $('statline').textContent=tab?'Choose an item for '+itemKeys[selected]+'. Charges refill each level.':'Editing slot '+(selected+1)+' · '+(level()<sniperRank?'Snipers unlock at rank 7.':'Select a weapon below.')
   if(!tab)guns.forEach((g,i)=>{
    let assigned=list.indexOf(i),locked=gunLocked(i)
-   card(catalog,'#'+g.color.toString(16),assigned!==-1,'<i>'+(locked?'LOCKED · LVL 7':lines[g.family][0].toUpperCase()+(assigned>=0?'　/　'+(assigned+1):''))+'</i>'+silhouette(i%4)+'<b>'+g.name+'</b><span>'+(i%4===3?'Sniper':g.label)+'<br>'+g.power+(g.n>1?'×'+g.n:'')+' DMG · '+g.size+' RDS<br>'+lines[g.family][1]+'</span>',()=>equip(slot,i),locked)
+   card(catalog,'#'+g.color.toString(16),assigned!==-1,'<i>'+(locked?'LOCKED · RANK 7':lines[g.family][0].toUpperCase()+(assigned>=0?'　/　'+(assigned+1):''))+'</i>'+silhouette(i%4)+'<b>'+g.name+'</b><span>'+(i%4===3?'Sniper':g.label)+'<br>'+g.power+(g.n>1?'×'+g.n:'')+' DMG · '+g.size+' RDS<br>'+lines[g.family][1]+'</span>',()=>equip(slot,i),locked)
   })
   else items.forEach(([name,desc,count,icon],i)=>{
    let assigned=list.indexOf(i),n=mode==='pause'?charges[i]:count+upgrades[4]
@@ -2913,7 +3162,7 @@ $('cancelRun').onclick=()=>{$('resetConfirm').hidden=true;$('newRun').hidden=fal
 $('confirmRun').onclick=()=>{
  if(!started||!['end','pause'].includes(mode))return
  if(!clearRun())return
- started=false;mode='ready';wave=bankXP=xp=skillPoints=player.kos=tab=0
+ started=false;mode='ready';wave=skillPoints=player.kos=tab=0;bankXP=xp
  upgrades.fill(0);release()
  plannedMap=shuffleMaps?pickOtherMap(mapId):firstMap
  roundReset();drawMenu()
@@ -2925,7 +3174,7 @@ function drawMenu(){
  $('heading').innerHTML=loss?'TRY <span>AGAIN</span>':started&&!clear?'PAUSED':'RIFT<span>FIRE</span>'
  $('summary').textContent=loss?'Level '+(wave+1)+' · '+takedowns+' of '+stage()[1]+' defeated. Retry this map with your saved upgrades.':clear?'Level '+(wave+1)+' won. Spend your skill point or save it for later. Your gear and XP carry over.':started?'Level '+(wave+1)+' · '+(stage()[1]-takedowns)+' enemies left · '+Math.ceil(player.hp)+' HP. Switch gear or resume.':'Defeat all enemies, including the Warden, to advance. Each level gets harder. '+(shuffleMaps?'Get a different random map each level.':'Keep the same map for every level.')
  if(clear&&next===5)$('summary').textContent='Level 6 · Katana enemies now patrol the rooftops. Upgrade Quick Cut to follow them.'
- if(clear&&next+1===sniperLevel)$('summary').textContent='Six snipers unlocked! Equip one in the Arsenal for level 7.'
+ if(clear&&rankAt(bankXP)<sniperRank&&level()>=sniperRank)$('summary').textContent='Rank 7 reached! All six snipers are available in the Arsenal.'
  if(clear&&next+1===maceLevel)$('summary').textContent='Mace unlocked! Press 7 in level 15 or equip it in Melee now.'
  $('mapControls').hidden=started&&!clear
  $('mapChoice').hidden=shuffleMaps
@@ -3055,7 +3304,7 @@ function saveNote(message,problem=false){
 }
 function snapshot(){
  return JSON.stringify({
-  version:2,cutDelay:enemyCutDelay,wave,mapId,firstMap,plannedMap,shuffleMaps,winner,
+  version:2,rankCurve:1,cutDelay:enemyCutDelay,wave,mapId,firstMap,plannedMap,shuffleMaps,winner,
   spawned,takedowns,seed,time,battleAge,pitch,combo,comboEnd,
   xp,bankXP,skillPoints,upgrades,slot,invSlot,weaponSlots,bag,charges,buffs,
   itemWait,turret,armed,selectedSteel,drops,
@@ -3090,9 +3339,11 @@ function saveRun(){
 function clearRun(){
  try{
   if(localStorage.getItem(runKey)!==savedRaw){staleSave();return false}
-  localStorage.removeItem(runKey)
-  savedRaw=null;staleRun=false;saveNote('Autosaves in this browser')
- }catch{saveNote('Browser storage unavailable. Progress may not be saved.',true)}
+  // Replace the campaign atomically so a reload before level 1 keeps career XP.
+  const career=JSON.stringify({version:2,rankCurve:1,careerOnly:true,xp})
+  localStorage.setItem(runKey,career)
+  savedRaw=career;staleRun=false;saveNote('Rank and XP saved in this browser')
+ }catch{saveNote('Could not save your rank. Campaign kept.',true);return false}
  return true
 }
 function validRun(s){
@@ -3124,6 +3375,10 @@ function validRun(s){
  return s.spawned<=total&&s.spawned-s.takedowns===s.fighters.slice(1).filter(p=>!p.dead).length&&
   (s.winner==='clear')===(s.takedowns===total)&&(s.winner==='lost')===!!s.fighters[0].dead
 }
+function migrateXP(points){
+ const rank=1+floor(points/150)
+ return rankFloor(rank)+round((points%150)*rankCost(rank)/150)
+}
 function loadRun(){
  try{savedRaw=localStorage.getItem(runKey)}
  catch{saveNote('Browser storage unavailable. Progress may not be saved.',true);return false}
@@ -3135,12 +3390,21 @@ function loadRun(){
       typeof v==='string'&&/[<>&]/.test(v))throw Error('Unexpected save data')
    return v
   })
+  if(s?.careerOnly===true&&s.version===2&&Number.isSafeInteger(s.xp)&&s.xp>=0){
+   xp=bankXP=s.rankCurve?s.xp:migrateXP(s.xp)
+   return false
+  }
   const legacy=s.version===1
   if(legacy){
    if(s.upgrades.length===6)s.upgrades.push(0)
    s.version=2
   }
   if(!validRun(s))throw Error('Invalid run')
+  if(!s.rankCurve){
+   const earned=s.xp-s.bankXP
+   s.xp=migrateXP(s.xp)
+   s.bankXP=max(0,s.xp-earned)
+  }
   changeWorld(s.mapId)
   if(legacy){
    if(s.mapId!==4){
@@ -3236,8 +3500,36 @@ $('mapPicker').value=String(firstMap)
 addEventListener('resize',()=>{resize();if(mode==='pause'||mode==='end')render(time)})
 resize();$('hud').hidden=true
 if(!loadRun()){roundReset();drawMenu()}
+// Explicit recovery link for a lost local rank. Normal visits never change XP.
+function restoreCareer(){
+ if(typeof location==='undefined'||location.hash!=='#recover-30-d47a')return
+ try{
+  if(level()<30){
+   if(!started&&savedRaw&&!JSON.parse(savedRaw).careerOnly)throw Error('Invalid save')
+   if(localStorage.getItem(runKey)!==savedRaw){staleSave();return}
+   const gain=rankFloor(30)-xp
+   const next=started?JSON.parse(snapshot()):{version:2,rankCurve:1,careerOnly:true}
+   next.xp=xp+gain
+   if(started){
+    next.bankXP=bankXP+gain
+    next.fighters[0].max=hpMax()+6*(30-level())
+    if(!next.fighters[0].dead)next.fighters[0].hp+=6*(30-level())
+   }
+   const raw=JSON.stringify(next)
+   localStorage.setItem(runKey,raw)
+   savedRaw=raw;xp=next.xp;bankXP+=gain
+   player.max=hpMax();player.hp=started?next.fighters[0].hp:player.max
+   if(mode!=='play')drawMenu()
+  }
+  saveNote('Rank '+level()+' saved in this browser · Campaign unchanged')
+  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ }catch{saveNote('Rank recovery failed. Check browser storage.',true)}
+}
+restoreCareer()
+addEventListener('hashchange',restoreCareer)
 let last=performance.now()
 function loop(now){
+ pace(now-last)
  let dt=clamp((now-last)/1000,0,.08);last=now
  while(dt>0&&mode==='play'){let part=min(dt,1/60);step(part);dt-=part}
  if(mode==='play'&&now>=saveAt&&!staleRun)saveRun()
