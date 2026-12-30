@@ -2306,8 +2306,7 @@ vec3 worldPoint(){
  return vec3(p.x,dot(h.rg,vec2(256.,1.))*(128./257.),p.y);
 }`
 const shade=program(sunspace+terrainVertex+'void main(){gl_Position=vec4(shadowPos(worldPoint()),1.);}','void main(){}')
-const viewVertex=common+sunspace+terrainVertex+`
-invariant gl_Position;
+const landscape=program(common+sunspace+terrainVertex+`
 layout(location=1) in vec3 tint;
 out vec3 rgb,uvz,wp,curved;
 flat out int mat;
@@ -2319,9 +2318,7 @@ void main(){
  gl_Position=vec4(v.xy*lens,v.z*1.0001-.078,v.z);
  rgb=tint;uvz=shadowPos(point)*.5+.5;wp=point;mat=int(surface+.5);curved=vec3(0.);
  if(mat>=20){rgb=floor(tint)/255.;curved=(fract(tint)-.5)/.49;mat-=20;}
-}`
-const depthOnly=program(viewVertex,'void main(){}')
-const landscape=program(viewVertex,sunspace+atmosphere+`
+}`,sunspace+atmosphere+`
 in vec3 rgb,uvz,wp,curved;
 flat in int mat;
 uniform bool hand;
@@ -3185,15 +3182,10 @@ function render(t){
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height)
  gl.clear(gl.DEPTH_BUFFER_BIT)
- // Draw the opaque depth first so distant facades hidden by the next
- // block do not trace reflections or integrate a second layer of fog.
- use(depthOnly);gl.colorMask(false,false,false,false)
- draw(ground);draw(cover);draw(living);draw(rings)
- gl.colorMask(true,true,true,true);gl.depthFunc(gl.LEQUAL)
  use(landscape);gl.uniform1i(loc(landscape,'hand'),0)
  draw(ground);draw(cover);draw(living);draw(rings)
  // Only shade exposed sky. Hidden pixels skip the atmospheric ray march.
- use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
+ gl.depthFunc(gl.LEQUAL);use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
  gl.depthFunc(gl.LESS);gl.useProgram(landscape)
  if(mapId===4)drawRain(t)
  gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniform1i(loc(landscape,'hand'),1);draw(rig)
