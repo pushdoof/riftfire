@@ -1264,14 +1264,19 @@ function move(p,dx,dz){
   dz=clamp(p.z+dz,r.z-r.d+margin,r.z+r.d-margin)-p.z
  }
  const h=altitude(p.x,p.z),walking=p.vy<=0&&p.y<=h+.08
- if(!blocked(p.x+dx,p.z,p.y))p.x+=dx
- if(!blocked(p.x,p.z+dz,p.y))p.z+=dz
+ const cars=OW&&p===player&&!realm.floor&&p.y<2&&carRoof(p.x,p.z)<=p.y+.05
+ if(!(cars&&carRoof(p.x+dx,p.z)>p.y+.05)&&!blocked(p.x+dx,p.z,p.y))p.x+=dx
+ if(!(cars&&carRoof(p.x,p.z+dz)>p.y+.05)&&!blocked(p.x,p.z+dz,p.y))p.z+=dz
  if(walking)p.y=altitude(p.x,p.z)
 }
 function fall(p,dt){
  if(OW&&realm.floor&&p.y>realm.y+3.42){p.y=realm.y+3.42;p.vy=min(0,p.vy)}
  if(p.vault?.roofId!=null){crossRoofs(p,dt);return}
  let g=altitude(p.x,p.z)
+ if(OW&&p===player&&!realm.floor){
+  const top=carRoof(p.x,p.z)
+  if(top<=p.y+.05)g=max(g,top)
+ }
  for(let o of nearby(p.x,p.z))if(inside(p.x,p.z,o,.4)&&o.h<=p.y+.04)g=max(g,o.h)
  p.vy-=22*dt;p.y+=p.vy*dt
  if(p.airHammer)p.airHammer.peak=max(p.airHammer.peak,p.y)
@@ -2336,6 +2341,17 @@ function walkStreet(c,a,speed,dt){
    px+=dx*push;pz+=dz*push
    if(dx*vx+dz*vz<0){px+=vz*.48;pz-=vx*.48}
   }
+ if(OW){
+  const cars=roadGrid.get(cell(c.x,c.z))
+  if(cars)for(const o of cars){
+   const dx=c.x-o.x,dz=c.z-o.z,u=cos(o.yaw),v=sin(o.yaw)
+   const side=dx*u-dz*v,along=dx*v+dz*u
+   if(abs(along)<3.5&&abs(side)<1.9){
+    let push=(side<0?-1:1)*(1.95-abs(side))*2.4
+    px+=u*push;pz-=v*push
+   }
+  }
+ }
  vx+=px;vz+=pz
  const norm=1/max(1,sqrt(vx*vx+vz*vz)),step=speed*dt,oldX=c.x,oldZ=c.z
  const turn=atan2(vx,vz)-c.yaw
@@ -2466,6 +2482,7 @@ function step(dt){
   }
   p.walk=0
   if(p===player){
+   if(ride){driving(dt);continue}
    let recovery=settle*(1-Math.exp(-10*dt));pitch-=recovery;settle-=recovery;hurtTimer=max(0,hurtTimer-dt)
    const turn=dt/zoomOf(p)
    p.yaw+=((+!!keys.ArrowRight)-(+!!keys.ArrowLeft))*turn*2.48
@@ -3651,7 +3668,8 @@ function drawResidents(t){
 }
 function models(t){
  if(OW){
-  for(const q of realm.mates.values())if(!q.dead)trooper(q,t)
+  if(!realm.floor)drawMotors()
+  for(const q of realm.mates.values())if(!q.dead&&!fleet.some(c=>c.owner===q.seat))trooper(q,t)
   if(realm.floor){visibleResidents.length=0;drawDoors()}
  }
  if(!OW||!realm.floor)drawResidents(t)
@@ -3748,9 +3766,14 @@ function render(t){
  lens*=zoomOf(player)-.045*player.sprint*(1-player.aim)
  rt=[cos(a),0,-sin(a)];fw=facing(a,pitch);up=cross(fw,rt)
  eye=originOf(player)
+ if(ride){
+  const back=facing(a+PI,.38),r=trace(eye,back,7.5,player,false)
+  eye=add(eye,scale(back,max(.06,r.len-.33)))
+  lens*=.94-.0018*abs(ride.speed)
+ }
  if(impact>0)eye[1]+=impact*.68*sin(impact*59)
  if(dirty){for(let o of props)if(o.hp>0){let b=o.base||0;group(0,b,0,0,0,0,()=>scenery({...o,h:o.h-b}))};upload(cover);dirty=false}
- models(t);upload(living,true);if(!player.dead)hands(t);upload(rig,true)
+ models(t);upload(living,true);if(!player.dead&&!ride)hands(t);upload(rig,true)
  gl.enable(gl.DEPTH_TEST)
  if(abs(t-shadowTime)>(mapId===1?.083:renderScale<.85?.083:.049)||abs(player.x-shadowX)>1.5||abs(player.z-shadowZ)>1.5){
   shadowX=player.x;shadowZ=player.z;shadowY=eye[1];
@@ -4069,6 +4092,7 @@ function drawMenu(){
  drawKit()
 }
 function openMenu(end=false){
+ if(ride){ride.speed=0;motor(false)}
  if(!end&&(mode==='celebrate'||mode==='play'&&winner))return
  release();document.body.classList.remove('playing');mode=end?'end':'pause';$('menu').hidden=false;$('hud').hidden=true
  $('menu').scrollTop=0
@@ -4080,9 +4104,9 @@ function locked(){return (document.pointerLockElement||document.webkitPointerLoc
 function enterRound(unlocked){
  if(mode!=='locking')return
  if(!OW&&(!started||winner))advance()
- free=unlocked;mode='play';started=true;document.body.classList.add('playing')
+ free=unlocked;mode='play';started=true;if(ride)motor(true);document.body.classList.add('playing')
  saveRun()
- if(OW)say('M · Map　 E · Use gate or lift　 Tab · Gear',3)
+ if(OW)say('G · Drive or exit　 M · Map　 E · Gate or lift　 Tab · Gear',3)
  else if(armed)say(steelKit[selectedSteel][2],3.8)
  else if(free)say('Drag or use arrows to look · Click to fire · Esc to pause',6)
  else say('LEVEL '+(wave+1)+'  ·  '+stage()[0].toUpperCase()+'  /  '+stage()[1]+' enemies',2.2)
@@ -4133,6 +4157,8 @@ addEventListener('keydown',e=>{
  if(k==='Escape'&&mode==='play')return openMenu()
  if(mode!=='play'||player.dead)return
  if(OW&&k==='KeyM'){realm.big=!realm.big;$('atlasBox').classList.toggle('big',realm.big);worldAtlas();return}
+ if(OW&&k==='KeyG'&&!realm.floor)return toggleCar()
+ if(ride)return
  if(OW&&k==='KeyE'&&(realm.floor?min(dist(player,roomPos(55)),dist(player,roomPos(65)))<4.5:dist(player,gate)<8))return worldInteraction()
  if(k==='ShiftLeft'||k==='ShiftRight'){
   if(armed)return
@@ -4147,7 +4173,7 @@ addEventListener('keydown',e=>{
  if(itemKeys.includes(k.slice(3)))useItem(itemKeys.indexOf(k.slice(3)))
 })
 addEventListener('wheel',e=>{
- if(mode!=='play'||!e.deltaY)return
+ if(ride||mode!=='play'||!e.deltaY)return
  const count=maceReady()?7:6
  const i=((armed?4+selectedSteel:slot)+(e.deltaY>0?1:count-1))%count
  if(i<4)choose(i);else equipSteel(i-4)
@@ -4157,7 +4183,7 @@ canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
  if(mode==='ready')return start()
  if(mode!=='play')return
- if(player.dead)return
+ if(ride||player.dead)return
  if(e.button!==0)return
  if(armed){
   if(selectedSteel===1){
@@ -4177,7 +4203,7 @@ addEventListener('mouseup',e=>{
 })
 canvas.onmouseleave=()=>{if(free){held=false;cancelSpear()}}
 addEventListener('mousemove',e=>{
- if(mode!=='play'||(free?!(e.buttons&3):!locked()))return
+ if(ride||mode!=='play'||(free?!(e.buttons&3):!locked()))return
  let dx=e.movementX||0,dy=e.movementY||0
  let zoom=zoomOf(player)/(free?2:1)
  player.yaw+=dx*.00245/zoom;pitch=clamp(pitch-dy*.00226/zoom,-1.24,1.18)
@@ -4448,7 +4474,174 @@ function buildKeep(){
  for(let u=0;u<3;u++)arch(62+8*u,0,z,7.5,PI/2)
  for(const s of [-1,1])for(let n=0;n<5;n++)blossom(54+7*n,z+s*10)
 }
+// Parked cars can be driven. Taxis follow rounded loops on the shared district clock.
+const fleet=[],traffic=[],enamel=[0x13dac8,0xfa3e40,0x6e85ff,0xf5e7de,0xfc8c20,0x9146cf]
+let ride=null,engine=null
+function garage(x,z,yaw){
+ const id=fleet.length
+ fleet.push({id,x,z,yaw,paint:enamel[id%6],speed:0,owner:-1,wheel:0})
+}
+function streets(){
+ fleet.length=traffic.length=0
+ garage(3.34,104,PI)
+ for(let j=1;j<5;j++)garage(places[j][1]+4.7,places[j][2],0)
+ garage(81,100,-PI/2)
+ for(let x=-150;x<=150;x+=60)for(let z=-150;z<=150;z+=60){
+  if(x>60&&z>0)continue
+  const id=traffic.length
+  traffic.push({cx:x,cz:z,paint:id%3?enamel[(id*5)%6]:0xf89f26,taxi:id%3===0,laps:28+(id*11)%14,phase:(id*.619)%1})
+ }
+}
+function motor(on){
+ if(engine){engine.vol.gain.setTargetAtTime(0,context.currentTime,.05);engine.osc.stop(context.currentTime+.22);engine=null}
+ if(!on||!context||context.state!=='running')return
+ const osc=context.createOscillator(),vol=context.createGain(),filter=context.createBiquadFilter()
+ osc.type='sawtooth';osc.frequency.value=43;filter.frequency.value=175;vol.gain.value=.043
+ osc.connect(filter);filter.connect(vol);vol.connect(context.destination);osc.start();engine={osc,vol,filter}
+}
+function freeCar(){
+ if(realm.floor||player.dead||player.y>altitude(player.x,player.z)+2)return
+ let best,d=4.7
+ for(const c of fleet){
+  let r=dist(player,c)
+  if(c.owner<0&&r<d&&visible(player,{x:c.x,y:altitude(c.x,c.z),z:c.z})){best=c;d=r}
+ }
+ return best
+}
+function takeCar(c){
+ if(ride||player.dead||realm.floor)return
+ c.owner=realm.id;c.moved=true;ride=c;release();guard=false;player.aim=0
+ player.cut=player.airHammer=null;player.vy=player.vx=player.vz=0
+ player.x=c.x;player.z=c.z;player.y=altitude(c.x,c.z);player.yaw=c.yaw;pitch=-.2
+ motor(true);say('WASD · Drive　 Space · Brake　 G · Exit',3)
+}
+function parkCar(force=false){
+ if(!ride)return true
+ const c=ride
+ let out
+ for(const a of [PI/2,-PI/2,PI,0]){
+  const r=abs(sin(a))>.5?2.15:3.25,x=c.x+sin(c.yaw+a)*r,z=c.z+cos(c.yaw+a)*r
+  if(abs(x)<221&&abs(z)<221&&!blocked(x,z)&&!fleet.some(o=>o!==c&&hypot(x-o.x,z-o.z)<2.3)){out={x,z};break}
+ }
+ if(!out&&!force){say('Move away from the wall to exit');return false}
+ if(realm.role==='guest'){netSend(posePacket());netSend({t:'park',car:c.id,f:realm.floor})}
+ if(out){player.x=out.x;player.z=out.z;player.y=altitude(out.x,out.z)}
+ c.speed=0;c.owner=-1;ride=null;pitch=0;motor(false);release()
+ return true
+}
+function toggleCar(){
+ if(ride)return parkCar()
+ const c=freeCar()
+ if(!c)return say('Find a cyan car marker on the map')
+ if(realm.role==='guest'){netSend(posePacket());netSend({t:'drive',car:c.id,f:0})}
+ else takeCar(c)
+}
+function clearRoad(c,x,z,yaw){
+ for(const k of [-1.32,0,1.32]){
+  let u=x+k*sin(yaw),v=z+k*cos(yaw)
+  if(abs(u)>220||abs(v)>220||blocked(u,v,altitude(u,v),1,1.54))return false
+ }
+ return !fleet.some(o=>o!==c&&abs(x-o.x)<4.7&&abs(z-o.z)<4.7&&[-1.32,0,1.32].some(k=>[-1.32,0,1.32].some(j=>
+  (x-o.x+k*sin(yaw)-j*sin(o.yaw))**2+(z-o.z+k*cos(yaw)-j*cos(o.yaw))**2<3.92)))
+}
+function driving(dt){
+ const c=ride,throttle=+!!keys.KeyW- +!!keys.KeyS,turn=+!!keys.KeyD- +!!keys.KeyA
+ const aim=keys.Space?0:throttle>0?34:throttle<0?-13:0
+ const accel=(keys.Space?40:!aim?7:aim*c.speed<0?27:14)*dt
+ c.speed+=clamp(aim-c.speed,-accel,accel)
+ const v=c.speed,da=clamp(v/6,-1,1)*turn*dt*2.12/(1+.022*abs(v))
+ let a=c.yaw+da,x=c.x+sin(a)*v*dt,z=c.z+cos(a)*v*dt
+ if(!clearRoad(c,x,z,a)){
+  a=c.yaw;x=c.x+sin(a)*v*dt;z=c.z+cos(a)*v*dt
+  if(!clearRoad(c,x,z,a)){
+   if(abs(v)>6){sound('hit');impact=.14}
+   x=c.x;z=c.z;c.speed=0
+  }
+ }
+ c.x=player.x=x;c.z=player.z=z;c.yaw=a;c.wheel+=c.speed*dt/.35
+ player.y=altitude(x,z);player.yaw+=atan2(sin(a-player.yaw),cos(a-player.yaw))*(1-Math.exp(-dt*10))
+ if(engine){
+  engine.osc.frequency.setTargetAtTime(40+abs(c.speed)*2.4+abs(c.speed)%12*3,context.currentTime,.08)
+  engine.filter.frequency.setTargetAtTime(155+abs(c.speed)*8,context.currentTime,.08)
+ }
+}
+function paintCar(c,moving){
+ const d=dist(player,c)
+ if(d>108||d>9&&(c.x-eye[0])*fw[0]+(c.z-eye[2])*fw[2]<-4)return
+ const col=c.paint,close=d<38,sport=!moving&&c.id%2===0
+ group(c.x,altitude(c.x,c.z),c.z,c.yaw,0,0,()=>{
+  box(0,.31,0,1.9,.24,4.54,ink)
+  box(0,.61,0,1.99,.53,4.56,col)
+  box(0,.87,-.12,1.94,.16,4.18,col)
+  box(0,1.13,-.21,1.74,.44,2.37,0x192e48)
+  box(0,1.4,-.27,1.78,.11,2.06,col)
+  if(c.taxi)box(0,1.57,-.26,.85,.23,.34,0xffdc69,2)
+  if(close){
+   group(0,1.15,.98,0,.74,0,()=>box(0,0,0,1.74,.68,.09,0x315069))
+   group(0,1.15,-1.45,0,-.74,0,()=>box(0,0,0,1.74,.68,.09,0x294461))
+   box(0,.56,-2.297,1.85,.28,.045,ink);box(0,.54,-2.33,.53,.16,.039,0xe1e8fa)
+   box(0,.49,2.293,1.16,.24,.072,ink)
+   if(sport)box(0,1.11,-1.99,2,.094,.31,ink)
+   if(c.owner>=0)box(0,1.47,-.25,.26,.023,1.92,seatPaint[c.owner],1.55)
+  }
+  for(let s of [-1,1]){
+   box(s*.69,.74,-2.313,.56,.105,.059,0xff2424,c.braking?3:1.8)
+   box(s*.68,.72,2.294,.57,.135,.08,0x9cffff,2.2)
+   if(close){
+    box(s*.87,1.14,-.29,.069,.53,.117,ink)
+    box(s*1.025,1.04,.73,.234,.122,.245,col)
+    box(s*.995,.45,0,.04,.09,2.5,ink)
+    if(sport)box(s*.63,.998,-1.98,.07,.23,.18,ink)
+    for(const t of [-1,1])box(s*.995,.77,-.54+t*.55,.04,.05,.22,steel)
+   }
+   for(const j of [-1,1]){
+    if(!close){box(.92*s,.34,j*1.48,.22,.67,.65,ink);continue}
+    group(.83*s,.359,j*1.48,0,0,-s*PI/2,()=>{
+     tube(0,0,0,.36,.36,.216,0x101322,12)
+     tube(0,.218,0,.238,.238,.014,0x566880,10)
+     if(d<21)for(let k=0;k<3;k++)group(0,.239,0,k*PI/3+s*c.wheel,0,0,()=>box(0,0,0,.045,.013,.41,0xdce0ed))
+    })
+   }
+  }
+ })
+}
+// Index the cars once per simulation tick so walkers only check their own street.
+const roadGrid=new Map()
+function refreshRoad(){
+ roadGrid.clear()
+ for(const c of traffic){
+  const side=44+3*PI,u=((realm.clock*c.laps/24+c.phase)%1)*4,k=floor(u),s=(u-k)*side
+  const a=k*PI/2,b=max(0,s-44)/6,x=s<44?s-22:22+6*sin(b),z=22+6*cos(b)
+  c.x=c.cx+x*cos(a)+z*sin(a);c.z=c.cz+z*cos(a)-x*sin(a);c.yaw=a+b+PI/2
+  c.wheel=u*side/.36
+ }
+ for(const pool of [fleet,traffic])for(const c of pool){
+  if(abs(c.x-player.x)>130||abs(c.z-player.z)>130)continue
+  for(let x=floor((c.x-5)/6);x<=floor((c.x+5)/6);x++)for(let z=floor((c.z-5)/6);z<=floor((c.z+5)/6);z++){
+   let k=x+z*2048,arr=roadGrid.get(k)
+   if(arr)arr.push(c);else roadGrid.set(k,[c])
+  }
+ }
+}
+function carRoof(x,z){
+ const cars=roadGrid.get(cell(x,z))
+ if(cars)for(const c of cars){
+  if(c.owner!==-1)continue
+  const dx=x-c.x,dz=z-c.z,a=cos(c.yaw),b=sin(c.yaw)
+  if(abs(dx*a-dz*b)<1.25&&abs(dx*b+dz*a)<2.52)return altitude(c.x,c.z)+1.42
+ }
+ return -100
+}
+function drawMotors(){
+ for(const c of fleet){
+  const p=c.owner>=0&&realm.mates.get(c.owner)
+  if(p)paintCar({...c,x:p.x,z:p.z,yaw:p.yaw,wheel:time*c.speed/.35},false)
+  else{c.braking=c===ride&&(keys.Space||keys.KeyS);paintCar(c,false)}
+ }
+ for(const c of traffic)paintCar(c,true)
+}
 function buildFrontier(){
+ streets()
  printAds()
  const town=(x,z)=>{mapId=district(x,z);region=maps[mapId]}
  const keepZone=(x,z)=>x>64&&z>18&&z<190
@@ -4466,7 +4659,7 @@ function buildFrontier(){
   town(x,z)
   if(mapId!==4)districtStreet(x,z)
   if(mapId===4||mapId===2)signals(x-7.75,z+7.75,0)
-  if(z<180&&!keepZone(x,z+30)&&!(z===60&&x===60))parkedCar(x+5.5,z+24,false,mapId===3?0x745033:0x537e99)
+  if(z<180&&!keepZone(x,z+30)&&!(z===60&&x===60))garage(x+5.85,z+24,PI)
  }
  town(0,100);buildKeep()
 }
@@ -4579,7 +4772,7 @@ function worldSpawn(point){
  let spot=point||(realm.floor?roomPos(55):placesToPoint(0))
  if(realm.id){
   const delta=[0,2.6,-2.6,0][realm.id]
-  for(const [dx,dz] of [[realm.id===3?2.6:0,delta],[delta,realm.id===3?-2.6:0],[0,-delta],[-delta,0]]){
+  for(const [dx,dz] of [[realm.id===3?-2.6:0,delta],[delta,realm.id===3?-2.6:0],[0,-delta],[-delta,0]]){
    const x=spot.x+dx,z=spot.z+dz
    if(abs(x)<=221&&abs(z)<=221&&!blocked(x,z,realm.floor?realm.y:altitude(x,z))){spot={x,z};break}
   }
@@ -4595,6 +4788,8 @@ function worldSpawn(point){
 }
 function placesToPoint(i){return {x:places[i][1],z:places[i][2]}}
 function enterZone(f,at){
+ parkCar(true)
+ for(const c of fleet){c.owner=-1;c.speed=0}
  const changed=realm.floor!==f
  realm.floor=f;realm.y=f?(f-1)*6:0
  wave=f?f-1:0;currentStage=difficulty(wave)
@@ -4613,6 +4808,7 @@ function enterZone(f,at){
   solid.length=0;solid.push(...realm.outside);realm.doors=[];realm.walls=[];refresh()
  }
  worldSpawn(at)
+ if(!f)refreshRoad()
  shadowTime=-10
  if(changed){realm.seq++;realm.mates.clear()}
  if(started)say(f?'KURENAI KEEP · FLOOR '+f+' / 10':region.name.toUpperCase(),2)
@@ -4646,7 +4842,7 @@ function worldAI(p,dt){
 function shielded(q){return q===player?!started||time<realm.spawn:q.remote&&q.shield}
 function defeatWorld(p,from){
  if(p===player){
-  realm.death++;realm.back=time+3.5;release();say('DOWN · Respawning in 3.5 s',3)
+  parkCar(true);realm.death++;realm.back=time+3.5;release();say('DOWN · Respawning in 3.5 s',3)
   if(from.remote)netSend({t:'score',to:from.seat,f:realm.floor})
   return
  }
@@ -4705,7 +4901,7 @@ function worldInteraction(){
 function worldUpdate(dt){
  realm.clock=(realm.clock+dt/30)%24
  sunClock()
- if(realm.floor)doorStep(dt)
+ if(realm.floor)doorStep(dt);else refreshRoad()
  if(player.dead&&time>=realm.back)worldSpawn()
  for(const q of realm.mates.values()){
   const k=1-Math.exp(-dt*19),d=dist(q,q.goal)
@@ -4726,11 +4922,12 @@ const netOK=(x,a,b)=>Number.isFinite(x)&&x>=a&&x<=b
 const goodSeat=n=>Number.isInteger(n)&&n>=0&&n<4
 function netStatus(s){
  realm.message=s;$('roomNote').textContent=s
+ $('kicker').textContent='OPEN WORLD　 /　 PvP　 ·　 '+(realm.links.size?(realm.role==='host'?1+realm.links.size:max(2,realm.mates.size+1)):1)+' OF 4'
  if(mode==='play')say(s,2.3)
 }
 function posePacket(){
  return {t:'pose',seat:realm.id,f:realm.floor,x:player.x,y:player.y,z:player.z,yaw:player.yaw,
-  gun:player.kind,hp:player.hp,max:player.max,shield:shielded(player),blade:armed?player.steel:-1}
+  car:ride?.id??-1,v:ride?.speed??0,gun:player.kind,hp:player.hp,max:player.max,shield:shielded(player),blade:armed?player.steel:-1}
 }
 function readPose(m,seat){
  if(!m||!goodSeat(seat)||seat===realm.id||m.f!==realm.floor||!netOK(m.x,-244,244)||!netOK(m.z,-244,244)||
@@ -4742,6 +4939,10 @@ function readPose(m,seat){
   realm.mates.set(seat,q)
  }
  if(!q.goal||dist(q,m)>12||abs(q.y-m.y)>8){q.x=m.x;q.y=m.y;q.z=m.z}
+ if(realm.role==='host'&&!realm.floor&&Number.isInteger(m.car)&&netOK(m.v,-14,35)){
+  const c=fleet[m.car]
+  if(c&&c.owner===seat){c.x=m.x;c.z=m.z;c.yaw=m.yaw;c.speed=m.v;c.moved=true}
+ }
  q.goal={x:m.x,y:m.y,z:m.z};q.yaw=m.yaw;q.kind=m.gun;q.hp=m.hp;q.max=m.max
  q.dead=+!q.hp;q.shield=!!m.shield;q.blade=[0,1,2].includes(m.blade)?m.blade:-1
 }
@@ -4752,6 +4953,7 @@ function netSend(m,except=-1){
 function syncWorld(){
  if(realm.role!=='host')return
  netSend({t:'world',hx:player.x,hz:player.z,clock:realm.clock,f:realm.floor,seq:realm.seq,hp:realm.hp,
+  cars:fleet.filter(c=>c.owner>=0||c.moved).map(c=>[c.id,c.owner,c.x,c.z,c.yaw,c.speed]),
   actors:active().map(a=>[a.id,a.x,a.z,a.yaw,a.kind,a.kick]),seats:[0,...realm.links.keys()]})
 }
 function netHit(p,n,from){
@@ -4790,6 +4992,15 @@ function receive(m,seat){
    realm.seq=m.seq
    if(mode!=='play')drawMenu()
   }
+  if(!realm.floor&&Array.isArray(m.cars)){
+   for(const c of fleet)if(c!==ride)c.owner=-1
+   for(const row of m.cars){
+    if(!Array.isArray(row)||row.length!==6||!row.every(Number.isFinite))continue
+    const [id,driver,x,z,a,v]=row,c=fleet[id]
+    if(!c||driver===realm.id||c===ride||driver!==-1&&!goodSeat(driver)||!netOK(x,-222,222)||!netOK(z,-222,222))continue
+    c.x=x;c.z=z;c.yaw=a;c.owner=driver;c.speed=v
+   }
+  }
   for(const id of realm.mates.keys())if(!m.seats.includes(id))realm.mates.delete(id)
   for(const p of active())if(realm.hp[p.n]===0)p.dead=1
   for(const row of m.actors){
@@ -4802,6 +5013,14 @@ function receive(m,seat){
  }
  if(m.f!==realm.floor)return
  const q=realm.mates.get(host?seat:m.from)
+ if(!realm.floor&&Number.isInteger(m.car)&&fleet[m.car]){
+  const c=fleet[m.car]
+  if(host&&m.t==='drive'&&q&&!q.dead&&c.owner===-1&&dist(q.goal,c)<5&&!fleet.some(o=>o.owner===seat)){
+   c.owner=seat;c.moved=true;realm.links.get(seat).send({t:'keys',car:c.id,f:0});syncWorld()
+  }
+  if(!host&&m.t==='keys'){takeCar(c);if(!ride)netSend({t:'park',car:c.id,f:0})}
+  if(host&&m.t==='park'&&c.owner===seat){c.owner=-1;c.speed=0;syncWorld()}
+ }
  if(m.t==='boss'&&host&&q&&!q.dead&&Number.isInteger(m.id)&&netOK(m.id,1,5)&&netOK(m.amount,0,1200)){
   const p=actors[m.id]
   if(!p.dead&&p.boss&&range(q,p)<150&&visible(q,p))damage(p,m.amount,q)
@@ -4843,6 +5062,7 @@ function dispatchLink(c,host){
  c.on('close',()=>{
   if(realm.links.get(slot)!==c)return
   realm.links.delete(slot);realm.mates.delete(slot)
+  for(const c of fleet)if(c.owner===slot){c.owner=-1;c.speed=0}
   if(!host){realm.ready=false;realm.mates.clear();openMenu();netStatus('Host disconnected · Leave room to return to solo')}
   else netStatus(seatNames[slot]+' left')
  })
@@ -4870,7 +5090,7 @@ async function online(host){
  netStatus(host?'Starting server…':'Joining room…')
  try{
   await loadNetwork()
-  const prefix='riftfire-keep-v1-'
+  const prefix='riftfire-keep-v2-'
   const peer=realm.peer=new Peer(host?prefix+code:undefined,{secure:true,debug:0})
   peer.on('connection',c=>{if(host&&realm.role==='host')dispatchLink(c,true);else c.close()})
   peer.on('error',e=>{
@@ -4897,11 +5117,11 @@ function frontierMenu(){
  const f=realm.floor,guest=realm.role==='guest'
  $('kicker').textContent='OPEN WORLD　 /　 PvP　 ·　 '+(realm.mates.size+1)+' OF 4'
  $('heading').innerHTML='RIFT<span>FIRE</span>'
- $('summary').textContent='Explore five connected districts. Cross the red gates east of Sakura Ward and clear ten floors of Kurenai Keep. The host leads everyone through the lifts.'
+ $('summary').textContent='Drive across five connected districts. Press G by a parked car. Cross the red gates east of Sakura Ward and clear ten floors of Kurenai Keep. The host leads everyone through the lifts.'
  $('mapControls').hidden=$('newRun').hidden=$('resetConfirm').hidden=true
  $('roomBox').hidden=false
  $('modeLink').href='./';$('modeLink').textContent='Return to campaign'
- $('guide').innerHTML='M map　·　E enter / use lift　·　Tab gear<br>WASD move　·　V sprint　·　Space jump<br>Click fire　·　Shift aim　·　R reload<br>1–4 guns　·　5–7 melee　·　F switch<br>Q E X Z items · E uses gates first'
+ $('guide').innerHTML='G drive / exit　·　M map　·　E gate / lift　·　Tab gear<br>WASD move　·　V sprint　·　Space jump<br>Click fire　·　Shift aim　·　R reload<br>1–4 guns　·　5–7 melee　·　F switch<br>Q E X Z items · E uses gates first'
  $('route').innerHTML='<div class="current"><b>'+(f?'Kurenai Keep · F'+f:region.name)+'<em>'+realm.hp.filter(v=>v<=0).length+' / 50 Wardens defeated</em></b><span>'+worldHour()+'<br>'+ (realm.code||'SOLO')+'</span></div>'
  $('saveNote').textContent=guest?'The host saves this world':'World checkpoint separate from campaign'
  $('resume').textContent=started?'RESUME WORLD':'ENTER WORLD'
@@ -4951,7 +5171,8 @@ function worldAtlas(){
    ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold '+(realm.big?14:20)+'px Arial'
    ctx.fillText((realm.big?places[i][0]:['SAKURA','FOUNDRY','SKYPORT','ASHFALL','NEON','KEEP'][i]),X([0,-156,-156,156,0,156][i]),Z(places[i][2]+20))
   }
-  dotAt(gate,9,'#ffce60')
+  for(const c of fleet)if(c.owner<0)dotAt(c,realm.big?4:3,'#65efff')
+   dotAt(gate,9,'#ffce60')
  }
  for(const p of realm.mates.values())if(!p.dead)dotAt(p,7,'#fc7dc2')
  ctx.save();ctx.translate(X(player.x),Z(player.z));ctx.rotate(player.yaw)
@@ -4972,6 +5193,16 @@ function frontierHud(){
  if(f&&dist(player,roomPos(65))<4.5)tip=active().length?'Lift sealed · Clear floor':f===10?'E · Claim victory':'E · Ascend'
  if(player.dead)tip='Respawn · '+max(0,realm.back-time).toFixed(1)+'s'
  else if(time<realm.spawn)tip='Spawn shield · '+(realm.spawn-time).toFixed(1)+'s'
+ $('ret').style.visibility=ride?'hidden':''
+ if(ride){
+  tip='WASD · Drive　 Space · Brake　 G · Exit'
+  $('ammo').classList.toggle('steel',false);$('ammo').style.setProperty('--gun','#76f5ff')
+  $('weapon').textContent=ride.id%2?'STREET  /  GT':'SPORT  /  RS'
+  $('rounds').textContent=round(abs(ride.speed)*3.6)
+  $('capacity').textContent='km/h'
+  $('ammoState').textContent=keys.Space?'BRAKE':ride.speed<0?'REVERSE':'G  /  EXIT VEHICLE'
+  $('fill').style.width=100*abs(ride.speed)/34+'%'
+ }else if(freeCar())tip='G · Drive parked car'
  $('mapTip').textContent=tip
  if(time>=realm.redraw||!realm.redraw){worldAtlas();realm.redraw=time+.085}
  for(let id=0;id<4;id++){
@@ -4993,7 +5224,8 @@ function setupFrontier(){
   button.textContent=a[0]
   button.onclick=()=>{
    if(realm.floor||realm.role==='guest')return
-   const q=placesToPoint(i)
+   parkCar(true)
+    const q=placesToPoint(i)
    for(let step=0;step<12&&blocked(q.x,q.z);step++)q.z+=1.55
    player.x=q.x;player.z=q.z;player.y=altitude(q.x,q.z);player.vy=0;player.cut=player.airHammer=null
    player.yaw=PI/2;pitch=0;realm.spawn=time+2;districtNow();drawMenu();render(time)
