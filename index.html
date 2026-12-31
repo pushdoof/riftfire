@@ -363,6 +363,19 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #wrapMeta{padding:12px 10px}
 #applyWrap{background:#c1fa57;color:#152125;border-radius:4px;font:900 13px Arial;padding:9px 14px;margin-top:10px}
 #applyWrap:disabled{color:#b5cfdf;background:#263c50;opacity:1;cursor:default}
+#applyAllWraps,#undoWraps{background:#112b40;border:1px solid #5686a6;color:#c4efff;font:800 12px Arial;letter-spacing:0;padding:8px 10px;border-radius:4px;margin-top:6px}
+#applyAllWraps:not([hidden]){display:block}
+#skinGoals:not([hidden]){display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:1px 0 12px;font:800 10px Arial;color:#8da5ba}
+.skinGoal{align-self:stretch;color:#e0eaf4;font:600 11px/1.25 Arial;padding-bottom:6px;background:linear-gradient(90deg,var(--goal,#8bedff) var(--done),#30465c var(--done)) left bottom/100% 3px no-repeat}
+.skinGoal b{display:block;color:var(--goal,#8bedff);font:900 10px Arial;letter-spacing:.8px;margin-bottom:3px}
+.skinGoal.complete{--goal:#c1fa57}
+@media(max-width:500px){#skinGoals:not([hidden]){gap:5px}.skinGoal{font-size:10px}}
+#kit .chip span{line-height:1.24}
+#applyAllWraps:disabled{opacity:.62;cursor:default}
+#applyAllWraps:enabled:hover,#undoWraps:hover{border-color:#c1fa57;color:#c1fa57}
+#undoWraps{background:none;border:none;text-decoration:underline;color:#c1fa57;margin:0;padding:6px 7px}
+#skinBatch:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:5px;font:600 12px Arial;color:#d5eaff;background:#172e41;padding:3px 8px;border-radius:5px;margin:0 0 9px}
+#wrapMeta button{max-width:100%}
 #wrapFilters{gap:5px;margin-bottom:9px}
 #wrapFilters button{flex:1;font:bold 12px Arial;padding:8px 1px;color:#b9d0e5;border:1px solid #36506b;border-radius:5px;background:#132338;letter-spacing:.1px}
 #wrapFilters [aria-pressed=true]{background:#d3f4ff;color:#0c2538}
@@ -468,8 +481,12 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
  <div id="wrapTools"><label for="wrapTarget">CUSTOMIZE</label><select id="wrapTarget" aria-label="Choose weapon or item"></select></div>
  <div id="fitting">
   <div id="wrapView" aria-hidden="true"></div>
-  <div id="wrapMeta" aria-live="polite"><div id="wrapType"></div><div id="wrapName"></div><div id="wrapInfo"></div><button id="applyWrap">Equip skin</button></div>
+  <div id="wrapMeta" aria-live="polite"><div id="wrapType"></div><div id="wrapName"></div><div id="wrapInfo"></div><button id="applyWrap">Equip skin</button>
+   <button id="applyAllWraps" title="Guns, melee and specials only. Item skins stay the same.">Add to all weapons</button>
+  </div>
  </div>
+ <div id="skinGoals" hidden aria-label="Skin challenges"></div>
+ <div id="skinBatch" hidden><span id="skinReport" role="status"></span><button id="undoWraps">Undo</button></div>
  <div id="wrapFilters" role="group" aria-label="Filter skins"><button id="allWraps">All skins</button><button id="ownedWraps">Owned</button><button id="animatedWraps">✦ Animated</button></div>
 </section>
 <div id="catalog" class="gallery"></div>
@@ -2368,6 +2385,7 @@ function markProgress(key,previous,saveNow=true){
    sound('score',0,.67)
   }
  }
+ if(mode==='play'&&collectSkins(key))saveNow=true
  if(saveNow)storeRecord()
 }
 function bestClear(n){
@@ -2403,7 +2421,7 @@ function travelCredit(p,oldX,oldZ,sprinting){
  }
 }
 addEventListener('storage',e=>{
- if(e.key===specialKey){loadRecord();if(tab===4&&mode!=='play')drawKit()}
+ if(e.key===specialKey){loadRecord();if((tab===4||tab===5)&&mode!=='play')drawKit()}
 })
 // Specials use the same line-of-sight checks and host damage path as ordinary weapons.
 function relicBurst(i,at,radius){
@@ -4145,6 +4163,7 @@ function finishRound(){
  $('hud').hidden=true;$('veil').style.opacity=0
  $('winLabel').textContent=region.name.toUpperCase()+'   /   LEVEL '+(wave+1)
  $('winScore').textContent=takedowns+' defeated   ·   +'+(xp-bankXP)+' XP   ·   +1 skill point'+(time<specialUntil?'   ·   Unlocked '+newSpecial:'')
+ if(performance.now()<skinNewsUntil)$('winScore').textContent+='   ·   Skin unlocked    '+skinNews
  $('winPopup').hidden=false
  if(locked())(document.exitPointerLock||document.webkitExitPointerLock)?.call(document)
  setTimeout(()=>{
@@ -6006,6 +6025,7 @@ function hud(){
  html('quick',bag.map((id,j)=>'<div class="'+(charges[id]?'':'out')+'"><b>'+itemKeys[j]+'　×'+charges[id]+'</b>'+items[id][0]+'</div>').join('')+'<div class="'+(armed?'drawn':'')+'"><b>F</b>'+steelKit[selectedSteel][0]+'</div>')
  if(quickArt.size||equippedSkins.size)updateQuickSkins()
  let buffsOn=Object.keys(buffs).filter(b=>buffs[b]).map(b=>b.toUpperCase()+' '+Math.ceil(buffs[b])+'s')
+ if(performance.now()<skinNewsUntil)buffsOn.push('<span style="color:#86edff">SKIN · '+skinNews+' · TAB</span>')
  if(time<specialUntil&&newSpecial)buffsOn.push('<span style="color:#ffda65">UNLOCKED · '+newSpecial+' · TAB</span>')
  if(handDrawn())buffsOn.push('<span style="color:#ff8194">BLOODY HAND · −1 HP/s</span>')
  if(p.rust>0)buffsOn.push('<span style="color:#ffab61">RUST · '+p.rust+' ticks</span>')
@@ -6457,13 +6477,35 @@ function showFinish(id){
  $('fitting').style.setProperty('--tone',color)
  $('wrapName').textContent=s?.name||'Original'
  $('wrapType').textContent=s?.live?'✦  ANIMATED':s?'FINISH  /  '+String(id+1).padStart(2,'0'):'FACTORY'
- $('wrapInfo').textContent=own?(applied?'Equipped on ':'Preview on ')+equipmentNames.get(studioKey):markets[s.market].name+' · '+s.price+' CR'
+ $('wrapInfo').textContent=(applied?'Equipped on ':'Preview on ')+equipmentNames.get(studioKey)
+ const goals=$('skinGoals')
+ goals.hidden=!s;goals.replaceChildren()
+ if(s)for(const world of [false,true]){
+  const goal=document.createElement('div'),[key,n]=s.goals[+world],value=progressOf(key)
+  if(world)goals.append('OR')
+  goal.className='skinGoal'+(value>=n?' complete':'')
+  const label=document.createElement('b')
+  label.textContent=(value>=n?'✓  ':'')+(world?'OPEN WORLD':'CAMPAIGN')
+  goal.append(label,unlockHint(s,world))
+  goal.style.setProperty('--done',min(100,100*value/n)+'%')
+  goals.append(goal)
+ }
  const equip=$('applyWrap')
  equip.disabled=applied||!own
  equip.textContent=applied?'✓ Equipped':!own?'Locked':id===-1?'Restore original':'Equip skin'
  equip.onclick=()=>{
   if(!own||applied)return
   setFinish(studioKey,id);drawKit()
+ }
+ const all=$('applyAllWraps'),same=weaponKeys.every(k=>finishFor(k)===id)
+ all.disabled=!own||same
+ all.hidden=!own
+ all.textContent=same?'✓ On all weapons':id===-1?'Restore all weapons':'Add to all weapons'
+ all.onclick=()=>dressWeapons(id)
+ $('skinBatch').hidden=!lastWeaponSet
+ if(lastWeaponSet){
+  const name=finishes[lastWeaponSet.id]?.name||'Original'
+  $('skinReport').textContent=name+' on all '+weaponKeys.length+' weapons. Items unchanged.'
  }
  for(const b of $('catalog').children)b.setAttribute('aria-pressed',String(+b.value===id))
  if(!livePreview||livePreview.key!==studioKey){
@@ -6487,7 +6529,9 @@ function drawStudio(){
  }
  selector.value=studioKey
  selector.onchange=()=>{skinTarget(selector.value);cat.scrollTop=0;drawKit()}
- $('statline').textContent=(!skinSaved?'Storage unavailable · Session only':skinGift?'All '+finishes.length+' skins claimed in this browser':skinCount()+' / '+finishes.length+' owned')+'　·　'+(texturesOn?'Each piece of gear keeps its own skin.':'Turn on Textures for patterns in play.')
+ const hint=skinCount()===finishes.length?'Shared across Campaign and Open World.':'Complete either challenge to unlock a skin in both modes.'
+ const status=!skinSaved?'Storage unavailable · Session only':skinGift?'All '+finishes.length+' skins claimed in this browser':skinCount()+' / '+finishes.length+' owned'
+ $('statline').textContent=status+'　·　'+(texturesOn?hint:'Turn on Textures for patterns in play.')
  for(const f of ['all','owned','animated']){
   const btn=$(f+'Wraps')
   btn.setAttribute('aria-pressed',String(studioFilter===f))
@@ -6506,7 +6550,7 @@ function drawStudio(){
   if(s)swatch(block,id)
   const title=document.createElement('b'),detail=document.createElement('span')
   title.textContent=s?.name||'Original'
-  detail.textContent=applied?'✓ Equipped':own?id<0?'Factory':'Owned':markets[s.market].name+' · '+s.price+' CR'
+  detail.textContent=applied?'✓ Equipped':own?id<0?'Factory':'Owned':unlockHint(s)
   if(own)detail.className='mine'
   if(s?.live){const tag=document.createElement('i');tag.textContent='✦ LIVE';block.append(tag)}
   b.append(block,title,detail)
@@ -6623,6 +6667,8 @@ function drawMenu(){
  if(clear&&next===5)$('summary').textContent='Level 6 · Katana enemies now patrol the rooftops. Upgrade Quick Cut to follow them.'
  if(clear&&!allWeapons&&rankAt(bankXP)<sniperRank&&level()>=sniperRank)$('summary').textContent='Rank 7 reached! All six snipers are available in the Arsenal.'
  if(clear&&!allWeapons&&rankAt(bankXP)<maceRank&&level()>=maceRank)$('summary').textContent='Rank 30 reached! The Mace is now available in Melee.'
+ const prize=finishes.find(s=>s.goals[0][0]==='level'&&s.goals[0][1]===next+1)
+ if(prize&&!hasFinish(prize.id))$('summary').textContent+=' Clear Level '+(next+1)+' to unlock the '+prize.name+' skin.'
  $('mapControls').hidden=started&&!clear
  $('mapChoice').hidden=shuffleMaps
  $('fixedMode').setAttribute('aria-pressed',String(!shuffleMaps))
@@ -8254,7 +8300,7 @@ const marketMesh={},markets=[
 }))
 const contacts=markets.flatMap(m=>[0,1].map(role=>({m,role,name:role?m.fixer:m.seller,x:m.x+.17,z:m.z+(role?1.52:-1.52),y:0})))
 const lifeKey='riftfire.city.v1'
-const wallet={credits:30,owned:0,paint:-1,met:0,jobs:0,caches:0}
+const wallet={credits:30,owned:0,paint:-1,met:0,jobs:0,caches:0,merc:0,relay:0}
 let contract=null,cacheDrop=null,cacheIn=22,conversation=null,choices=[],shopWarning=false
 try{
  const old=JSON.parse(localStorage.getItem(lifeKey)||'{}')
@@ -8262,6 +8308,7 @@ try{
  wallet.paint=markets[wallet.paint]&&(wallet.owned>>wallet.paint&1)?wallet.paint:-1
 }catch{}
 function saveWallet(){
+ for(const key of ['met','jobs','caches','merc','relay'])collectSkins(key)
  try{localStorage.setItem(lifeKey,JSON.stringify(wallet));shopWarning=false}catch{shopWarning=true}
 }
 // Identifiers follow the inventory model, never a loadout slot. Indices 0–4
@@ -8280,7 +8327,7 @@ const finishes=[
  ['Ion Storm','18093e 9439ff f1ffff',.145,.034],['Hyperdrive','070d34 06d5ff ff47ac',-.47,0]
 ].map(([name,colors,dx=0,dy=0],id)=>({
  id,name,palette:colors.split(' ').map(x=>parseInt(x,16)),dx,dy,live:!!(dx||dy),
- market:id<5?id:floor((id-5)/4),price:id<5?85:dx||dy?150:95
+ market:id<5?id:floor((id-5)/4)
 }))
 const skinKey='riftfire.finishes.v1',skinGift=claimCode==='all-skins',fullRack=(1<<finishes.length)-1
 const equipmentNames=new Map([
@@ -8288,7 +8335,71 @@ const equipmentNames=new Map([
 ])
 let ownedMask=wallet.owned&31,skinSaved=true
 const equippedSkins=new Map()
+// Two independent paths for every finish. A single completed goal grants
+// permanent ownership in both modes. Existing market receipts still count.
+const challenges=[
+ // Cherry, Copper, Glacier, Solar, Plasma
+ ['level',1,'met',1],['kills',35,'caches',2],['head',8,'roofs',4],['boss',4,'drive',750],['level',6,'jobs',5],
+ // Sakura Ward
+ ['kills',10,'caches',1],['head',4,'met',3],['melee',10,'roofs',7],['level',5,'keep',5],
+ // Old Foundry
+ ['kills',75,'jobs',2],['melee',20,'drive',1200],['boss',8,'keep',10],['head',35,'merc',5],
+ // Skyport
+ ['level',3,'roofs',2],['melee',5,'relay',1],['head',55,'roads',2500],['kills',300,'roofs',15],
+ // Ashfall
+ ['head',15,'merc',2],['boss',6,'met',5],['level',12,'caches',10],['melee',75,'keep',25],
+ // Neon Heights
+ ['kills',150,'relay',4],['boss',10,'jobs',10],['level',20,'keep',50],['kills',800,'drive',5000]
+]
+const goalNames={
+ level:'Levels cleared',kills:'Enemy defeats',melee:'Melee defeats',head:'Finishing headshots',boss:'Wardens defeated',
+ met:'Talk in different districts',jobs:'Completed jobs',caches:'Pods collected',roofs:'Distinct roofs reached',
+ drive:'Metres driven at 72+ km/h',roads:'Sprint 500 m per district',keep:'Unique Keep Wardens defeated',
+ merc:'Merc jobs',relay:'Courier jobs'
+}
+const goalIndex=new Map()
+for(const s of finishes){
+ const [a,n,b,m]=challenges[s.id]
+ s.goals=[[a,n],[b,m]]
+ for(const [key,goal] of s.goals){
+  if(!goalIndex.has(key))goalIndex.set(key,[])
+  goalIndex.get(key).push({s,goal})
+ }
+}
+function progressOf(key){
+ if(key==='met')return markets.filter(m=>wallet.met&(1<<m.i)).length
+ return Object.hasOwn(wallet,key)?wallet[key]:floor(specialProgress(key))
+}
 const hasFinish=id=>id===-1||!!(finishes[id]&&(ownedMask&(1<<id)))
+function unlockHint(s,world=OW){
+ const [key,n]=s.goals[+world],value=min(n,progressOf(key))
+ return goalNames[key]+' · '+value+'/'+n+(key==='roads'?' m':'')
+}
+let skinNews='',skinNewsUntil=0
+function collectSkins(key,announce=true){
+ const group=goalIndex.get(key)
+ if(!group)return
+ if(ownedMask===fullRack)return
+ const value=progressOf(key),earned=[]
+ for(const {s,goal} of group)if(value>=goal&&!hasFinish(s.id)){
+  ownedMask|=1<<s.id
+  earned.push(s.name)
+ }
+ if(!earned.length)return
+ if(!announce)return true
+ saveFinishes()
+ const now=performance.now()
+ skinNews=(now<skinNewsUntil?skinNews+' + ':'')+earned.join(' + ')
+ skinNewsUntil=now+5200
+ return true
+}
+function recoverSkins(){
+ let added=false
+ for(const key of goalIndex.keys())if(collectSkins(key,false))added=true
+ if(added)saveFinishes()
+}
+const weaponKeys=[...equipmentNames.keys()].filter(key=>key[0]==='g'||key[0]==='s')
+let lastWeaponSet=null
 const finishFor=key=>equippedSkins.get(key)??-1
 const inHandKey=()=>armed?'s'+player.steel:'g'+player.kind
 function readFinishes(raw){
@@ -8310,17 +8421,36 @@ function saveFinishes(){
 }
 try{readFinishes(localStorage.getItem(skinKey))}catch{skinSaved=false}
 if(skinGift){ownedMask=fullRack;saveFinishes()}
-function setFinish(key,id){
- if(!equipmentNames.has(key)||!hasFinish(id))return
+function assignFinish(key,id){
  if(id<0)equippedSkins.delete(key)
  else equippedSkins.set(key,id)
- saveFinishes()
  portraits.delete(key)
  if(key==='s3')$('handPortrait').replaceChildren()
+}
+function setFinish(key,id){
+ if(!equipmentNames.has(key)||!hasFinish(id))return
+ if(key[0]!=='i')lastWeaponSet=null
+ assignFinish(key,id)
+ saveFinishes()
+}
+function dressWeapons(id){
+ if(!hasFinish(id)||weaponKeys.every(k=>finishFor(k)===id))return
+ lastWeaponSet={id,previous:weaponKeys.map(finishFor)}
+ for(const key of weaponKeys)assignFinish(key,id)
+ saveFinishes()
+ drawKit()
+}
+$('undoWraps').onclick=()=>{
+ if(!lastWeaponSet)return
+ weaponKeys.forEach((key,i)=>assignFinish(key,lastWeaponSet.previous[i]))
+ lastWeaponSet=null
+ saveFinishes()
+ drawKit()
 }
 addEventListener('storage',ev=>{
  if(ev.key!==skinKey||!ev.newValue)return
  try{readFinishes(ev.newValue)}catch{return}
+ lastWeaponSet=null
  portraits.clear();$('handPortrait').replaceChildren()
  if(mode!=='play')drawKit()
 })
@@ -8537,7 +8667,7 @@ function talk(p,page='main',response=''){
   line=m.story
   addChoice('Back','',go('main'))
  }else if(page==='shop'||page==='skins'){
-  line=page==='skins'?'Skins are permanent in this browser. Choose a different look for each weapon in Tab → Skins.':'Supplies last for this life. Open the skin rack for more finishes.'
+  line=page==='skins'?'Pick a locked skin to see its challenges. Complete either one to keep it in both modes.':'Supplies last for this life. Earn skins by completing challenges.'
   function buy(label,cost,apply){
    addChoice(label,cost+' CR',()=>{
     if(wallet.credits<cost)return again('You need '+(cost-wallet.credits)+' more credits. Ask about a job.')
@@ -8553,7 +8683,7 @@ function talk(p,page='main',response=''){
     for(const i of bag)charges[i]++
    })
   }
-  function sellFinish(s){
+  function offerFinish(s){
    const label=(s.live?'✦ ':'')+s.name+' skin',key=inHandKey()
    if(hasFinish(s.id)){
     const equipped=finishFor(key)===s.id
@@ -8561,22 +8691,17 @@ function talk(p,page='main',response=''){
      setFinish(key,equipped?-1:s.id)
      again((equipped?'Original finish':s.name)+' · '+equipmentNames.get(key))
     })
-   }else buy(label,s.price,()=>{
-    if(hasFinish(s.id))return 'You already own this skin.'
-    ownedMask|=1<<s.id
-    if(s.id<5){wallet.owned|=1<<s.id;wallet.paint=s.id}
-    setFinish(key,s.id)
-   })
+   }else addChoice(label,'Challenge',()=>again(s.name+' · Open World · '+unlockHint(s,true)+'  or  Campaign · '+unlockHint(s,false)))
   }
   if(page==='skins'){
-   for(const s of finishes)if(s.market===m.i)sellFinish(s)
+   for(const s of finishes)if(s.market===m.i)offerFinish(s)
    addChoice('Back','',go('main'))
   }else{
-   sellFinish(finishes[m.i])
+   offerFinish(finishes[m.i])
    addChoice('Back','',go('main'))
    addChoice('Skin rack','All 5',go('skins'))
   }
-  line+=' Applies to '+equipmentNames.get(inHandKey())+'.'
+  line+=' Equip on '+equipmentNames.get(inHandKey())+'.'
  }else if(page==='jobs'){
   line=contract?'Finish your job or cancel it here. A defeat or entering the Keep will also end the contract.':'Mercs hunt three rogue drones. Couriers cross three cyan gates in order, on foot or by car. Follow the marker on M.'
   if(contract)addChoice('Abandon '+contract.title,'No payout',()=>{contract=null;again('Contract cancelled.')})
@@ -8593,7 +8718,7 @@ function talk(p,page='main',response=''){
    addChoice('Browse '+m.name,'Shop',go('shop'))
    addChoice('See contracts',contract?'Active':'Jobs',go('jobs'))
    addChoice('Tell me about this place','',go('story'))
-   addChoice('Skin rack','New',go('skins'))
+   addChoice('Skin rack','Challenges',go('skins'))
   }
  }
  addChoice('Back to the street','T',()=>endTalk())
@@ -8619,6 +8744,7 @@ function meet(){
  if(!(wallet.met&bit)){
   wallet.met|=bit;wallet.credits+=10;saveWallet()
   note='First meeting in '+places[mapId][0]+'   ·   +10 CR'
+  if(performance.now()<skinNewsUntil)note+='   ·   Skin unlocked    '+skinNews
  }
  talk(p,'main',note)
 }
@@ -8646,7 +8772,7 @@ function hitDrone(d,n){
  if(d.hp>0)return
  d.dead=1;effect(d,0xff7236,2)
  if(contract?.drones.includes(d)&&contract.drones.every(a=>a.dead)){
-  const job=contract;contract=null;wallet.jobs++
+  const job=contract;contract=null;wallet.jobs++;wallet.merc++
   earn(job.reward,job.title+' complete')
  }
 }
@@ -8674,7 +8800,7 @@ function tickCity(dt){
  const goal=j.route[j.index]
  if(!j.merc){
   if(dist(player,goal)<4.7&&player.y<5){
-   if(++j.index===j.route.length){contract=null;wallet.jobs++;earn(j.reward,'Relay complete')}
+   if(++j.index===j.route.length){contract=null;wallet.jobs++;wallet.relay++;earn(j.reward,'Relay complete')}
    else{say('Checkpoint '+j.index+' / 3');sound('score')}
   }
   return
@@ -8824,6 +8950,7 @@ try{
  const run=JSON.parse(localStorage.getItem(runKey)||'null')
  if(run&&run.version===2&&Number.isSafeInteger(run.wave)&&run.wave>=0&&Array.isArray(run.fighters))bestClear(run.wave+(run.winner==='clear'?1:0))
 }catch{}
+recoverSkins()
 for(const pack of ['reactor','arsenal','gear','city'])loadArtKit(pack)
 setupRooms()
 if(OW)setupFrontier();else if(!loadRun()){roundReset();drawMenu()}
@@ -8831,9 +8958,9 @@ if(handLink){
  tab=4
  if(handRank===1)claimHand();else drawKit()
 }
-if(skinGift){
+if(skinGift||typeof location!=='undefined'&&new URLSearchParams(location.search).get('tab')==='skins'){
  openStudio(inHandKey())
- if(tryFinish===-1)showFinish(8)
+ if(skinGift&&tryFinish===-1)showFinish(8)
  $('nav').scrollIntoView?.({block:'nearest'})
 }
 if(armoryGift)$('statline').scrollIntoView?.({block:'nearest'})
