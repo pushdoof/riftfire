@@ -1277,19 +1277,20 @@ const opening=[
 ]
 const wardenHP=i=>round(1.8*(i<5?[180,274,394,542,720][i]:round(720*difficulty(i)[2]/208)))
 const enemyHP=p=>p.boss?wardenHP(wave):round(stage()[2]*2.1*(p.elite?1.25:1))
-const campaignFactor=OW?1:10
-function difficulty(i){
+const poolMinimum=guns.length*(OW?1:10)
+function difficulty(i,coop=realm.role!=='solo'){
  const s=baseDifficulty(i)
- return [s[0],s[1]*campaignFactor,s[2],s[3],s[4]]
+ const total=OW?s[1]:coop?s[1]*10:15+3*i
+ return [s[0],total,s[2],s[3],s[4]]
 }
 function baseDifficulty(i){
  if(i<5)return opening[i]
  const n=i-4
- // Keep enemy counts bounded while health and damage keep climbing.
+ // The co-op base count plateaus while health and damage keep climbing.
  const hp=round(208+31*n+1.15*n**1.52)
  return [opening[i%5][0],min(guns.length,12+n),hp,.47+.041*n+.001*n**1.32,5+1.65*n/(n+8)]
 }
-let currentStage=difficulty(0),shuffleMaps=false,plannedMap=0
+let currentStage=difficulty(0,false),shuffleMaps=false,plannedMap=0
 function pickOtherMap(previous){
  const i=floor(Math.random()*(maps.length-1))
  return i>=previous?i+1:i
@@ -1320,7 +1321,7 @@ function spawn(team,kind){
  actors.push(p);reset(p);return p
 }
 const player=spawn(0,0)
-for(let i=0;i<guns.length*campaignFactor;i++)spawn(1,i%4).dead=1
+for(let i=0;i<poolMinimum;i++)spawn(1,i%4).dead=1
 function choose(i){
  if(i<0||i>3||player.airHammer||player.cut||gunLocked(weaponSlots[i]))return
  cancelGrip();cancelSpear()
@@ -2516,6 +2517,46 @@ function ai(p,dt){
   if((k===0||k===1)&&p.ammo[p.kind]%5===0)p.delay=p.phase?.30:.48+rand()*.35
  }
 }
+function labelEnemy(p){
+ p.tag=document.createElement('div');p.tag.className='tag';p.tag.hidden=true;$('markers').append(p.tag)
+}
+// Keep the original pool size for old saves and co-op packets. Larger solo rounds grow on demand.
+function sizePool(count){
+ const size=1+max(poolMinimum,count)
+ while(actors.length<size){
+  const p=spawn(1,(actors.length-1)%4)
+  p.dead=1;labelEnemy(p)
+ }
+ while(actors.length>size)actors.pop().tag.remove?.()
+}
+// Resize a paused checkpoint without replaying kills, awarding XP or reviving a defeated Warden.
+function adjustRoster(){
+ if(OW)return
+ currentStage=difficulty(wave)
+ const total=stage()[1],oldSize=actors.length
+ if(spawned>total){
+  const roster=actors.slice(1,spawned+1)
+  const credit=winner==='clear'?total:min(takedowns,total-1)
+  // Keep the boss first in either group, then keep nearby opponents already in the fight.
+  const fallen=roster.filter(a=>a.dead).sort((a,b)=>b.boss-a.boss).slice(0,credit)
+  const alive=roster.filter(a=>!a.dead).sort((a,b)=>b.boss-a.boss||dist(a,player)-dist(b,player)).slice(0,total-credit)
+  const keep=new Set([...fallen,...alive])
+  const ordered=roster.filter(a=>keep.has(a)).concat(roster.filter(a=>!keep.has(a)))
+  ordered.forEach((a,i)=>{
+   actors[i+1]=a;a.id=i+1
+   if(!keep.has(a)){a.dead=1;a.tag.hidden=true}
+  })
+  for(let i=spears.length-1;i>=0;i--)if(spears[i].p!==player&&!keep.has(spears[i].p))spears.splice(i,1)
+  takedowns=credit;spawned=total
+ }
+ sizePool(total)
+ if(oldSize!==actors.length){
+  residents.forEach((c,i)=>c.id=actors.length+i)
+  for(const p of actors)if(p.rustFrom>=oldSize)p.rustFrom+=actors.length-oldSize
+ }
+ if(winner==='clear'){spawned=takedowns=total;return}
+ deployEnemies()
+}
 function deployEnemies(){
  const total=stage()[1]
  if(spawned>=total)return
@@ -2576,6 +2617,7 @@ function roundReset(){
  clearGrips()
  if(realm.role==='host'){realm.seq++;realm.mates.clear();realm.spawn=time+3}
  currentStage=difficulty(wave)
+ sizePool(stage()[1])
  changeWorld(plannedMap)
  battleAge=combo=notice=hitTime=flash=hurtTimer=settle=0;winner=null;drops.length=0
  feed.length=shots.length=fx.length=0
@@ -4419,7 +4461,7 @@ function place(el,p,h,stick){
  el.style.left=100*clamp(u,stick?.104:.065,stick?.896:.935)+'%';el.style.top=100*clamp(v,.21,.88)+'%'
  return arrow
 }
-for(let p of actors.slice(1)){p.tag=document.createElement('div');p.tag.className='tag';$('markers').append(p.tag)}
+for(let p of actors.slice(1))labelEnemy(p)
 function html(id,value){let e=$(id);if(e.last!==value){e.innerHTML=value;e.last=value}}
 const itemKeys=['Q','E','X','Z']
 function drawSight(p,g){
@@ -4865,9 +4907,11 @@ function validRun(s){
   if(!Array.isArray(s.streetShots)||!s.streetShots.every(b=>index(b.p-actors.length,s.residents.length)&&
    index(b.aim,actors.length)&&vec(b.dir)&&vec(b.pos)&&[b.age,b.speed,b.gravity].every(Number.isFinite)))return false
  }
- const total=difficulty(s.wave)[1]
- return s.spawned<=total&&s.spawned-s.takedowns===s.fighters.slice(1).filter(p=>!p.dead).length&&
-  (s.winner==='clear')===(s.takedowns===total)&&(s.winner==='lost')===!!s.fighters[0].dead
+ const solo=difficulty(s.wave,false)[1],coop=difficulty(s.wave,true)[1]
+ if(s.spawned>=actors.length||s.spawned>max(solo,coop))return false
+ const complete=s.takedowns===s.spawned&&(s.spawned===solo||s.spawned===coop)
+ return s.spawned-s.takedowns===s.fighters.slice(1).filter(p=>!p.dead).length&&
+  (s.winner==='clear')===complete&&(s.winner==='lost')===!!s.fighters[0].dead
 }
 function migrateXP(points){
  const rank=1+floor(points/150)
@@ -4906,6 +4950,7 @@ function loadRun(){
    s.version=2
   }
   expandLegacyRoster(s)
+  if(Array.isArray(s.fighters)&&s.fighters.length>actors.length&&Number.isSafeInteger(s.wave)&&s.wave>=0&&s.fighters.length===difficulty(s.wave,false)[1]+1)sizePool(s.fighters.length-1)
   if(!validRun(s))throw Error('Invalid run')
   if(!s.rankCurve){
    const earned=s.xp-s.bankXP
@@ -4978,10 +5023,10 @@ function loadRun(){
  refresh();release()
  populateStreets(!!s.residents)
  checkLoadout()
+ adjustRoster()
  if(!winner){
   const live=active()
   for(let p of live)if(roofOnly(p)&&!roofs[p.roofId])placeOnRoof(p,live)
-  deployEnemies()
  }
  started=true;mode=winner?'end':'pause';tab=handGift?3:winner==='clear'?2:0
  $('mapPicker').value=String(firstMap)
@@ -5576,7 +5621,7 @@ function squadMenu(){
  $('roomExit').hidden=solo;$('roomCode').readOnly=!solo
  $('roomHost').textContent='Host co-op'
  $('roomCode').placeholder='Room code'
- if(!realm.message)$('roomNote').textContent='Campaign · Solo or 2–4 player co-op. Share the host code to team up.'
+ if(!realm.message)$('roomNote').textContent='Solo starts at 15 enemies and adds 3 per level. Host co-op for 10× the base count.'
  $('resume').disabled=guest&&(!realm.ready||!realm.live)
  if(solo)return
  $('newRun').hidden=true
@@ -5662,7 +5707,7 @@ function syncCampaign(){
 }
 function readCampaign(m){
  if(!Number.isSafeInteger(m.seq)||m.seq<realm.seq||!Number.isSafeInteger(m.w)||m.w<0||!Number.isInteger(m.map)||!maps[m.map]||
-    !Array.isArray(m.actors)||!Array.isArray(m.seats)||!Array.isArray(m.hp)||m.hp.length!==difficulty(m.w)[1]||
+    !Array.isArray(m.actors)||!Array.isArray(m.seats)||!Array.isArray(m.hp)||m.hp.length!==difficulty(m.w,true)[1]||
     !m.hp.every(h=>Number.isFinite(h)&&h>=0)||!Array.isArray(m.cover)||![null,'lost','clear'].includes(m.end)||
     !Number.isSafeInteger(m.score)||m.score<0)return
  // Lobby membership is authoritative even before a player sends a pose.
@@ -6017,7 +6062,7 @@ async function online(host){
    if(peer!==realm.peer)return
    realm.connecting=false;realm.role=host?'host':'guest';realm.code=code;realm.ready=host
    $('roomCode').value=code
-   if(host){realm.joined=started&&!winner;netStatus('Share '+code+(OW?' · PvP on':' · Campaign co-op · Host starts the level'))}
+   if(host){if(!OW)adjustRoster();realm.joined=started&&!winner;netStatus('Share '+code+(OW?' · PvP on':' · Campaign co-op · Host starts the level'))}
    else{
     const c=peer.connect(prefix+code,{reliable:true,serialization:'json'})
     dispatchLink(c,false)
