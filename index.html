@@ -8,7 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23071422'/%3E%3Cpath d='M11 6h23l-5 7H17l-2 5h12l-6 7h-8l-3 9H3Z' fill='%23c1fa57'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#183453;color:#fff;font:600 14px -apple-system,BlinkMacSystemFont,Arial,sans-serif;overflow:hidden;user-select:none}
-canvas,#hud,#veil{position:fixed;inset:0;width:100%;height:100%}#hud{pointer-events:none;background:linear-gradient(#0a1a3a55,transparent 18%,transparent 74%,#07142c80);text-shadow:0 2px 5px #0c1839aa}
+#game,#hud,#veil{position:fixed;inset:0;width:100%;height:100%}#hud{pointer-events:none;background:linear-gradient(#0a1a3a55,transparent 18%,transparent 74%,#07142c80);text-shadow:0 2px 5px #0c1839aa}
 #veil{pointer-events:none;box-shadow:inset 0 0 12vw #fa263a;opacity:0;transition:opacity .3s}
 .center{position:absolute;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
 #score{top:22px;display:flex;align-items:center;gap:2px;filter:drop-shadow(0 4px 7px #14274a55)}
@@ -159,15 +159,12 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #belt,#catalog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
 #belt{margin:15px 0 0}#belt:empty{display:none}
 #catalog{max-height:clamp(210px,36vh,400px);overflow-y:auto;scrollbar-color:#607b90 transparent;padding:0 5px 4px 0}
-#catalog.large{grid-template-columns:repeat(3,minmax(0,1fr))}
 #kit .gear{background:#182b3c;border:1px solid #8babc32b;border-radius:5px;text-align:left;color:white;padding:9px;letter-spacing:0;position:relative;min-width:0}
 #kit .gear:hover{background:#244158;border-color:#e4ffe8}
 #kit .gear.active{border-color:var(--a);background:linear-gradient(135deg,#ffffff1a,#061622)}
 #kit .gear b{display:block;font:800 14px Arial;letter-spacing:-.15px}
 #kit .gear i{font:900 10px Arial;color:var(--a);letter-spacing:.3px;display:block;margin-bottom:4px}
 #kit .gear span{font:500 11px/1.45 Arial;color:#b8cedb;display:block;margin-top:3px}
-#kit .gear svg{width:100%;height:35px;color:var(--a)}
-#kit .gear em{font:800 22px Arial;color:var(--a);float:right;margin:2px 1px 0 4px}
 #kit #belt .gear{padding:9px;background:#030e1b99}#belt .gear b{font-size:12px}
 #kit #belt .gear.active{background:#c1fa5715;border-color:#c1fa57}
 #kit #belt .active i{color:#c1fa57}
@@ -179,8 +176,8 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #effects{bottom:91px;color:#c6ffaa;letter-spacing:1px;font-size:11px;background:#07121fb5;padding:4px}#effects:empty{display:none}
 #prompt{bottom:125px}#notice{top:max(20%,155px)}#enemyBar{top:106px;min-width:260px;background:#130d19e6;color:#ffdc7f;border:1px solid #ffda7370;padding:7px 13px;font:900 12px Arial;letter-spacing:2px}
 #enemyBar div{height:5px;background:#fff3;margin-top:5px}#enemyBar i{display:block;height:100%;background:#ffae57}#enemyBar:empty{display:none}
-@media(max-width:1050px){#quick{bottom:110px}#effects{bottom:174px}#prompt{bottom:203px}#kit #catalog{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:760px){#menu article{display:block;width:94vw}#route{display:none}#kit{margin-top:14px}#summary{min-height:0;margin:5px 0 10px}#kit #catalog{grid-template-columns:1fr 1fr}#quick{transform:translateX(-50%) scale(.81)}#kit #belt{grid-template-columns:1fr 1fr}#menu h1{font-size:42px}}
+@media(max-width:1050px){#quick{bottom:110px}#effects{bottom:174px}#prompt{bottom:203px}}
+@media(max-width:760px){#menu article{display:block;width:94vw}#route{display:none}#kit{margin-top:14px}#summary{min-height:0;margin:5px 0 10px}#quick{transform:translateX(-50%) scale(.81)}#kit #belt{grid-template-columns:1fr 1fr}#menu h1{font-size:42px}}
 #music{margin-top:15px;padding-top:12px;border-top:1px solid #aacdff38;display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:14px}
 #music strong{display:flex;align-items:center;color:#ecf6ff;gap:6px;margin-right:auto}
 #music svg{width:19px;color:#c1fa57}
@@ -242,7 +239,6 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #prompt.danger{background:#781d1ee6;color:#fff3b5;border:1px solid #ff8f64}
 @media(max-width:550px){#nav button{letter-spacing:0;font-size:10px;padding:10px 1px}#kit #nav{gap:3px}}
 #kit .gear:disabled{cursor:not-allowed;background:#0b1a2a;color:#92a2b7;border-color:#65788b66}
-#kit .gear:disabled svg{opacity:.45}
 #saveNote{font:600 11px/1.4 Arial;color:#aec9da;text-align:center;margin:9px auto 2px;letter-spacing:.2px}
 #saveNote.problem{color:#ffd28d}
 #route .streetInfo{font:12px/1.4 Arial;color:#bccedb;display:block;margin:3px 0 0}
@@ -265,31 +261,59 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 @media(max-width:800px){#atlasBox:not(.big){width:118px;left:7px;top:110px}#mapKeys{display:none}}
 #relic{margin:12px 0 0;position:relative;border:1px solid #8b394f;border-radius:6px;overflow:hidden;background:radial-gradient(ellipse at 5% 0,#74233788,transparent 65%),linear-gradient(112deg,#301422,#160f1d);padding:13px 14px;align-items:center;gap:14px;color:#fff4ed}
 #relic:not([hidden]){display:flex}
-#relic svg{width:66px;flex:none;filter:drop-shadow(0 0 7px #ff204b80)}
 #relic b{display:block;font:900 20px Arial;letter-spacing:-.6px}
 #handStatus{font:900 10px Arial;letter-spacing:1.7px;color:#ff8796}
 #handInfo{display:block;margin-top:4px;color:#efcbd6;font:500 12px/1.4 Arial}
 #handClaim{margin-left:auto;padding:11px 14px;border-radius:4px;background:#ff697e;color:#230718;font:900 13px Arial;text-decoration:none;white-space:nowrap}
 #handClaim:hover,#handClaim:focus-visible{background:#ffabb3}
 #handLine{position:absolute;bottom:0;left:0;height:3px;background:#ff5575;box-shadow:0 0 10px #ff002b}
-@media(max-width:580px){#relic svg{display:none}#relic{gap:7px;padding:12px 9px}}
+@media(max-width:580px){#relic{gap:7px;padding:12px 9px}}
 #nav #specialTab{color:#ffcf75}
 #nav #specialTab.selected{border-color:#ffc256}
 #specialGroups:not([hidden]){display:flex;gap:5px;margin-top:14px;flex-wrap:wrap}
 #specialGroups button{flex:1;padding:9px 3px;background:#071421;border:1px solid #3b5063;color:#b7cce0;font:700 11px Arial;border-radius:5px;white-space:nowrap}
 #specialGroups [aria-pressed=true]{background:#513525;color:#ffe0a3;border-color:#dd9a51}
-#kit #catalog.specials{max-height:clamp(250px,42vh,490px);grid-template-columns:repeat(3,minmax(0,1fr))}
-#kit #catalog.specials .gear{display:flex;flex-direction:column;align-items:stretch;background:linear-gradient(162deg,color-mix(in srgb,var(--a) 14%,#091827),#0b1526 68%);border-top-color:var(--a);padding:12px;min-height:200px;color:#f6f9ff}
-#catalog.specials .gear.active{box-shadow:inset 0 0 0 1px var(--a)}
-#kit .specials .gear svg{opacity:1;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--a) 55%,transparent));height:46px;margin:5px auto 9px}
-#kit .specials .gear i{display:flex;justify-content:space-between;gap:4px}
 #kit .specials .gear strong{color:var(--a);font:800 10px Arial}
 #kit .specials .gear small{font:600 11px/1.4 Arial;color:#f7e4c5;display:block;margin-top:7px}
 #kit .specials .gear span{flex:1}
 .specialTrack{background:#334759;border-radius:4px;height:4px;margin:9px 0 6px;overflow:hidden}
 .specialTrack div{height:100%;background:var(--a)}
-@media(max-width:950px){#kit #catalog.specials{grid-template-columns:repeat(2,minmax(0,1fr))}#kit #nav{gap:3px;flex-wrap:wrap}}
-@media(max-width:490px){#kit #nav button{min-width:27%}#kit #catalog.specials .gear{padding:9px}#specialGroups button{font-size:10px}}
+@media(max-width:950px){#kit #nav{gap:3px;flex-wrap:wrap}}
+@media(max-width:490px){#kit #nav button{min-width:27%}#specialGroups button{font-size:10px}}
+/* The gallery uses the same controls for locked, assigned and available gear. */
+#kit #catalog.gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;max-height:clamp(286px,48vh,550px);scrollbar-width:thin;padding-right:6px}
+#kit #catalog.gallery .gear{
+ display:flex;flex-direction:column;align-items:stretch;overflow:hidden;min-height:0;padding:11px 12px 13px;
+ border:1px solid #374b60;border-radius:7px;color:#f4f8ff;
+ background:#101c2c;
+ background:radial-gradient(ellipse at 56% 30%,color-mix(in srgb,var(--a) 21%,#122138),transparent 66%),
+ repeating-linear-gradient(127deg,transparent 0 9px,#bde0ff05 9px 10px),linear-gradient(#1c3045,#0c1827 80%);
+ transition:border-color .15s,box-shadow .15s;
+}
+#kit #catalog.gallery .gear.active{border-color:var(--a);box-shadow:inset 0 -3px var(--a),inset 0 0 0 1px var(--a)}
+#kit #catalog.gallery .gear:not(:disabled):is(:hover,:focus-visible){border-color:white}
+#kit #catalog.gallery .gear i{display:flex;gap:5px;justify-content:space-between;align-items:center;min-height:13px;margin:0;font:900 10px/1.25 Arial;letter-spacing:.85px;color:var(--a)}
+#kit #catalog.gallery .gear i strong{font:800 10px Arial;color:white;letter-spacing:0}
+#kit #catalog.gallery .gear:disabled i{color:#dbe6f0}
+#kit .showcase{position:relative;margin:1px -6px 6px;height:clamp(80px,11.5vh,126px);pointer-events:none}
+#kit .showcase canvas,#handPortrait canvas{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 5px 4px #020a16b3)}
+#kit #catalog.gallery .gear b{font:italic 900 clamp(16px,1.4vw,20px)/1.02 Arial;letter-spacing:-.5px;color:#fff;overflow-wrap:anywhere}
+#kit #catalog.gallery .gear span{margin-top:5px;font:500 11px/1.4 Arial;color:#c8d7e7}
+#kit #catalog.gallery .gear small{color:#ffe5ab;letter-spacing:0}
+#kit .gallery .gear .numbers{color:var(--a);font:800 10px/1.45 Arial;letter-spacing:.45px;margin-top:5px}
+#handPortrait{height:82px;flex:0 0 76px}
+#kit #belt .gear{display:grid;grid-template-columns:1fr 40%;align-items:center;column-gap:2px;overflow-wrap:anywhere}
+#kit #belt .showcase{grid-column:2;grid-row:1/3;margin:0;height:32px}
+#kit #belt .gear i,#kit #belt .gear b{grid-column:1}
+@media(min-width:761px) and (max-width:1020px),(max-width:420px){#kit #belt .gear{display:flex;flex-direction:column;align-items:flex-start}#kit #belt .showcase{order:1;width:100%;margin-top:auto}}
+@media(min-width:1300px){#menu article{width:min(1240px,94vw)}}
+@media(max-width:920px){#kit #catalog.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:600px) and (max-width:760px){#kit #catalog.gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:550px){#kit #catalog.gallery{gap:6px}#kit #catalog.gallery .gear{padding:9px}#kit .showcase{height:74px}#handPortrait{height:58px;flex-basis:47px}#relic b{font-size:16px}#handClaim{padding:9px 6px}#kit #catalog.gallery .gear i{font-size:9px;letter-spacing:.2px}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ #kit .showcase canvas{transition:transform .22s ease-out}
+ #kit .gear:is(:hover,:focus-visible) .showcase canvas{transform:translateY(-2px) scale(1.075)}
+}
 </style></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
@@ -365,29 +389,23 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 <section id="kit"><div id="profile"></div><div id="xp"><i id="xpFill"></i></div>
 <div id="nav"><button id="arsenal">ARSENAL　24</button><button id="items">ITEMS　16</button><button id="skillsTab">SKILLS</button><button id="steelTab">MELEE</button><button id="specialTab">SPECIALS</button></div>
 <div id="relic" hidden>
-<svg viewBox="0 0 84 84" aria-hidden="true">
-<g fill="none" stroke="#ff7b88"><circle cx="42" cy="42" r="38" stroke-dasharray="32 5 3 5"/><path d="M42 0 84 42 42 84 0 42Z" opacity=".5"/></g>
-<path fill="#ff4f68" stroke="#ffb6ba" stroke-width="1.3" d="M30 72 28 60 14 43 14 36 21 39 29 47 21 19 25 16 35 39 33 11 38 8 43 37 47 11 52 12 51 39 61 20 65 24 60 50 53 61 53 72 42 77Z"/>
-<path fill="#4b1022" d="M28 50 42 41 57 50 42 60Z"/><path fill="#fff3dc" d="M42 42 46 50 42 59 38 50Z"/>
-</svg>
+<div id="handPortrait" data-model="s3" aria-hidden="true"></div>
 <div><div id="handStatus"></div><b>Bloody Hand</b><span id="handInfo"></span></div>
 <a id="handClaim" href="?claim=bloody-hand" hidden>Claim ›</a><i id="handLine"></i>
 </div>
-<div id="specialGroups" hidden role="group" aria-label="Weapon challenges"></div><div id="belt"></div><div id="statline"></div><div id="catalog"></div>
+<div id="specialGroups" hidden role="group" aria-label="Weapon challenges"></div><div id="belt"></div><div id="statline"></div><div id="catalog" class="gallery"></div>
 </section></article></div>
 <script>
 'use strict'
 const OW=typeof location!=='undefined'&&new URLSearchParams(location.search).get('mode')==='world'
 const $=s=>document.getElementById(s), canvas=$('game')
-function silhouette(k){
- let body=['M12 17h35l8-5h33v5h38v8H91l-6 6H55l-7-5H30L12 35Z','M18 18h24v-4h32v4h29v9H78v5H40L18 35Z','M6 14h51l6 4h58v12H67l-6 4H34L6 37Z','M3 20h32l8-7h37v4h64v6H80l-10 6H36L3 35Z'][k]
- return '<svg viewBox="0 0 152 50" style="fill:#dce9eb;stroke:none"><path d="'+body+'"/><path fill="#81959f" d="M42 25h10l-6 16h-8zM58 27h13l4 15H62z"/><path fill="currentColor" d="M47 18h30v4H47zM28 20h9v6h-9z"/>'+(k===3?'<path d="M40 4h39v7H40zM55 8h10v7H55zM137 14h13v12h-13z"/>':'<path d="M46 9h15v5H46z"/>')+'</svg>'
-}
+
 const PI=Math.PI,TAU=2*PI,{sin,cos,abs,hypot,min,max,floor,round,sqrt,atan2}=Math,clamp=(n,a,b)=>max(a,min(b,n))
 let seed=970
 function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),scale=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>scale(a,1/(hypot(...a)||1)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 let light=unit([-.65,.94,.44]),lx=unit(cross([0,1,0],light)),ly=cross(light,lx)
+let portraitBuffer=new Float32Array(131072)
 // Reuse one streaming buffer for the posed meshes and effects.
 let stream=new Float32Array(1<<20),cursor=0
 function vertex(x,y,z,r,g,b,m){
@@ -424,7 +442,7 @@ register(9,[0x984022,0xb54e1d,0xc77227,0xe39527,0x194f40,0x23604c,0x307553,0x487
 function face(points,col,center,brightness=1){
  const pts=points.map(transform),a=pts[0];let n=unit(cross(sub(pts[1],a),sub(pts[2],a)))
  if(center&&dot(n,sub(a,transform(center)))<0)n=scale(n,-1)
- let s=brightness*(.72+.15*n[1]+.28*max(0,dot(n,light)))
+ let s=stream===portraitBuffer?min(brightness,1.05):brightness*(.72+.15*n[1]+.28*max(0,dot(n,light)))
  const r=(col>>16)/255*s,g=(col>>8&255)/255*s,b=(col&255)/255*(s*.84+.16)
  for(let i=2;i<pts.length;i++) for(const p of [a,pts[i-1],pts[i]]) vertex(p[0],p[1],p[2],r,g,b,brightness>=1.7?10:materialIds.get(col)||0)
 }
@@ -964,8 +982,10 @@ function receiver(k,recoil,reloading,detail,index=player.kind){
   for(let j=0;j<3;j++)rod([0,0,muzzle-.102+j*.032],[0,0,muzzle-.083+j*.032],.038,j===1?bright:metal,.038,12,j===1?1.86:1)
  }
  if(detail){
+  const family=guns[index].family
+  if(family)for(let s of [-1,1])for(let j=0;j<family;j++)box(s*.066,.027,-.104+j*.034,.012,.045,.017,bright,1.88)
   box(0,.009,-.207,.077,.047,.007,0x0b1921)
-  for(let j=0;j<5;j++)box((j-2)*.012,.009,-.212,.008,.021,.004,player.ammo[index]/guns[index].size>j/5?bright:metal,1.8)
+  for(let j=0;j<5;j++)box((j-2)*.012,.009,-.212,.008,.021,.004,stream===portraitBuffer||player.ammo[index]/guns[index].size>j/5?bright:metal,1.8)
   for(let j=0;j<11;j++)box(0,.081,-.176+j*.024,.103,.009,.011,carbon)
   box(0,.101,-.088,.1,.028,.078,carbon)
   if(k===3){
@@ -1085,19 +1105,19 @@ function enemySteel(p){
  group(.18,1.28,.34,0,p.airHammer?.12:p.steel===1?1.36:1.64*swing, -.45+(p.steel===0?1.9:.6)*swing,()=>forged(p.steel))
 }
 // A segmented gauntlet. Phalanges curl inward while the seal stays facing the camera.
-function handView(p,t){
- const f=handFlex,cast=sin(handCast/.36*PI),beat=.5+.5*sin(6*t)
- const x=.272-.055*f-.09*cast+.008*cos(p.step)*p.stride
- const y=-.198+.046*f+.049*cast+.004*sin(t*3)-.18*p.drawLift-.03*p.sprint
- const z=.54+.06*f+.19*cast,metal=0x381426,blood=0xaa1839,edge=0xf95563
+function handView(p,t,display=false){
+ const f=display?0:handFlex,cast=display?0:sin(handCast/.36*PI),beat=.5+.5*sin(6*t)
+ const x=display?0:.272-.055*f-.09*cast+.008*cos(p.step)*p.stride
+ const y=display?0:-.198+.046*f+.049*cast+.004*sin(t*3)-.18*p.drawLift-.03*p.sprint
+ const z=display?0:.54+.06*f+.19*cast,metal=0x381426,blood=0xaa1839,edge=0xf95563
  const wrist=[x+.029,y-.082,z-.06],elbow=[.425,-.46,.08]
- limb(elbow,wrist,.097,.067,0x150f1e,12)
- for(let i=0;i<4;i++){
+ if(!display)limb(elbow,wrist,.097,.067,0x150f1e,12)
+ if(!display)for(let i=0;i<4;i++){
   const at=s=>add(elbow,scale(sub(wrist,elbow),s)),r=.084-i*.004
   rod(at(.48+i*.129),at(.595+i*.129),r,i%2?metal:0x611631,r-.005,10)
   rod(at(.58+i*.129),at(.598+i*.129),r,edge,r-.002,10,1.9)
  }
- group(x,y,z,-.27,.44+cast*.59,-.23-.17*f,()=>{
+ group(x,y,z,display?0:-.27,display?0:.44+cast*.59,display?0:-.23-.17*f,()=>{
   oval(0,0,0,.073,.091,.046,metal,12)
   oval(0,.002,-.018,.067,.073,.037,blood,10)
   for(let i=0;i<4;i++){
@@ -1287,7 +1307,6 @@ function hands(t){
  group(hip*.218+sway-.041*run,-.151-hip*.073+.017*kick*hip-.095*r-.31*swap+.007*hip*p.stride*sin(p.step*2)-dip,
  .572-.052*kick+.057*a,-.146*hip-.37*r-.14*run,-.084*hip-.072*kick*hip+.38*swap+.11*run,-.51*r-.115*run+.018*hip*p.stride*cos(p.step),()=>{
   receiver(k,kick,mag,true)
-  if(g.family)for(let s of [-1,1])for(let j=0;j<g.family;j++)box(s*.066,.027,-.104+j*.034,.012,.045,.017,g.color,1.88)
   for(let s of [-1,1]){
    let x=s>0?.018:-.048,y=s>0?-.124:-.081-mag*.216,z=s>0?-.098:.225-.15*r
    let hand=[x,y,z],elbow=[s*.33,-.385,-.36],wrist=[x+.063*s,y-.042,z-.078]
@@ -1402,12 +1421,12 @@ variants.forEach((row,j)=>{
  }
 })
 const items=[
- ['Power cell','+35% gun damage for 7s',3,'⚡'],['Flash bomb','Stun nearby enemies for 4s',2,'✦'],['Overdrive','Double fire rate for 7s',2,'»'],['Stabilizer','70% less spread for 8s',2,'⌖'],
- ['Surge pack','Fill all magazines',4,'▤'],['Frost field','Slow every enemy for 9s',2,'❄'],['Rift pulse','Deal 100 damage within 13m',2,'◎'],['Veil','Vanish from enemy sight for 6s',2,'◐'],
- ['Stimulant','Sprint boost for 12s',3,'↟'],['Ammo belt','Unlimited ammo for 6s',2,'∞'],['Storm cell','Chain 52 damage to 4 rivals',2,'ϟ'],['Afterburn','Hold V for a faster sprint for 8s',2,'♦'],
- ['Time lock','Stop every enemy for 3s',1,'◷'],['Repulsor','Push rivals back and deal 65 damage',3,'✹'],['Turret','Auto-fire at nearby enemies for 12s',2,'⌖'],['Razor','Double blade damage for 12s',1,'♢']
+ ['Power cell','+35% gun damage for 7s',3],['Flash bomb','Stun nearby enemies for 4s',2],['Overdrive','Double fire rate for 7s',2],['Stabilizer','70% less spread for 8s',2],
+ ['Surge pack','Fill all magazines',4],['Frost field','Slow every enemy for 9s',2],['Rift pulse','Deal 100 damage within 13m',2],['Veil','Vanish from enemy sight for 6s',2],
+ ['Stimulant','Sprint boost for 12s',3],['Ammo belt','Unlimited ammo for 6s',2],['Storm cell','Chain 52 damage to 4 rivals',2],['Afterburn','Hold V for a faster sprint for 8s',2],
+ ['Time lock','Stop every enemy for 3s',1],['Repulsor','Push rivals back and deal 65 damage',3],['Turret','Auto-fire at nearby enemies for 12s',2],['Razor','Double blade damage for 12s',1]
 ]
-const skills=[['Titan','+40 max HP','♥'],['Focus','+20% weapon damage','✦'],['Quickdraw','20% faster reloads','↻'],['Brawler','+50 melee damage and +1m reach','✊'],['Salvage','+1 charge per item','▣'],['Reaper','Gain 3 rounds per KO','▤'],['Quick Cut','Katana cooldown −0.10s per rank','⚔']]
+const skills=[['Titan','+40 max HP'],['Focus','+20% weapon damage'],['Quickdraw','20% faster reloads'],['Brawler','+50 melee damage and +1m reach'],['Salvage','+1 charge per item'],['Reaper','Gain 3 rounds per KO'],['Quick Cut','Katana cooldown −0.10s per rank']]
 // Difficulty uses the zero-based combat level, independently of the player's XP rank.
 const opening=[
  ['First light',3,90,.28,3.4],
@@ -1724,18 +1743,18 @@ const steelKit=[
 // Special weapons keep their own browser-wide achievements across worlds and resets.
 // [name, accent, effect, cooldown, requirement, progress key, goal, quick hint, emblem]
 const specials=[
- ['Sunpiercer',0xffcd52,'A rail bolt passes through up to five targets.',2.3,'Clear Campaign level 10','level',10,'PIERCE ×5 · 135 M','M5 31 60 11 77 11 62 20 9 38ZM22 28 19 17 39 21M18 35 14 42M46 11 67 4'],
- ['Stormfork',0x68eaff,'Lightning jumps between six nearby targets.',4,'Defeat 20 Campaign Wardens','boss',20,'CHAIN ×6 · 56 M','M9 40 46 18 63 4 57 15 75 12 57 24 67 25 45 28 9 40M42 21 48 29'],
- ['Glacier',0x9baaff,'Fire a freezing fan that stops a crowd for 3 s.',5,'Land 120 finishing headshots','head',120,'FREEZE CONE · 26 M','M9 34 40 23 32 10 54 18 62 5 65 20 75 27 47 33 43 40 30 33ZM20 26 7 19'],
- ['Vesper',0xef93ff,'Sweep a scythe in a full circle and stagger foes.',1.8,'Get 100 melee eliminations','melee',100,'360° SWEEP · 9 M','M24 44 49 5M42 15Q22 8 5 28Q24 -5 65 10L76 20 53 14Z'],
- ['Cinderfall',0xff8052,'Explosive shells ignite targets in an 8 m radius.',3.6,'Defeat 900 Campaign enemies','kills',900,'BURST + BURN · 85 M','M8 29 15 16 39 15 57 7 70 31 44 35 34 29 21 32 13 42 7 40 14 31ZM43 14 53 33M61 13 73 9'],
- ['Astral Choir',0x99ffcf,'Six seeking beams split among visible targets.',5.5,'Clear Campaign level 25','level',25,'SEEK ×6 · 62 M','M40 5 54 22 40 40 26 22ZM40 12 45 22 40 32 35 22ZM12 7 22 22 12 37 5 22ZM68 7 75 22 68 37 58 22Z'],
- ['Redline',0xff496e,'A scatter blast gives you 3 s of extra sprint speed.',2.6,'Drive 5 km at 72 km/h or faster','drive',5000,'SCATTER · 30 M','M7 26 31 19 65 10 76 18 69 25 40 29 14 35ZM29 25 19 41 12 41 17 31M42 24 73 17'],
- ['Cloudbreaker',0x74f6ff,'Dash where you aim, carving a path through enemies.',2,'Land on 15 different roofs at least 25 m high','roofs',15,'AIR DASH · 18 M','M7 37 32 21 26 14 39 18 74 4 47 29 43 39 36 30 14 42ZM11 27 29 19M28 39 38 34'],
- ['Nightglass',0xbf90ff,'A shadow bolt hides you from AI for 5 s.',7,'Sprint 500 m in each of the five districts','roads',2500,'VEIL · 95 M','M7 22 33 17 55 5 74 8 60 16 73 25 32 29 20 41 11 40 17 27ZM37 17 44 27M50 13 58 26'],
- ['Oni Cleaver',0xff7159,'Cleave for triple damage against foes at 40% HP or less.',1.7,'Defeat 15 different Keep Wardens','keep',15,'FINISHER · 8 M','M10 41 40 18 29 8 53 9 76 22Q62 44 35 32L43 27 15 44ZM44 17 59 29'],
- ['Temple Bell',0x91e88c,'Ring a shockwave that interrupts and stuns foes.',6,'Defeat 35 different Keep Wardens','keep',35,'STUN PULSE · 18 M','M16 34Q23 30 24 17Q40 -3 56 17Q57 30 64 34ZM13 38H67M40 6V1M34 39Q40 47 46 39M8 14 4 23 8 32M72 14 76 23 72 32'],
- ['Warden’s Judgment',0xffc34f,'Call down a golden mace slam at your crosshair. Launch foes in a 12 m radius.',6.5,'Defeat all 50 Keep Wardens','keep',50,'SKY SLAM · 75 M','M9 40 40 20 32 10 46 5 53 12 61 4 75 23 65 25 65 35 51 40 44 27 14 44ZM41 10 58 34M51 8 65 29']
+ ['Sunpiercer',0xffcd52,'A rail bolt passes through up to five targets.',2.3,'Clear Campaign level 10','level',10,'PIERCE ×5 · 135 M'],
+ ['Stormfork',0x68eaff,'Lightning jumps between six nearby targets.',4,'Defeat 20 Campaign Wardens','boss',20,'CHAIN ×6 · 56 M'],
+ ['Glacier',0x9baaff,'Fire a freezing fan that stops a crowd for 3 s.',5,'Land 120 finishing headshots','head',120,'FREEZE CONE · 26 M'],
+ ['Vesper',0xef93ff,'Sweep a scythe in a full circle and stagger foes.',1.8,'Get 100 melee eliminations','melee',100,'360° SWEEP · 9 M'],
+ ['Cinderfall',0xff8052,'Explosive shells ignite targets in an 8 m radius.',3.6,'Defeat 900 Campaign enemies','kills',900,'BURST + BURN · 85 M'],
+ ['Astral Choir',0x99ffcf,'Six seeking beams split among visible targets.',5.5,'Clear Campaign level 25','level',25,'SEEK ×6 · 62 M'],
+ ['Redline',0xff496e,'A scatter blast gives you 3 s of extra sprint speed.',2.6,'Drive 5 km at 72 km/h or faster','drive',5000,'SCATTER · 30 M'],
+ ['Cloudbreaker',0x74f6ff,'Dash where you aim, carving a path through enemies.',2,'Land on 15 different roofs at least 25 m high','roofs',15,'AIR DASH · 18 M'],
+ ['Nightglass',0xbf90ff,'A shadow bolt hides you from AI for 5 s.',7,'Sprint 500 m in each of the five districts','roads',2500,'VEIL · 95 M'],
+ ['Oni Cleaver',0xff7159,'Cleave for triple damage against foes at 40% HP or less.',1.7,'Defeat 15 different Keep Wardens','keep',15,'FINISHER · 8 M'],
+ ['Temple Bell',0x91e88c,'Ring a shockwave that interrupts and stuns foes.',6,'Defeat 35 different Keep Wardens','keep',35,'STUN PULSE · 18 M'],
+ ['Warden’s Judgment',0xffc34f,'Call down a golden mace slam at your crosshair. Launch foes in a 12 m radius.',6.5,'Defeat all 50 Keep Wardens','keep',50,'SKY SLAM · 75 M']
 ]
 for(const [name,color,desc] of specials)steelKit.push([name,color,desc])
 const specialKey='riftfire.special.v1',record={level:0,boss:0,head:0,melee:0,kills:0,drive:0,roads:[0,0,0,0,0],roofs:[],keep:[]}
@@ -2004,6 +2023,7 @@ function claimHand(){
 function handPanel(){
  const owned=handRank===2,ready=handRank===1,on=armed&&selectedSteel===3
  $('relic').hidden=tab!==4&&tab!==3&&!ready
+ if(!$('relic').hidden&&$('handPortrait').dataset)fillPortrait($('handPortrait'))
  $('handStatus').textContent=(handGift?(alreadyClaimed?'ALREADY UNLOCKED':'CLAIMED'):owned?'UNLOCKED':ready?'REWARD READY':'SPECIAL  /  LOCKED')+'　 ·　 8'
  $('handInfo').textContent=owned?steelKit[3][2]:ready?'Map cleared. Claim your reward to use it in both modes.':'Eliminate every civilian on one map.  '+civilCount+' / '+(civilTotal||crowdSize)
  if(handGift&&handStored)$('handInfo').textContent='Saved in this browser. Press 8 to equip. '+$('handInfo').textContent
@@ -4691,10 +4711,7 @@ function models(t){
  if(turret){
   let {x,z}=turret
   group(0,turret.y,0,0,0,0,()=>{
-  tube(x,0,z,.46,.18,.96,ink,8)
-  oval(x,1.08,z,.36,.28,.36,steel,10)
-  tube(x,1.21,z,.35,.35,.079,ice,12,2)
-  gem(x,1.56,z,.18,.39,ice,2)
+   turretModel(x,z)
   })
  }
  for(let p of actors)if(!p.dead&&(p.fire||p.stun||p.slow)){
@@ -4998,6 +5015,224 @@ function spend(i){
  player.max=hpMax()
  drawKit()
 }
+// Field gear shares the same mesh primitives and palette as the view models.
+const itemTint=[0xffc457,0xff9162,0xff586e,0x61dbff,0x8ef2ce,0x8ccfff,0xdb86ff,0x9d91ff,0xbafe63,0xffc86b,0x64e5ff,0xff7844,0xffd36b,0x5ce3c5,ice,0xff7096]
+function turretModel(x,z){
+ tube(x,0,z,.46,.18,.96,ink,8)
+ oval(x,1.08,z,.36,.28,.36,steel,10)
+ tube(x,1.21,z,.35,.35,.079,ice,12,2)
+ gem(x,1.56,z,.18,.39,ice,2)
+}
+function gearModel(i){
+ const c=itemTint[i],d=0x19263b,m=0x54657c,b=0xc1d5e7
+ const circle=(x,y,z,r,col=c,n=18)=>{
+  const at=j=>[x+r*cos(TAU*j/n),y+r*sin(TAU*j/n),z]
+  for(let j=0;j<n;j++)rod(at(j),at(j+1),.022,col,.022,6,1.3)
+ }
+ const cell=(x,r,h)=>{
+  tube(x,0,0,r,r,h,c,12,1.2)
+  for(let y of [0,h-.15]){
+   tube(x,y,0,r+.042,r+.042,.15,d,12)
+   tube(x,y+.049,0,r+.05,r+.05,.045,m,12)
+  }
+  tube(x,h,0,r*.63,r*.63,.065,b,10)
+  for(let s of [-1,1])box(x+r*s*.74,h/2,-r*.7,.06,h-.25,.065,d)
+  box(x,h/2,-r,.042,h-.42,.018,0xffffff)
+ }
+ if(i===0||i===2||i===10){
+  const count=i===2?2:1
+  for(let j=0;j<count;j++)cell((j-.5*(count-1))*.51,i===2?.206:.27,1)
+  if(i===2)box(0,.49,0,1.02,.16,.54,m)
+  if(i===10)for(let y of [.23,.4,.57,.74])tube(0,y,0,.344,.344,.08,m,14)
+  if(!i)for(let j=0;j<3;j++)box(0,.36+.137*j,-.282,.2,.055,.025,d)
+ }else if(i===1){
+  tube(0,0,0,.29,.31,.69,m,12)
+  for(let y of [0,.16,.38,.61])tube(0,y,0,.334,.334,.097,d,12)
+  for(let n=0;n<10;n++)group(0,.35,0,n*PI/5,0,0,()=>box(0,0,-.306,.091,.46,.04,c,1.55))
+  tube(0,.69,0,.166,.14,.19,b);box(.15,.9,0,.63,.09,.14,d)
+  box(.41,.51,0,.09,.77,.14,d);circle(-.23,.85,-.1,.151,b)
+ }else if([3,5,6,12,13].includes(i)){
+  const r=i===3?.37:.49
+  group(0,0,0,0,-PI/2,0,()=>{
+   tube(0,-.14,0,r,r,.31,d,12)
+   tube(0,-.065,0,r+.014,r+.014,.058,c,12)
+   tube(0,.16,0,r,r-.05,.073,m,12)
+   tube(0,.221,0,r-.057,r-.057,.036,d,12)
+  })
+  circle(0,0,-.27,r-.1)
+  if(i===3){
+   box(0,-.4,0,.62,.14,.48,m);box(0,-.5,0,.77,.09,.59,d)
+   for(let j=0;j<4;j++)group(0,0,0,0,0,j*PI/2,()=>box(.187,0,-.3,.2,.03,.03,c,1.4))
+  }else if(i===12){
+   for(let j=0;j<12;j++)group(0,0,0,0,0,j*PI/6,()=>box(0,.321,-.28,.035,.065,.023,b))
+   rod([0,0,-.31],[.135,.205,-.31],.025,c)
+   rod([0,0,-.31],[-.18,.075,-.31],.025,b);box(0,.538,0,.2,.117,.18,c)
+  }else{
+   const n=i===5?6:i===6?3:8
+   for(let j=0;j<n;j++)group(0,0,0,0,0,j*TAU/n,()=>{
+    if(i===5)gem(0,.37,-.25,.074,.62,c,1.32)
+    else box(0,.49,-.05,.164,.203,.39,m)
+    box(0,.46,-.261,.082,.105,.035,c,1.4)
+   })
+   if(i===13)circle(0,0,-.31,.216,b)
+   else if(i===6)circle(0,0,-.36,.24,c,6)
+   oval(0,0,-.28,.13,.13,.11,c,10)
+  }
+ }else if(i===4){
+  box(0,.34,0,1.12,.68,.52,m)
+  for(let s of [-1,1]){box(s*.42,.36,0,.124,.756,.59,d);box(s*.204,.817,0,.074,.205,.096,d)}
+  box(0,.919,0,.493,.07,.103,d);box(0,.34,-.27,.61,.43,.04,d)
+  for(let j=-1;j<2;j++)box(.143*j,.34,-.301,.081,.29,.031,c,1.46)
+ }else if(i===7){
+  oval(0,0,0,.483,.42,.32,d,12)
+  for(let s of [-1,1])group(.24*s,.04,-.24,-.42*s,0,.13*s,()=>{
+   box(0,0,0,.535,.31,.19,m);box(0,0,-.095,.482,.23,.08,c,1.4)
+   for(let j=0;j<3;j++)box(-.11+j*.1,-.267,.03,.041,.21,.14,m)
+  })
+ }else if(i===8){
+  cell(0,.154,.84);tube(0,.89,0,.132,.132,.253,m);tube(0,1.14,0,.19,.19,.078,c)
+  tube(0,-.174,0,.052,.129,.178,b);box(0,.813,0,.631,.062,.183,b)
+ }else if(i===9){
+  for(let j=-3;j<=3;j++)group(j*.174,.024*j*j,0,0,0,j*.091,()=>{
+   tube(0,0,0,.082,.082,.44,0xc38436);tube(0,.44,0,.074,.011,.198,c)
+   box(0,.182,0,.181,.183,.192,d);box(0,.187,-.097,.113,.06,.018,m)
+  })
+ }else if(i===11){
+  for(const x of [-.263,.263]){
+   tube(x,.1,0,.205,.23,.73,d,10);tube(x,.83,0,.24,.142,.21,m)
+   tube(x,0,0,.259,.185,.226,m);tube(x,-.07,0,.211,.21,.085,c,10,1.7)
+   gem(x,-.226,0,.123,.44,c,1.6)
+   for(let j=0;j<3;j++)box(x,.36+j*.144,-.209,.253,.061,.066,c,1.3)
+  }
+  box(0,.63,0,.16,.64,.54,m)
+ }else if(i===14)turretModel(0,0)
+ else{
+  for(let s of [-1,1])group(.12*s,0,0,0,0,-s*.52,()=>{
+   box(0,.036,0,.16,.365,.1,d);box(0,.21,0,.32,.073,.145,c)
+   rod([0,.22,0],[0,1,0],.104,b,.002,4)
+   rod([-.06,.22,-.061],[0,.97,0],.026,c,.007,5,1.55)
+  })
+ }
+}
+function skillModel(i){
+ const m=0x526988,d=0x19273c,c=0xbef754,b=0xd7e8ff
+ if(i===0){
+  for(let s of [-1,1])group(.192*s,.3,0,.22*s,0,0,()=>{
+   box(0,0,0,.374,.65,.31,m)
+   box(.13*s,.386,0,.2,.23,.293,d)
+   box(0,.14,-.18,.337,.147,.13,b)
+   for(let j=0;j<3;j++)box(0,-.022-j*.107,-.164,.33,.074,.063,d)
+  })
+  box(0,.4,-.193,.115,.257,.099,c)
+ }else if(i===1){
+  for(let j=0;j<3;j++){
+   const z=j*.35
+   rod([0,0,z],[0,0,z+.35],j===1?.129:.214,d,j===1?.129:.214,16)
+   rod([0,0,z+.22],[0,0,z+.26],.226,j===1?m:c,.226,16)
+  }
+  rod([0,0,-.03],[0,0,.01],.166,ice,.166,16)
+  tube(0,.08,.46,.12,.12,.17,m,12);box(0,-.229,.5,.24,.111,.571,m)
+ }else if(i===2){
+  for(let j=-1;j<2;j++)group(j*.299,-.058*abs(j),0,0,0,-.19*j,()=>{
+   box(0,.35,0,.221,.663,.265,m)
+   box(0,.042,0,.24,.094,.29,c)
+   for(let k=0;k<3;k++)box(.052*(k-1),.359,-.137,.021,.412,.012,d)
+   tube(0,.67,0,.095,.011,.193,gold)
+  })
+ }else if(i===3)forged(2)
+ else if(i===4)gearModel(4)
+ else if(i===5)gearModel(9)
+ else forged(0)
+}
+// Pose the actual inventory meshes off the game stream. Only the finished pictures are cached.
+const portraits=new Map()
+function portraitMesh(key){
+ const type=key[0],i=Number(key.slice(1)),k=i-4
+ const gun=type==='g'||type==='s'&&[0,2,4,6,8].includes(k)
+ const hand=key==='s3',tool=type==='i'||type==='p'&&![3,6].includes(i)
+ const saved={stream,cursor,origin,axes}
+ stream=portraitBuffer;cursor=0;origin=[0,0,0];axes=[[1,0,0],[0,1,0],[0,0,1]]
+ try{
+  const roll=gun?.33:hand?-.24:tool?(key==='p1'?-.23:.16):key==='s7'?-1.65:-1.13
+  const yaw=gun?1.99:hand?.08:key==='p1'?-1.09:tool?-.46:.29
+  group(0,0,0,0,0,roll,()=>group(0,0,0,0,-.235,0,()=>group(0,0,0,yaw,0,0,()=>{
+   if(type==='g')receiver(i%4,0,0,true,i)
+   else if(type==='i')gearModel(i)
+   else if(type==='p')skillModel(i)
+   else if(hand)handView(null,.25,true)
+   else if(i<3)forged(i)
+   else relicModel(k,.49,0)
+  })))
+  portraitBuffer=stream
+  return stream.subarray(0,cursor)
+ }finally{({stream,cursor,origin,axes}=saved)}
+}
+// Orthographic depth buffer for transparent cards. No extra WebGL contexts or animation loop.
+function portraitPixels(key,w,h){
+ const v=portraitMesh(key),data=new Uint8ClampedArray(w*h*4),depth=new Float32Array(w*h)
+ depth.fill(Infinity)
+ let left=Infinity,bottom=Infinity,right=-Infinity,top=-Infinity
+ for(let a=0;a<v.length;a+=7){
+  left=min(left,v[a]);right=max(right,v[a]);bottom=min(bottom,v[a+1]);top=max(top,v[a+1])
+ }
+ const f=.925*min(w/(right-left),h/(top-bottom)),ox=(w-f*(right+left))/2,oy=(h+f*(top+bottom))/2
+ for(let a=0;a<v.length;a+=21){
+  const b=a+7,c=a+14,x0=ox+v[a]*f,y0=oy-v[a+1]*f
+  const ax=v[b]-v[a],ay=v[b+1]-v[a+1],az=v[b+2]-v[a+2]
+  const bx=v[c]-v[a],by=v[c+1]-v[a+1],bz=v[c+2]-v[a+2]
+  const dx=ax*f,dy=-ay*f,ex=bx*f,ey=-by*f,det=dx*ey-dy*ex
+  if(abs(det)<.001)continue
+  const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx
+  const inv=(nz>0?-1:1)/hypot(nx,ny,nz)
+  const lit=max(0,(-.53*nx+.72*ny-.45*nz)*inv)
+  const rim=max(0,(.74*nx+.65*ny-.17*nz)*inv)
+  const sheen=max(0,(-.38*nx+.49*ny-.785*nz)*inv)
+  const smooth=v[a+6]>=20,emit=v[a+6]===10
+  const gain=emit?1:.68+.42*lit+.19*rim
+  const shine=emit?6:68*sheen**16+34*rim**4+7
+  const tint=j=>(smooth?floor(v[a+j]):v[a+j]*255)*gain
+  const r=tint(3)+shine,g=tint(4)+shine*1.08,blue=tint(5)+shine*1.29
+  const xMin=max(0,Math.ceil(x0+min(0,dx,ex))),xMax=min(w-1,floor(x0+max(0,dx,ex)))
+  const yMin=max(0,Math.ceil(y0+min(0,dy,ey))),yMax=min(h-1,floor(y0+max(0,dy,ey)))
+  for(let y=yMin;y<=yMax;y++)for(let x=xMin;x<=xMax;x++){
+   const u=((x-x0)*ey-(y-y0)*ex)/det,t=((y-y0)*dx-(x-x0)*dy)/det
+   if(u<0||t<0||u+t>1)continue
+   const at=x+y*w,z=v[a+2]+u*az+t*bz
+   if(z>=depth[at]-1e-6)continue
+   depth[at]=z
+   const j=4*at
+   data[j]=r;data[j+1]=g;data[j+2]=blue;data[j+3]=255
+  }
+ }
+ return data
+}
+function portrait(key){
+ if(portraits.has(key))return portraits.get(key)
+ const image=document.createElement('canvas'),w=image.width=key==='s3'?224:448,h=image.height=248
+ image.setAttribute('aria-hidden','true')
+ const ctx=image.getContext('2d')
+ ctx.putImageData(new ImageData(portraitPixels(key,w,h),w,h),0,0)
+ portraits.set(key,image)
+ return image
+}
+function fillPortrait(node){
+ const key=node.dataset.model
+ if(node.firstChild)return
+ const image=portrait(key)
+ if(!node.compact){node.append(image);return}
+ // The belt and the grid can display the same weapon at once.
+ const mini=document.createElement('canvas')
+ mini.width=144;mini.height=80
+ mini.getContext('2d').drawImage(image,0,0,144,80)
+ node.append(mini)
+}
+const portraitWatch=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
+ for(const e of entries)if(e.isIntersecting&&e.target.isConnected){
+  portraitWatch.unobserve(e.target)
+  fillPortrait(e.target)
+ }
+},{rootMargin:'90px'})
+const showcase=key=>'<div class="showcase" data-model="'+key+'" aria-hidden="true"></div>'
 function drawSpecials(catalog,card){
  const div=$('specialGroups')
  const series=['Campaign','Open World','Kurenai Keep']
@@ -5011,7 +5246,7 @@ function drawSpecials(catalog,card){
   div.append(btn)
  }
  $('statline').textContent=specialStored?'Use in either mode. Press 9 to cycle unlocked specials. Left click to attack.':'Storage unavailable. New unlocks only last this session.'
- specials.forEach(([name,hue,desc,delay,challenge,key,goal,hint,icon],i)=>{
+ specials.forEach(([name,hue,desc,delay,challenge,key,goal],i)=>{
   if(category(i)!==specialGroup)return
   const have=earnedSpecial(i),on=armed&&selectedSteel===i+4
   const value=min(goal,floor(specialProgress(key)))
@@ -5019,7 +5254,7 @@ function drawSpecials(catalog,card){
   const state=on?'EQUIPPED':have?'EQUIP ›':'LOCKED'
   const detail=key==='roads'&&!have?'<small>'+record.roads.map((m,j)=>maps[j].name+' '+floor(m)+' m').join(' · ')+'</small>':''
   card(catalog,'#'+hue.toString(16),on,
-   '<i>'+state+'<strong>'+delay+' s</strong></i><svg viewBox="0 0 80 46" aria-hidden="true"><path d="'+icon+'"/></svg><b>'+name+'</b><span>'+desc+'</span><small>'+challenge+'</small>'+detail+
+   '<i>'+state+'<strong>'+delay+' s</strong></i>'+showcase('s'+(4+i))+'<b>'+name+'</b><span>'+desc+'</span><small>'+challenge+'</small>'+detail+
    '<div class="specialTrack"><div style="width:'+100*value/goal+'%"></div></div><strong>'+(have?'✓ UNLOCKED':meter)+'</strong>',()=>{
     if(player.cut||player.airHammer){$('statline').textContent='Finish your attack before switching.';return}
     equipSteel(i+4);drawKit()
@@ -5034,44 +5269,49 @@ function drawKit(){
  for(let [j,id] of ['arsenal','items','skillsTab','steelTab','specialTab'].entries())$(id).classList.toggle('selected',tab===j)
  let belt=$('belt'),catalog=$('catalog'),scroll=catalog.scrollTop
  belt.innerHTML=catalog.innerHTML=''
- catalog.classList.toggle('large',tab!==0)
  catalog.classList.toggle('specials',tab===4)
  $('specialGroups').hidden=tab!==4
+ portraitWatch?.disconnect()
  const card=(parent,accent,on,content,action,locked=false)=>{
   let b=document.createElement('button')
   b.className='gear'+(on?' active':'');b.style.setProperty('--a',accent)
   b.innerHTML=content;b.disabled=locked;b.onclick=action;parent.append(b)
+  const slot=b.querySelector?.('.showcase')
+  if(slot){
+   slot.compact=parent===belt
+   if(portraits.has(slot.dataset.model)||!portraitWatch)fillPortrait(slot)
+   else portraitWatch.observe(slot)
+  }
  }
  if(tab===4)drawSpecials(catalog,card)
  else if(tab===3){
   $('statline').textContent='Press '+(maceReady()?'5–7':'5 or 6')+' in combat. F switches between melee and your last gun.'
-  const art=['M17 32Q46 28 72 6Q63 23 21 37ZM17 27l6 14M8 41l11-6','M6 41 55 17M14 39l-3-6M49 17l16-10 10-2-8 9-14 8Z','M15 40 47 20M19 32l5 8M38 18l9-13 17 4 5 14-12 11Z M47 5l10 29M38 18l31 5']
   steelKit.slice(0,3).forEach(([name,color,desc],i)=>card(catalog,'#'+color.toString(16),armed&&selectedSteel===i,
-   '<i>'+(i+5)+(i===2&&!maceReady()?'　LOCKED':armed&&selectedSteel===i?'　EQUIPPED':'　MELEE')+'</i><svg viewBox="0 0 80 46"><path d="'+art[i]+'"/></svg><b>'+name+'</b><span>'+(i===2&&!maceReady()?'Unlocks at rank 30.':desc)+'</span>',()=>{
+   '<i>'+(i+5)+(i===2&&!maceReady()?'　LOCKED':armed&&selectedSteel===i?'　EQUIPPED':'　MELEE')+'</i>'+showcase('s'+i)+'<b>'+name+'</b><span>'+(i===2&&!maceReady()?'Unlocks at rank 30.':desc)+'</span>',()=>{
     if(player.airHammer||player.cut){$('statline').textContent='Finish your current attack before switching.';return}
     equipSteel(i);drawKit()
    },i===2&&!maceReady()))
  }else if(tab===2){
   $('statline').textContent=skillPoints?skillPoints+' skill point(s) available. Pick a skill to upgrade it for this run.':'Each rank grants +6 max HP and +4% damage. XP costs rise by 20 per rank. Earn a skill point per level. Upgrades stack.'
-  skills.forEach(([name,desc,symbol],i)=>{
+  skills.forEach(([name,desc],i)=>{
    const capped=i===6&&upgrades[i]>=cutRankCap
    const detail=i===6?'Katana cooldown · '+katanaDelay().toFixed(2)+'s'+(capped?'':' → '+(katanaDelay()-.10).toFixed(2)+'s'):desc
-   card(catalog,i===6?'#6af8f3':'#c1fa57',!!upgrades[i],'<em>'+symbol+'</em><i>RANK '+upgrades[i]+(i===6?' / '+cutRankCap:'')+(capped?' · MAX':'')+'</i><b>'+name+'</b><span>'+detail+'</span>',()=>spend(i),capped)
+   card(catalog,i===6?'#6af8f3':'#c1fa57',!!upgrades[i],'<i>RANK '+upgrades[i]+(i===6?' / '+cutRankCap:'')+(capped?' · MAX':'')+'</i>'+showcase('p'+i)+'<b>'+name+'</b><span>'+detail+'</span>',()=>spend(i),capped)
   })
  }else{
   let selected=tab?invSlot:slot,list=tab?bag:weaponSlots
-  list.forEach((id,j)=>card(belt,'#89daff',j===selected,'<i>'+(tab?itemKeys[j]:'SLOT '+(j+1))+'</i><b>'+(tab?items[id][0]:guns[id].name)+'</b>',()=>{
+  list.forEach((id,j)=>card(belt,'#89daff',j===selected,showcase((tab?'i':'g')+id)+'<i>'+(tab?itemKeys[j]:'SLOT '+(j+1))+'</i><b>'+(tab?items[id][0]:guns[id].name)+'</b>',()=>{
    if(tab)invSlot=j;else choose(j)
    drawKit()
   }))
   $('statline').textContent=tab?'Choose an item for '+itemKeys[selected]+'. Charges refill each level.':'Editing slot '+(selected+1)+' · '+(level()<sniperRank?'Snipers unlock at rank 7.':'Select a weapon below.')
   if(!tab)guns.forEach((g,i)=>{
    let assigned=list.indexOf(i),locked=gunLocked(i)
-   card(catalog,'#'+g.color.toString(16),assigned!==-1,'<i>'+(locked?'LOCKED · RANK 7':lines[g.family][0].toUpperCase()+(assigned>=0?'　/　'+(assigned+1):''))+'</i>'+silhouette(i%4)+'<b>'+g.name+'</b><span>'+(i%4===3?'Sniper':g.label)+'<br>'+g.power+(g.n>1?'×'+g.n:'')+' DMG · '+g.size+' RDS<br>'+lines[g.family][1]+'</span>',()=>equip(slot,i),locked)
+   card(catalog,'#'+g.color.toString(16),assigned!==-1,'<i>'+(locked?'LOCKED · RANK 7':lines[g.family][0].toUpperCase()+(assigned>=0?'<strong>SLOT '+(assigned+1)+'</strong>':''))+'</i>'+showcase('g'+i)+'<b>'+g.name+'</b><div class="numbers">'+g.power+(g.n>1?'×'+g.n:'')+' DMG · '+g.size+' RDS</div><span>'+(i%4===3?'Sniper':g.label)+' · '+lines[g.family][1]+'</span>',()=>equip(slot,i),locked)
   })
-  else items.forEach(([name,desc,count,icon],i)=>{
+  else items.forEach(([name,desc,count],i)=>{
    let assigned=list.indexOf(i),n=mode==='pause'?charges[i]:count+upgrades[4]
-   card(catalog,'#9cddff',assigned>=0,'<em>'+icon+'</em><i>×'+n+(assigned>=0?'　/　'+itemKeys[assigned]:'')+'</i><b>'+name+'</b><span>'+desc+'</span>',()=>equip(invSlot,i))
+   card(catalog,'#'+itemTint[i].toString(16),assigned>=0,'<i>×'+n+(assigned>=0?'<strong>'+itemKeys[assigned]+'</strong>':'')+'</i>'+showcase('i'+i)+'<b>'+name+'</b><span>'+desc+'</span>',()=>equip(invSlot,i))
   })
  }
  catalog.scrollTop=scroll
