@@ -273,6 +273,23 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #handClaim:hover,#handClaim:focus-visible{background:#ffabb3}
 #handLine{position:absolute;bottom:0;left:0;height:3px;background:#ff5575;box-shadow:0 0 10px #ff002b}
 @media(max-width:580px){#relic svg{display:none}#relic{gap:7px;padding:12px 9px}}
+#nav #specialTab{color:#ffcf75}
+#nav #specialTab.selected{border-color:#ffc256}
+#specialGroups:not([hidden]){display:flex;gap:5px;margin-top:14px;flex-wrap:wrap}
+#specialGroups button{flex:1;padding:9px 3px;background:#071421;border:1px solid #3b5063;color:#b7cce0;font:700 11px Arial;border-radius:5px;white-space:nowrap}
+#specialGroups [aria-pressed=true]{background:#513525;color:#ffe0a3;border-color:#dd9a51}
+#kit #catalog.specials{max-height:clamp(250px,42vh,490px);grid-template-columns:repeat(3,minmax(0,1fr))}
+#kit #catalog.specials .gear{display:flex;flex-direction:column;align-items:stretch;background:linear-gradient(162deg,color-mix(in srgb,var(--a) 14%,#091827),#0b1526 68%);border-top-color:var(--a);padding:12px;min-height:200px;color:#f6f9ff}
+#catalog.specials .gear.active{box-shadow:inset 0 0 0 1px var(--a)}
+#kit .specials .gear svg{opacity:1;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--a) 55%,transparent));height:46px;margin:5px auto 9px}
+#kit .specials .gear i{display:flex;justify-content:space-between;gap:4px}
+#kit .specials .gear strong{color:var(--a);font:800 10px Arial}
+#kit .specials .gear small{font:600 11px/1.4 Arial;color:#f7e4c5;display:block;margin-top:7px}
+#kit .specials .gear span{flex:1}
+.specialTrack{background:#334759;border-radius:4px;height:4px;margin:9px 0 6px;overflow:hidden}
+.specialTrack div{height:100%;background:var(--a)}
+@media(max-width:950px){#kit #catalog.specials{grid-template-columns:repeat(2,minmax(0,1fr))}#kit #nav{gap:3px;flex-wrap:wrap}}
+@media(max-width:490px){#kit #nav button{min-width:27%}#kit #catalog.specials .gear{padding:9px}#specialGroups button{font-size:10px}}
 </style></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
@@ -337,7 +354,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 <button id="newRun" hidden>New run</button>
 <div id="resetConfirm" hidden>Restart at level 1? You keep your rank, XP and gun unlocks. Skills reset.<button id="confirmRun">Reset</button><button id="cancelRun">Cancel</button></div>
 <div id="desktopHint">Play on a computer with a keyboard and mouse.</div>
-<p id="guide">WASD move　·　Hold V to sprint　·　Space jump<br>Left click fire　·　Shift toggles aim　·　R reload<br>Drag or use arrows if mouse capture is off<br>1–4 guns　·　5 Katana　·　6 Spear　·　F toggle melee<br>7 Mace from rank 30　·　8 Bloody Hand<br>Q E X Z items　·　Tab gear　·　Esc pause</p>
+<p id="guide">WASD move　·　Hold V to sprint　·　Space jump<br>Left click fire　·　Shift toggles aim　·　R reload<br>Drag or use arrows if mouse capture is off<br>1–4 guns　·　5 Katana　·　6 Spear　·　F toggle melee<br>7 Mace from rank 30　·　8 Bloody Hand　·　9 Specials<br>Q E X Z items　·　Tab gear　·　Esc pause</p>
 <nav id="music" aria-label="Background music on YouTube">
 <strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-9v14M12 2v20m5-16v12m4-8v4"/></svg>YouTube music</strong>
 <a href="https://www.youtube.com/watch?v=oC10iYnJlt0" target="_blank" rel="noopener noreferrer" aria-label="Open Level 2 by Juhani Junkala on YouTube in a new tab">Level 2</a>
@@ -346,7 +363,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 </nav>
 </section>
 <section id="kit"><div id="profile"></div><div id="xp"><i id="xpFill"></i></div>
-<div id="nav"><button id="arsenal">ARSENAL　24</button><button id="items">ITEMS　16</button><button id="skillsTab">SKILLS</button><button id="steelTab">MELEE</button></div>
+<div id="nav"><button id="arsenal">ARSENAL　24</button><button id="items">ITEMS　16</button><button id="skillsTab">SKILLS</button><button id="steelTab">MELEE</button><button id="specialTab">SPECIALS</button></div>
 <div id="relic" hidden>
 <svg viewBox="0 0 84 84" aria-hidden="true">
 <g fill="none" stroke="#ff7b88"><circle cx="42" cy="42" r="38" stroke-dasharray="32 5 3 5"/><path d="M42 0 84 42 42 84 0 42Z" opacity=".5"/></g>
@@ -356,7 +373,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 <div><div id="handStatus"></div><b>Bloody Hand</b><span id="handInfo"></span></div>
 <a id="handClaim" href="?claim=bloody-hand" hidden>Claim ›</a><i id="handLine"></i>
 </div>
-<div id="belt"></div><div id="statline"></div><div id="catalog"></div>
+<div id="specialGroups" hidden role="group" aria-label="Weapon challenges"></div><div id="belt"></div><div id="statline"></div><div id="catalog"></div>
 </section></article></div>
 <script>
 'use strict'
@@ -1134,9 +1151,132 @@ function handEffects(t){
  }
 }
 
+// Model coordinates are relative to the right palm. Moving parts animate during recovery.
+function relicModel(i,t,kick){
+ const c=specials[i][1],dark=0x192034,gunmetal=0x455472,silver=0xc9d4e7,trim=i>=9?0xf4b14b:0x8796b5
+ const ring=(x,y,z,r,color,phase=0,n=10)=>{
+  const at=j=>[x+r*cos(phase+j*TAU/n),y+r*sin(phase+j*TAU/n),z]
+  for(let j=0;j<n;j++)rod(at(j),at(j+.88),.007,color,.006,5,1.93)
+ }
+ const pipe=(x,y,z,len,r,col,b=1)=>rod([x,y,z],[x,y,z+len],r,col,r,9,b)
+ if([0,2,4,6,8].includes(i)){
+  const len=[.76,0,.39,0,.45,0,.34,0,.62][i]
+  box(0,.01,.01,.067,.22,.088,dark)
+  box(0,.104,.14,.147,.133,.48,gunmetal)
+  box(0,.142,.17,.129,.078,.53,dark)
+  box(0,.109,-.11,.136,.114,.03,trim)
+  box(0,.1,-.128,.09,.031,.012,c,2)
+  for(let s of [-1,1]){
+   box(.076*s,.128,.13,.012,.024,.36,c,1.86)
+   for(let j=0;j<5;j++)box(.079*s,.084,.05+j*.043,.019,.047,.016,trim)
+  }
+  if(i===0){
+   for(let s of [-1,1]){
+    box(s*.059,.131,.27+len*.46,.054,.097,len,silver)
+    box(s*.031,.136,.27+len*.46,.009,.051,len,c,2)
+    box(s*.062,.14,.21+len-.13*kick,.069,.12,.1,dark)
+   }
+   ring(0,.246,.09,.056,c)
+   for(let s of [-1,1])box(.052*s,.21,.09,.017,.06,.03,trim)
+   gem(0,.132,.864,.039,.097,c,2)
+  }else if(i===2){
+   pipe(0,.13,.27,len,.077,dark)
+   for(let j=0;j<6;j++)group(0,.13,.36,0,0,j*PI/3+kick*.3,()=>{
+    rod([0,.068,0],[0,.155,.37],.047,0x96d8ff,.002,5)
+    rod([0,.082,.03],[0,.16,.32],.014,c,.003,5,2)
+   })
+   ring(0,.13,.68,.128,c,t)
+  }else if(i===4){
+   pipe(0,.12,.2,.46,.135,dark)
+   for(let j=0;j<5;j++)ring(0,.12,.27+.076*j,.139,j%2?trim:c,t*.45,12)
+   for(let j=0;j<6;j++)group(0,.12,.24,0,0,j*PI/3+kick,()=>pipe(0,.129,0,.43,.023,gunmetal))
+  }else if(i===6){
+   for(let s of [-1,1]){
+    pipe(s*.068,.13,.23,.4,.065,dark);pipe(s*.068,.13,.55,.09,.074,trim)
+    ring(s*.068,.13,.648,.059,c)
+    box(s*.119,.146,.32,.029,.025,.29,c,2)
+   }
+   box(0,.027,.361-kick*.12,.19,.069,.17,gunmetal)
+  }else{
+   pipe(0,.13,.33,len,.041,dark)
+   pipe(0,.13,.71,.24,.067,gunmetal)
+   for(let j=0;j<4;j++)ring(0,.13,.75+.05*j,.069,c)
+   for(let s of [-1,1])rod([.045*s,.169,.19],[.126*s,.273,.52],.045,dark,.002,5)
+   gem(0,.213,.12,.036,.108,c,2)
+  }
+  return
+ }
+ const high=i===11?.62:i===3?.59:.39
+ rod([0,-.19,0],[0,high,0],.027,dark,.03,9)
+ for(let j=-3;j<=4;j++)tube(0,j*.037,0,.032,.032,.012,j===3?c:trim,9,1.6)
+ tube(0,high-.086,0,.037,.064,.088,trim,9)
+ if(i===1){
+  for(let s of [-1,0,1]){
+   rod([0,high,0],[s*.115,high+.13,0],.039,gunmetal,.027,6)
+   rod([s*.115,high+.13,0],[s*.092,high+(s?.36:.45),0],.035,c,.001,5,1.9)
+  }
+  ring(0,high+.22,0,.154,c,t*1.3)
+ }else if(i===3){
+  const edge=(a,b)=>[-.59*a,high+.145+.06*sin(PI*a)-.37*a*a-b*(1-a),0]
+  for(let j=0;j<10;j++){
+   const a=j/10,b=(j+1)/10
+   face([edge(a,0),edge(b,0),edge(b,.134),edge(a,.134)],silver)
+   rod(edge(a,.134),edge(b,.134),.011,c,.009,5,2)
+   rod(edge(a,0),edge(b,0),.024,dark,.014,5)
+  }
+  box(0,high+.07,0,.128,.18,.107,gunmetal);gem(0,high+.09,-.063,.041,.1,c,2)
+ }else if(i===5){
+  gem(0,high+.155,0,.087,.242,c,2)
+  for(let j=0;j<6;j++)group(0,high+.15,0,t*1.7+j*PI/3,0,0,()=>{
+   gem(.155+kick*.076,0,0,.043,.139,silver)
+   gem(.168+kick*.076,0,0,.039,.078,c,2)
+  })
+  ring(0,high+.15,0,.2,c,-t,12)
+ }else if(i===7||i===9){
+  for(let s of [-1,1]){
+   const w=i===7?.061:.228,h=i===7?.77:.446
+   const tip=[s*w*.65,high+h,0],a=[s*w,high+.092,0],b=[0,high,-.066]
+   for(let d of [-1,1])face([[0,high,0],a,tip,[0,high+.21,d*.055]],d>0?gunmetal:silver)
+   rod(a,tip,.016,c,.006,5,2);rod(b,a,.025,trim,.028,6)
+   rod([0,high-.02,0],[s*.167,high-.093,0],.038,trim,.007,6)
+  }
+  gem(0,high+.15,-.067,.04,.19,c,2)
+ }else if(i===10){
+  tube(0,high,0,.198,.12,.26,trim,14)
+  tube(0,high-.02,0,.21,.204,.038,dark,14)
+  for(let j=0;j<4;j++)tube(0,high+j*.067,0,.2-j*.02,.2-j*.02,.014,c,14,2)
+  gem(0,high+.31,0,.048,.14,trim)
+ }else{
+  tube(0,high-.028,0,.187,.178,.31,0x641724,8)
+  for(let j=0;j<8;j++)group(0,high+.11,0,j*PI/4,0,0,()=>{
+   box(.18,0,0,.072,.28,.082,dark)
+   rod([.185,.088,0],[.257,.265,0],.046,trim,.002,5)
+   gem(.218,0,0,.028,.165,c,2)
+  })
+  for(const y of [high-.044,high+.244])tube(0,y,0,.21,.21,.049,trim,8)
+  gem(0,high+.344,0,.089,.255,c,2)
+  ring(0,high+.16,0,.274,c,t)
+ }
+}
+function specialView(i,p,t){
+ const recoil=p.pose==='special'&&p.swing?sin(PI*(1-p.swing/p.swingMax)):0
+ const gun=[0,2,4,6,8].includes(i),slash=[3,7,9].includes(i)
+ const x=(gun?.292:.267)+.013*cos(p.step)*p.stride-(slash?.47:.06)*recoil
+ const y=-.229-.18*p.drawLift+.009*sin(2*p.step)*p.stride+.005*sin(t*3)+.036*recoil
+ const z=.56+(gun?-.073:.19)*recoil
+ limb([.414,-.49,.08],[x,y,z],.106,.064,ink,10)
+ const lean=i===10?.36:i===11?.70:i===7?.69:.58
+ group(x,y,z,gun?-.135:-.14,gun?-.048-.14*recoil:lean+.48*recoil,gun?-.035:-.20+(slash?1.65:.23)*recoil,()=>{
+  relicModel(i,t,recoil)
+  oval(0,0,-.034,.072,.089,.057,0x243553,9)
+  for(let j=0;j<4;j++)limb([.054,(j-1.5)*.036,-.038],[-.045,(j-1.5)*.036,.047],.02,.017,0x44546b,7)
+  gem(.008,-.008,-.089,.019,.056,specials[i][1],2)
+ })
+}
+
 function hands(t){
  const p=player,k=p.kind%4,a=smooth(0,1,p.aim),g=guns[p.kind],kick=smooth(0,.2,1-p.kick)*smooth(0,.85,p.kick)
- if(armed){if(p.steel===3)handView(p,t);else steelView(p,t);return}
+ if(armed){if(p.steel>=4)specialView(p.steel-4,p,t);else if(p.steel===3)handView(p,t);else steelView(p,t);return}
  if(scoped(p))return
  const phase=1-p.load/g.load
  const r=smooth(0,.29,phase)*(1-smooth(.61,1,phase)),swap=smooth(0,.29,p.swap)
@@ -1194,7 +1334,8 @@ function trooper(p,t){
    }
    box(0,1.16,.203,.195,.247,.042,ink)
    box(0,1.24,.228,.15,.024,.017,c,1.84)
-   if(p.remote&&p.blade===3)gem(.19,1.32,.41,.08,.18,handHue,2)
+   if(p.remote&&p.blade>=4)group(.16,1.36,.45,0,.6,0,()=>relicModel(p.blade-4,t,0))
+   else if(p.remote&&p.blade===3)gem(.19,1.32,.41,.08,.18,handHue,2)
    else if(p.swing||p.airHammer||p.cut||p.vault)enemySteel(p)
    else group(.148,1.401,.463-p.kick*.042,0,-p.poseTilt+(p.load?.47:.7*sin(PI*p.swap/.29)),0,()=>receiver(k,p.kick,0,false,p.kind))
    if(p.elite||p.boss)for(let side of [-1,1]){
@@ -1398,14 +1539,14 @@ function steer(p,b,dt,speed){
  if(hypot(x-p.x,z-p.z)<d*.02){p.route=null;move(p,cos(angle)*d,-sin(angle)*d)}
 }
 function effect(p,c,r=1){fx.push({x:p.x,y:(p.y||0)+.86,z:p.z,c,r,t:.42})}
-function damage(p,n,from){
+function damage(p,n,from,method,special=-1){
  if(winner||p.dead||!hostile(p,from))return
  if(!OW&&realm.role!=='solo'){
   if(p===player&&shielded(player))return
-  if(p.remote)return netHit(p,n,from)
+  if(p.remote)return netHit(p,n,from,special)
   if(realm.role==='guest'&&p.team===1){
    if(from===player&&realm.live){
-    netSend({t:'guard',f:0,id:p.id,amount:min(5000,n),slow:p.slow,fire:p.fire,dot:p.dot})
+    netSend({t:'guard',f:0,id:p.id,amount:min(5000,n),method,special,slow:p.slow,fire:p.fire,dot:p.dot})
     hitTime=.13
    }
    return
@@ -1413,7 +1554,7 @@ function damage(p,n,from){
  }
  if(OW){
   if(p===player&&shielded(player))return
-  if(p.remote||p.boss&&realm.role==='guest')return netHit(p,n,from)
+  if(p.remote||p.boss&&realm.role==='guest')return netHit(p,n,from,special)
  }
  if(p.local){
   if(from!==player&&!from.remote&&(!localThreat(p)||p.target!==from.id))return
@@ -1432,10 +1573,10 @@ function damage(p,n,from){
   hitTime=.15;combo=time<comboEnd?combo+1:1;comboEnd=time+1.17
   if(n>=4)sound('hit')
  }
- loseHealth(p,n,from)
+ loseHealth(p,n,from,method)
 }
 // Self-drain shares defeat and respawn rules without generating an attacker or hit indicator.
-function loseHealth(p,n,from){
+function loseHealth(p,n,from,method){
  p.hp=max(0,p.hp-n)
  if(OW&&p.boss)realm.hp[p.n]=p.hp
  if(n>=4)effect(p,shirt(p),.37)
@@ -1457,6 +1598,8 @@ function loseHealth(p,n,from){
   if(takedowns===stage()[1])winner='clear'
   return
  }
+ recordFight(p.boss,method)
+ if(realm.role==='host')netSend({t:'bounty',boss:!!p.boss,method})
  let gained=p.boss?200:p.elite?75:50,prev=level()
  takedowns++;xp+=gained;player.kos++
  player.max=hpMax()
@@ -1578,6 +1721,238 @@ const steelKit=[
  ['Mace',0xffbd45,'Tap Space up to five times. Land to slam, or click in the air to dive.'],
  ['Bloody Hand',0xff5167,'Hold left click to lift. Release to throw. Civilians flee. Costs 1 HP per second.']
 ]
+// Special weapons keep their own browser-wide achievements across worlds and resets.
+// [name, accent, effect, cooldown, requirement, progress key, goal, quick hint, emblem]
+const specials=[
+ ['Sunpiercer',0xffcd52,'A rail bolt passes through up to five targets.',2.3,'Clear Campaign level 10','level',10,'PIERCE ×5 · 135 M','M5 31 60 11 77 11 62 20 9 38ZM22 28 19 17 39 21M18 35 14 42M46 11 67 4'],
+ ['Stormfork',0x68eaff,'Lightning jumps between six nearby targets.',4,'Defeat 20 Campaign Wardens','boss',20,'CHAIN ×6 · 56 M','M9 40 46 18 63 4 57 15 75 12 57 24 67 25 45 28 9 40M42 21 48 29'],
+ ['Glacier',0x9baaff,'Fire a freezing fan that stops a crowd for 3 s.',5,'Land 120 finishing headshots','head',120,'FREEZE CONE · 26 M','M9 34 40 23 32 10 54 18 62 5 65 20 75 27 47 33 43 40 30 33ZM20 26 7 19'],
+ ['Vesper',0xef93ff,'Sweep a scythe in a full circle and stagger foes.',1.8,'Get 100 melee eliminations','melee',100,'360° SWEEP · 9 M','M24 44 49 5M42 15Q22 8 5 28Q24 -5 65 10L76 20 53 14Z'],
+ ['Cinderfall',0xff8052,'Explosive shells ignite targets in an 8 m radius.',3.6,'Defeat 900 Campaign enemies','kills',900,'BURST + BURN · 85 M','M8 29 15 16 39 15 57 7 70 31 44 35 34 29 21 32 13 42 7 40 14 31ZM43 14 53 33M61 13 73 9'],
+ ['Astral Choir',0x99ffcf,'Six seeking beams split among visible targets.',5.5,'Clear Campaign level 25','level',25,'SEEK ×6 · 62 M','M40 5 54 22 40 40 26 22ZM40 12 45 22 40 32 35 22ZM12 7 22 22 12 37 5 22ZM68 7 75 22 68 37 58 22Z'],
+ ['Redline',0xff496e,'A scatter blast gives you 3 s of extra sprint speed.',2.6,'Drive 5 km at 72 km/h or faster','drive',5000,'SCATTER · 30 M','M7 26 31 19 65 10 76 18 69 25 40 29 14 35ZM29 25 19 41 12 41 17 31M42 24 73 17'],
+ ['Cloudbreaker',0x74f6ff,'Dash where you aim, carving a path through enemies.',2,'Land on 15 different roofs at least 25 m high','roofs',15,'AIR DASH · 18 M','M7 37 32 21 26 14 39 18 74 4 47 29 43 39 36 30 14 42ZM11 27 29 19M28 39 38 34'],
+ ['Nightglass',0xbf90ff,'A shadow bolt hides you from AI for 5 s.',7,'Sprint 500 m in each of the five districts','roads',2500,'VEIL · 95 M','M7 22 33 17 55 5 74 8 60 16 73 25 32 29 20 41 11 40 17 27ZM37 17 44 27M50 13 58 26'],
+ ['Oni Cleaver',0xff7159,'Cleave for triple damage against foes at 40% HP or less.',1.7,'Defeat 15 different Keep Wardens','keep',15,'FINISHER · 8 M','M10 41 40 18 29 8 53 9 76 22Q62 44 35 32L43 27 15 44ZM44 17 59 29'],
+ ['Temple Bell',0x91e88c,'Ring a shockwave that interrupts and stuns foes.',6,'Defeat 35 different Keep Wardens','keep',35,'STUN PULSE · 18 M','M16 34Q23 30 24 17Q40 -3 56 17Q57 30 64 34ZM13 38H67M40 6V1M34 39Q40 47 46 39M8 14 4 23 8 32M72 14 76 23 72 32'],
+ ['Warden’s Judgment',0xffc34f,'Call down a golden mace slam at your crosshair. Launch foes in a 12 m radius.',6.5,'Defeat all 50 Keep Wardens','keep',50,'SKY SLAM · 75 M','M9 40 40 20 32 10 46 5 53 12 61 4 75 23 65 25 65 35 51 40 44 27 14 44ZM41 10 58 34M51 8 65 29']
+]
+for(const [name,color,desc] of specials)steelKit.push([name,color,desc])
+const specialKey='riftfire.special.v1',record={level:0,boss:0,head:0,melee:0,kills:0,drive:0,roads:[0,0,0,0,0],roofs:[],keep:[]}
+const specialTimers=specials.map(()=>0),specialFX=[]
+let newSpecial='',specialUntil=0,specialDirty=false,specialStored=true,lastSpecial=-1
+let specialGroup=OW?1:0
+function mergeRecord(data){
+ if(!data||typeof data!=='object')return
+ for(const key of ['level','boss','head','melee','kills','drive'])if(Number.isFinite(data[key]))record[key]=max(record[key],data[key])
+ if(Array.isArray(data.roads))record.roads.forEach((v,i)=>{if(Number.isFinite(data.roads[i]))record.roads[i]=max(v,min(500,data.roads[i]))})
+ if(Array.isArray(data.roofs))for(const k of data.roofs.slice(0,15))if(typeof k==='string'&&/^-?\d+,-?\d+$/.test(k)&&!record.roofs.includes(k))record.roofs.push(k)
+ if(Array.isArray(data.keep))for(const n of data.keep.slice(0,50))if(Number.isInteger(n)&&n>=0&&n<50&&!record.keep.includes(n))record.keep.push(n)
+}
+function loadRecord(){
+ try{mergeRecord(JSON.parse(localStorage.getItem(specialKey)||'{}'))}catch{}
+}
+loadRecord()
+function storeRecord(){
+ if(!specialDirty)return
+ try{
+  loadRecord()
+  localStorage.setItem(specialKey,JSON.stringify(record));specialDirty=false;specialStored=true
+ }catch{specialStored=false}
+}
+const specialProgress=k=>k==='roads'?record.roads.reduce((a,b)=>a+b,0):Array.isArray(record[k])?record[k].length:record[k]
+const earnedSpecial=i=>!!specials[i]&&specialProgress(specials[i][5])>=specials[i][6]
+function markProgress(key,previous,saveNow=true){
+ const now=specialProgress(key)
+ if(now<=previous)return
+ specialDirty=true
+ for(const [name,,,,,metric,goal] of specials)if(metric===key&&previous<goal&&now>=goal){
+  saveNow=true
+  if(started&&mode==='play'){
+   newSpecial=name;specialUntil=time+6
+   specialGroup=key==='keep'?2:['drive','roofs','roads'].includes(key)?1:0
+   sound('score',0,.67)
+  }
+ }
+ if(saveNow)storeRecord()
+}
+function bestClear(n){
+ if(n<=record.level)return
+ const old=record.level;record.level=n;markProgress('level',old)
+}
+function recordFight(boss,method){
+ const before=record.kills++
+ markProgress('kills',before,false)
+ if(boss){const old=record.boss++;markProgress('boss',old,false)}
+ if(method==='head'||method==='melee'){const old=record[method]++;markProgress(method,old,false)}
+ storeRecord()
+}
+function keepCredit(n){
+ if(!Number.isInteger(n)||n<0||n>=50||record.keep.includes(n))return
+ record.keep.push(n);markProgress('keep',record.keep.length-1)
+}
+function travelCredit(p,oldX,oldZ,sprinting){
+ if(!OW||realm.floor||mode!=='play'||p.dead||p.vy!==0)return
+ if(sprinting){
+  const i=district(p.x,p.z)
+  if(record.roads[i]<500){
+   const old=specialProgress('roads')
+   record.roads[i]=min(500,record.roads[i]+hypot(p.x-oldX,p.z-oldZ))
+   markProgress('roads',old,false)
+  }
+ }
+ if(p.y>=25&&record.roofs.length<15)for(const o of nearby(p.x,p.z)){
+  if(!o.roof||o.h<25||abs(o.h-p.y)>.08||!inside(p.x,p.z,o,.4))continue
+  const id=round(o.x)+','+round(o.z)
+  if(!record.roofs.includes(id)){record.roofs.push(id);markProgress('roofs',record.roofs.length-1)}
+  break
+ }
+}
+addEventListener('storage',e=>{
+ if(e.key===specialKey){loadRecord();if(tab===4&&mode!=='play')drawKit()}
+})
+// Specials use the same line-of-sight checks and host damage path as ordinary weapons.
+function relicBurst(i,at,radius){
+ if(specialFX.length>=16)specialFX.shift()
+ specialFX.push({i,x:at.x,y:at.y,z:at.z,radius,life:.58})
+ effect(at,specials[i][1],radius*.6)
+}
+function specialStatus(p,i){
+ if(p.remote||p.dead)return
+ if(i===2||i===3||i===10||i===11){
+  const duration=i===2?3:i===3?.8:i===10?4:2
+  p.stun=max(p.stun,duration*(p.boss?.55:1))
+  if(i!==3){
+   p.swing=0;p.cut=p.vault=p.airHammer=null;p.jumps=0
+   if(i===11)p.vy=max(p.vy,13)
+  }
+ }else if(i===4){p.fire=3;p.dot=max(p.dot,64)}
+}
+function fireSpecial(i){
+ const p=player,s=specials[i]
+ if(!s||!earnedSpecial(i)||!armed||p.steel!==i+4||p.dead||p.stun||p.swing||p.cut||p.attack>0||specialTimers[i]>0||winner||mode!=='play'||ride)return
+ const c=s[1],src=originOf(p),dir=facing(p.yaw,pitch),reach=[135,56,26,9,85,62,30,18,95,8,18,75][i]
+ const shot=trace(src,dir,reach,p),end=shot.end
+ const start=add(add(src,scale(dir,.85)),[.21*cos(p.yaw),-.17,-.21*sin(p.yaw)])
+ const enemies=threats()
+ if(shot.target&&!enemies.includes(shot.target))enemies.push(shot.target)
+ const inView=(q,d,angle=-1)=>{
+  if(q.dead||range(q,p)>d)return false
+  const v=sub(torso(q),src)
+  return dot(v,dir)>=angle*hypot(...v)&&visible(p,q)
+ }
+ const line=(a,b,w=.05)=>shots.push({a,b,c,t:.098,r:w})
+ const hit=(q,n,melee=false)=>{
+  if(!q||q.dead||winner)return
+  specialStatus(q,i)
+  const scaleUp=1+.035*(level()-1)+.15*upgrades[1]
+  damage(q,round(n*scaleUp*(buffs.power?1.35:1)),p,melee?'melee':undefined,i)
+  effect(q,c,.76)
+ }
+ const focusAt={x:end[0],y:end[1]-.88,z:end[2]}
+ let burst=null,radius=0
+ specialTimers[i]=s[3]
+ if(realm.role==='guest')netSend(posePacket())
+ swing(p,'special',i===3||i===9?.54:.38)
+ realm.spawn=0
+ if(i===8)buffs.veil=max(5,buffs.veil||0)
+ if(!OW&&realm.role!=='guest')hearShot()
+ if(!OW||!realm.floor)witnessFire(p)
+ if(i===0){
+  const stop=trace(src,dir,reach,p,false)
+  const piercing=[]
+  for(const q of enemies){
+   if(q.dead)continue
+   const t=rayBox(src,dir,q.x,q.y+1,q.z,.53,1.05,.53,stop.len)
+   if(t<stop.len)piercing.push({q,t})
+  }
+  piercing.sort((a,b)=>a.t-b.t)
+  for(const a of piercing.slice(0,5))hit(a.q,540)
+  line(start,stop.end,.085)
+ }else if(i===1){
+  let last=shot.target||enemies.filter(q=>inView(q,reach,.965)).sort((a,b)=>range(a,p)-range(b,p))[0]
+  const visited=new Set()
+  if(!last)line(start,end)
+  for(let j=0;last&&j<6;j++){
+   const a=last;visited.add(a)
+   if(!j)line(start,torso(a))
+   const next=enemies.filter(q=>!visited.has(q)&&!q.dead&&range(q,a)<17&&visible(a,q)&&visible(p,q)).sort((x,y)=>range(x,a)-range(y,a))[0]
+   if(next)line(torso(a),torso(next),.083)
+   hit(a,410-j*32);last=next
+  }
+ }else if(i===2||i===6){
+  const iceFan=i===2
+  for(const q of enemies)if(inView(q,reach,iceFan?.85:.93))hit(q,iceFan?275:round(570-11*range(p,q)))
+  for(let j=-5;j<=5;j++){
+   const ray=facing(p.yaw+j*(iceFan?.11:.075),pitch+.044*sin(j*2))
+   line(start,trace(src,ray,reach,p,false).end,.029)
+  }
+  if(!iceFan)buffs.afterburn=max(3,buffs.afterburn||0)
+ }else if(i===3||i===9||i===10){
+  const cleave=i===9
+  for(const q of enemies)if(inView(q,reach,cleave?.24:-1)){
+   hit(q,cleave?(q.hp<=q.max*.4?1440:480):i===3?375:320,i!==10)
+  }
+  burst=p;radius=reach;impact=.12
+ }else if(i===4||i===11){
+  line(start,end)
+  const slam=i===11
+  burst=shot.target||focusAt;radius=slam?12:8
+  for(const q of enemies)if(!q.dead&&range(burst,q)<=radius&&visible(p,q)&&visible(burst,q)){
+   hit(q,slam?980:285)
+  }
+  impact=slam?.3:.14
+ }else if(i===5){
+  const targets=enemies.filter(q=>inView(q,reach,.48)).sort((a,b)=>range(p,a)-range(p,b)).slice(0,6)
+  for(let j=0;j<6;j++){
+   const q=targets[j%targets.length],a=add(start,[.54*cos(j*PI/3),.52*sin(j*PI/3),0])
+   line(a,q?torso(q):end,.052)
+   if(q)hit(q,176)
+  }
+ }else if(i===7){
+  p.cut={dir,hits:new Set(),left:.36,speed:50,reach:4.7,special:true}
+  p.vy=dir[1]*31+6;p.vx=p.vz=0
+  burst=p;radius=3.4
+ }else if(i===8){
+  line(start,end,.072);hit(shot.target,490)
+  burst=p;radius=2.6
+ }
+ if(burst)relicBurst(i,burst,radius)
+ if(realm.links.size)netSend({t:'fire',f:realm.floor,from:realm.id,end,special:i,burst:burst?[burst.x,burst.y,burst.z,radius]:null})
+ sound('zap',[3,0,1,2][i%4],.96)
+}
+function paintBursts(){
+ for(const f of specialFX){
+  const u=1-f.life/.58,r=max(.12,f.radius*(1-(1-u)**3)),color=specials[f.i][1]
+  const slam=f.i===11,ring=f.i===10
+  const y=f.y+(slam?.16:1.02),width=.085*(1-u)+.008
+  for(let j=0;j<24;j++){
+   const a=j*TAU/24,b=(j+.93)*TAU/24
+   rod([f.x+r*sin(a),y,f.z+r*cos(a)],[f.x+r*sin(b),y,f.z+r*cos(b)],width,color,width,4,2)
+   if(slam&&j%3===0){
+    const x=f.x+.52*r*sin(a),z=f.z+.52*r*cos(a)
+    rod([x,y,z],[x,y+15*(1-u),z],.19*(1-u),color,.02,6,2)
+   }
+   if(ring&&j%2===0)gem(f.x+r*sin(a),y+.85,f.z+r*cos(a),width,.62,color,1.9)
+  }
+  if(slam)rod([f.x,y,f.z],[f.x,y+18,f.z],.75*(1-u),0xffed9a,.1,8,2)
+ }
+}
+
+function restoreCooldowns(s){
+ if(!Array.isArray(s?.specialTimers))return
+ specials.forEach((item,i)=>{
+  const n=s.specialTimers[i]
+  if(Number.isFinite(n))specialTimers[i]=clamp(n,0,item[3])
+ })
+}
+function cycleSpecial(){
+ const ids=specials.map((s,i)=>i).filter(earnedSpecial)
+ if(!ids.length){say('No new specials yet · Tab → Specials',1.8);return}
+ let i=armed&&selectedSteel>=4?ids[(ids.indexOf(selectedSteel-4)+1)%ids.length]:earnedSpecial(lastSpecial)?lastSpecial:ids[0]
+ equipSteel(4+i)
+}
+
 // The relic lives outside the run so a reset cannot take it away.
 const handKey='riftfire.relic.bloody-hand.v1'
 const claimCode=typeof location!=='undefined'?new URLSearchParams(location.search).get('claim'):null
@@ -1592,7 +1967,7 @@ function readHand(){
 readHand()
 const alreadyClaimed=handRank===2
 // The public gift grants only the relic. Leave the active loadout and checkpoint alone.
-if(handGift){setHand(2);tab=3}
+if(handGift){setHand(2);tab=4}
 function setHand(rank){
  readHand()
  if(handRank>=rank)return
@@ -1600,7 +1975,7 @@ function setHand(rank){
  try{localStorage.setItem(handKey,rank===2?'claimed':'earned')}
  catch{handStored=false}
  if(rank===1){
-  tab=3
+  tab=4
   say('Bloody Hand earned  ·  Tab → Claim',7)
   sound('score')
   if(mode!=='play')drawKit()
@@ -1624,11 +1999,11 @@ function claimHand(){
  if(!handRank)return
  setHand(2)
  if(!player.airHammer&&!player.cut)equipSteel(3)
- tab=3;drawKit()
+ tab=4;drawKit()
 }
 function handPanel(){
  const owned=handRank===2,ready=handRank===1,on=armed&&selectedSteel===3
- $('relic').hidden=tab!==3&&!ready
+ $('relic').hidden=tab!==4&&tab!==3&&!ready
  $('handStatus').textContent=(handGift?(alreadyClaimed?'ALREADY UNLOCKED':'CLAIMED'):owned?'UNLOCKED':ready?'REWARD READY':'SPECIAL  /  LOCKED')+'　 ·　 8'
  $('handInfo').textContent=owned?steelKit[3][2]:ready?'Map cleared. Claim your reward to use it in both modes.':'Eliminate every civilian on one map.  '+civilCount+' / '+(civilTotal||crowdSize)
  if(handGift&&handStored)$('handInfo').textContent='Saved in this browser. Press 8 to equip. '+$('handInfo').textContent
@@ -1715,6 +2090,7 @@ function endGrip(throwing){
 }
 function cancelGrip(){endGrip(false)}
 function clearGrips(){
+ specialFX.length=0
  grips.clear();clutch=false;handCool=handCast=handFlex=player.gripUntil=0
 }
 function gripCommand(m,q){
@@ -1836,6 +2212,7 @@ const katanaDelay=()=>(.94-.10*min(cutRankCap,upgrades[6]))
 const maceReady=()=>OW||level()>=maceRank
 const gunLocked=id=>id%4===3&&level()<sniperRank
 function checkLoadout(){
+ if(selectedSteel>=4&&!earnedSpecial(selectedSteel-4)){selectedSteel=player.steel=0;armed=false}
  if(handRank!==2&&(selectedSteel===3||player.steel===3)){selectedSteel=player.steel=0;armed=false}
  // Early saves and restarts can have a sniper equipped in any slot.
  for(let i=0;i<weaponSlots.length;i++){
@@ -1848,7 +2225,11 @@ function checkLoadout(){
 function equipSteel(id){
  if(id===2&&!maceReady()){if(mode==='play')say('Mace unlocks at rank '+maceRank);return}
  if(id===3&&handRank!==2){say(handRank?'Tab · Claim the Bloody Hand':'Bloody Hand locked · '+civilCount+' / '+civilTotal+' civilians');return}
- if(player.airHammer||player.cut||id<0||id>3)return
+ if(player.airHammer||player.cut||!Number.isInteger(id)||id<0||id>=steelKit.length)return
+ if(id>=4){
+  if(!earnedSpecial(id-4))return
+  lastSpecial=id-4
+ }
  cancelGrip()
  cancelSpear()
  selectedSteel=id;player.steel=id;player.drawLift=1;armed=true;guard=held=false
@@ -1870,7 +2251,7 @@ function sweep(p,dir,reach,wide,base,hits){
   const v=sub([q.x,q.y+1.2,q.z],[p.x,p.y+1.2,p.z]),d=hypot(...v)
   if(d>reach||d>1.1&&dot(v,dir)<d*wide||!visible(p,q))continue
   hits.add(q)
-  damage(q,steelPower(p,base),p)
+  damage(q,steelPower(p,base),p,'melee')
   if(q!==player)q.stun=max(q.stun,q.boss?.12:.38)
  }
 }
@@ -1978,14 +2359,14 @@ function showSpearPath(){
 }
 function aerialCut(p,dt){
  const cut=p.cut,u=min(dt,cut.left),[x,y,z]=cut.dir
- const slice=()=>sweep(p,cut.dir,cut.reach,.28,p===player?152:66,cut.hits)
+ const slice=()=>sweep(p,cut.dir,cut.reach,.28,cut.special?365:p===player?152:66,cut.hits)
  slice()
  let stepSize=cut.speed*u
  if(p.vault)stepSize=min(stepSize,dist(p,p.vault)/max(.001,hypot(x,z)))
  if(p.vault?.roofId==null)move(p,x*stepSize,z*stepSize)
- if(p!==player&&range(p,player)<75){
+ if(cut.special||p!==player&&range(p,player)<75){
   const at=[p.x,p.y+.96,p.z]
-  if(cut.tail)shots.push({a:cut.tail,b:at,t:.098,c:steelKit[0][1],r:.065})
+  if(cut.tail)shots.push({a:cut.tail,b:at,t:.098,c:cut.special?specials[7][1]:steelKit[0][1],r:.065})
   cut.tail=at
  }
  slice()
@@ -2035,7 +2416,7 @@ function landHammer(p){
  sound('hit',0,1)
  for(const q of user?directTargets():party()){
   if(q.dead||range(p,q)>radius||!visible(p,q))continue
-  damage(q,power,p)
+  damage(q,power,p,'melee')
   if(q!==player&&!q.remote&&!q.dead){q.vy=max(q.vy,5);q.stun=max(q.stun,q.boss?.16:.62)}
  }
  if(user){impact=.28;hearShot();say('SLAM · '+drop.toFixed(1)+' m · ×'+multiplier.toFixed(1)+' · '+power+' DMG',1.4)}
@@ -2138,7 +2519,7 @@ function shoot(p){
     arc(player,turret,g.color);turret.life-=.8
    }
    else if(g.family===2)hit.target.slow=max(hit.target.slow,.55)
-   damage(hit.target,round(power*(hit.critical?(g.family===4?2.1:1.65):1)),p)
+   damage(hit.target,round(power*(hit.critical?(g.family===4?2.1:1.65):1)),p,hit.critical?'head':undefined)
    critical||=hit.critical
   }else if(hit.cover?.hp)breakProp(hit.cover,g.power)
   if(p.boss&&g.family===5&&!hit.target&&i===0&&hit.len<g.reach){
@@ -3020,6 +3401,8 @@ function step(dt){
  if(winner){finishRound();return}
  if(OW)worldUpdate(dt)
  else if(realm.role!=='solo'&&!squadStep(dt))return
+ for(let i=0;i<specialTimers.length;i++)specialTimers[i]=max(0,specialTimers[i]-dt)
+ for(let i=specialFX.length-1;i>=0;i--)if((specialFX[i].life-=dt)<=0)specialFX.splice(i,1)
  drainHand(dt)
  if(winner){finishRound();return}
  for(let key of Object.keys(buffs))buffs[key]=max(0,buffs[key]-dt)
@@ -3084,7 +3467,10 @@ function step(dt){
    let response=1-Math.exp(-dt*(v?17:23))
    p.vx+=((sin(p.yaw)*f+cos(p.yaw)*a)*v-p.vx)*response
    p.vz+=((cos(p.yaw)*f-sin(p.yaw)*a)*v-p.vz)*response
-   if(!p.cut)move(p,p.vx*dt,p.vz*dt);p.walk=min(1,hypot(p.vx,p.vz)/9)
+   const oldX=p.x,oldZ=p.z
+   if(!p.cut)move(p,p.vx*dt,p.vz*dt)
+   if(OW)travelCredit(p,oldX,oldZ,keys.KeyV&&n&&!guard&&!p.cut)
+   p.walk=min(1,hypot(p.vx,p.vz)/9)
    if(held&&!armed)shoot(p)
   }else if(OW)worldAI(p,dt);
   else if(!p.boss&&p.state==='patrol'&&!p.cut&&!p.airHammer&&!p.vault&&!p.vy&&party().every(q=>q.dead||dist(p,q)>110)){
@@ -3110,13 +3496,14 @@ function finishRound(){
  if(!OW&&realm.role==='host')syncCampaign()
  render(time)
  if(winner==='lost'){openMenu(true);return}
+ bestClear(wave+1)
  skillPoints++
  plannedMap=shuffleMaps?pickOtherMap(mapId):mapId
  // Freeze this frame and ignore fire, tab, focus and pointer-lock events until home.
  mode='celebrate';release();saveRun();document.body.classList.remove('playing')
  $('hud').hidden=true;$('veil').style.opacity=0
  $('winLabel').textContent=region.name.toUpperCase()+'   /   LEVEL '+(wave+1)
- $('winScore').textContent=takedowns+' defeated   ·   +'+(xp-bankXP)+' XP   ·   +1 skill point'
+ $('winScore').textContent=takedowns+' defeated   ·   +'+(xp-bankXP)+' XP   ·   +1 skill point'+(time<specialUntil?'   ·   Unlocked '+newSpecial:'')
  $('winPopup').hidden=false
  if(locked())(document.exitPointerLock||document.webkitExitPointerLock)?.call(document)
  setTimeout(()=>{
@@ -4267,7 +4654,7 @@ function drawResidents(t){
  }
 }
 function models(t){
- handEffects(t)
+ handEffects(t);paintBursts()
  if(!OW)for(const q of realm.mates.values())if(!q.dead)trooper(q,t)
  if(OW){
   if(!realm.floor)drawMotors()
@@ -4530,6 +4917,7 @@ function hud(){
  html('enemyBar',boss?'WARDEN　·　'+stance.toUpperCase()+'　'+Math.ceil(boss.hp)+'<div><i style="width:'+100*boss.hp/boss.max+'%"></i></div>':'')
  html('quick',bag.map((id,j)=>'<div class="'+(charges[id]?'':'out')+'"><b>'+itemKeys[j]+'　×'+charges[id]+'</b>'+items[id][0]+'</div>').join('')+'<div class="'+(armed?'drawn':'')+'"><b>F</b>'+steelKit[selectedSteel][0]+'</div>')
  let buffsOn=Object.keys(buffs).filter(b=>buffs[b]).map(b=>b.toUpperCase()+' '+Math.ceil(buffs[b])+'s')
+ if(time<specialUntil&&newSpecial)buffsOn.push('<span style="color:#ffda65">UNLOCKED · '+newSpecial+' · TAB</span>')
  if(handDrawn())buffsOn.push('<span style="color:#ff8194">BLOODY HAND · −1 HP/s</span>')
  if(p.rust>0)buffsOn.push('<span style="color:#ffab61">RUST · '+p.rust+' ticks</span>')
  if(p.slow>0&&p.pulseUntil>time)buffsOn.push('PULSE SLOW '+(p.pulseUntil-time).toFixed(1)+'s')
@@ -4562,7 +4950,15 @@ function hud(){
  $('careerFill').style.width=100*earned/needed+'%'
  $('crest').textContent='+';$('name').textContent='HEALTH'
  $('ammo').classList.toggle('steel',armed)
- if(armed){
+ if(armed&&p.steel>=4){
+  const i=p.steel-4,s=specials[i],wait=specialTimers[i]
+  $('weapon').textContent='9　 /　 '+s[0].toUpperCase()
+  $('rounds').textContent=wait?wait.toFixed(1)+' s':'READY'
+  $('capacity').textContent=''
+  $('ammo').style.setProperty('--gun','#'+s[1].toString(16))
+  $('ammoState').textContent=s[7]
+  $('fill').style.width=100*clamp(1-wait/s[3],0,1)+'%'
+ }else if(armed){
   const k=p.steel,wait=k===3?handCool:p.steelWait[k],h=p.airHammer
   $('weapon').textContent=(k+5)+'　 /　 '+steelKit[k][0].toUpperCase()
   $('rounds').textContent=k===3&&clutch?'HELD':spearGuide?round(spearGuide.range)+' m':h?'×'+(1+max(0,h.peak-altitude(p.x,p.z))*.36).toFixed(1):wait?wait.toFixed(1)+'s':k===2?'5':'READY'
@@ -4602,21 +4998,52 @@ function spend(i){
  player.max=hpMax()
  drawKit()
 }
+function drawSpecials(catalog,card){
+ const div=$('specialGroups')
+ const series=['Campaign','Open World','Kurenai Keep']
+ const category=i=>i<6?0:i<9?1:2
+ div.innerHTML=''
+ for(let j=0;j<3;j++){
+  const btn=document.createElement('button'),ids=specials.map((_,i)=>i).filter(i=>category(i)===j)
+  btn.textContent=series[j]+'　'+ids.filter(earnedSpecial).length+'/'+ids.length
+  btn.setAttribute('aria-pressed',String(j===specialGroup))
+  btn.onclick=()=>{specialGroup=j;catalog.scrollTop=0;drawKit()}
+  div.append(btn)
+ }
+ $('statline').textContent=specialStored?'Use in either mode. Press 9 to cycle unlocked specials. Left click to attack.':'Storage unavailable. New unlocks only last this session.'
+ specials.forEach(([name,hue,desc,delay,challenge,key,goal,hint,icon],i)=>{
+  if(category(i)!==specialGroup)return
+  const have=earnedSpecial(i),on=armed&&selectedSteel===i+4
+  const value=min(goal,floor(specialProgress(key)))
+  const meter=value+' / '+goal+(['drive','roads'].includes(key)?' m':'')
+  const state=on?'EQUIPPED':have?'EQUIP ›':'LOCKED'
+  const detail=key==='roads'&&!have?'<small>'+record.roads.map((m,j)=>maps[j].name+' '+floor(m)+' m').join(' · ')+'</small>':''
+  card(catalog,'#'+hue.toString(16),on,
+   '<i>'+state+'<strong>'+delay+' s</strong></i><svg viewBox="0 0 80 46" aria-hidden="true"><path d="'+icon+'"/></svg><b>'+name+'</b><span>'+desc+'</span><small>'+challenge+'</small>'+detail+
+   '<div class="specialTrack"><div style="width:'+100*value/goal+'%"></div></div><strong>'+(have?'✓ UNLOCKED':meter)+'</strong>',()=>{
+    if(player.cut||player.airHammer){$('statline').textContent='Finish your attack before switching.';return}
+    equipSteel(i+4);drawKit()
+   },!have)
+ })
+}
 function drawKit(){
  handPanel()
  $('profile').innerHTML='<strong>RANK '+level()+'</strong><b>'+(xp-rankFloor(level()))+' / '+rankCost(level())+' XP　 /　 '+hpMax()+' HP　 /　 +'+((level()-1)*4+20*upgrades[1])+'% DMG</b>'
  $('xpFill').style.width=100*(xp-rankFloor(level()))/rankCost(level())+'%'
  $('skillsTab').textContent='SKILLS'+(skillPoints?'　+'+skillPoints:'')
- for(let [j,id] of ['arsenal','items','skillsTab','steelTab'].entries())$(id).classList.toggle('selected',tab===j)
+ for(let [j,id] of ['arsenal','items','skillsTab','steelTab','specialTab'].entries())$(id).classList.toggle('selected',tab===j)
  let belt=$('belt'),catalog=$('catalog'),scroll=catalog.scrollTop
  belt.innerHTML=catalog.innerHTML=''
  catalog.classList.toggle('large',tab!==0)
+ catalog.classList.toggle('specials',tab===4)
+ $('specialGroups').hidden=tab!==4
  const card=(parent,accent,on,content,action,locked=false)=>{
   let b=document.createElement('button')
   b.className='gear'+(on?' active':'');b.style.setProperty('--a',accent)
   b.innerHTML=content;b.disabled=locked;b.onclick=action;parent.append(b)
  }
- if(tab===3){
+ if(tab===4)drawSpecials(catalog,card)
+ else if(tab===3){
   $('statline').textContent='Press '+(maceReady()?'5–7':'5 or 6')+' in combat. F switches between melee and your last gun.'
   const art=['M17 32Q46 28 72 6Q63 23 21 37ZM17 27l6 14M8 41l11-6','M6 41 55 17M14 39l-3-6M49 17l16-10 10-2-8 9-14 8Z','M15 40 47 20M19 32l5 8M38 18l9-13 17 4 5 14-12 11Z M47 5l10 29M38 18l31 5']
   steelKit.slice(0,3).forEach(([name,color,desc],i)=>card(catalog,'#'+color.toString(16),armed&&selectedSteel===i,
@@ -4746,7 +5173,7 @@ function start(){
  release();mode='locking';$('guide').innerHTML=guideHTML;$('menu').hidden=true;$('hud').hidden=false;free=true
  captureMouse()
 }
-for(let [i,id] of ['arsenal','items','skillsTab','steelTab'].entries())$(id).onclick=()=>{tab=i;$('catalog').scrollTop=0;drawKit()}
+for(let [i,id] of ['arsenal','items','skillsTab','steelTab','specialTab'].entries())$(id).onclick=()=>{tab=i;$('catalog').scrollTop=0;drawKit()}
 $('resume').onclick=start;$('help').onclick=()=>openMenu()
 for(let ev of ['pointerlockchange','webkitpointerlockchange'])document.addEventListener(ev,mouseState)
 for(let ev of ['pointerlockerror','webkitpointerlockerror'])document.addEventListener(ev,lockFailed)
@@ -4778,6 +5205,7 @@ addEventListener('keydown',e=>{
  if(k==='KeyR'&&!armed)reload()
  if(k==='KeyF'){if(armed)choose(slot);else equipSteel(selectedSteel)}
  if(/^Digit[5-8]$/.test(k))equipSteel(+k.slice(-1)-5)
+ if(k==='Digit9')cycleSpecial()
  if(itemKeys.includes(k.slice(3)))useItem(itemKeys.indexOf(k.slice(3)))
 })
 addEventListener('wheel',e=>{
@@ -4785,6 +5213,7 @@ addEventListener('wheel',e=>{
  const wheel=[0,1,2,3,4,5]
  if(maceReady())wheel.push(6)
  if(handRank===2)wheel.push(7)
+ specials.forEach((s,i)=>{if(earnedSpecial(i))wheel.push(8+i)})
  const i=wheel[(wheel.indexOf(armed?4+selectedSteel:slot)+(e.deltaY>0?1:-1)+wheel.length)%wheel.length]
  if(i<4)choose(i);else equipSteel(i-4)
 })
@@ -4797,6 +5226,7 @@ canvas.onmousedown=e=>{
  if(e.button!==0)return
  if(armed){
   if(selectedSteel===3)return pressGrip()
+  if(selectedSteel>=4)return fireSpecial(selectedSteel-4)
   if(selectedSteel===1){
    if(spearPressed<0&&!player.steelWait[1]&&!player.swing)spearPressed=performance.now()
   }else strike(player)
@@ -4832,7 +5262,7 @@ function snapshot(){
   version:2,rankCurve:1,cutDelay:enemyCutDelay,wave,mapId,firstMap,plannedMap,shuffleMaps,winner,
   spawned,takedowns,seed,time,battleAge,pitch,combo,comboEnd,
   xp,bankXP,skillPoints,upgrades,slot,invSlot,weaponSlots,bag,charges,buffs,
-  itemWait,turret,armed,selectedSteel,drops,
+  itemWait,turret,armed,selectedSteel,drops,specialTimers,
   coverHP:props.map(o=>o.hp),
   fighters:actors.map(p=>{
    // DOM nodes and pathfinding history are not part of the simulation.
@@ -4849,6 +5279,7 @@ function staleSave(){
  saveNote('Another tab changed this run. Reload to use its save.',true)
 }
 function saveRun(){
+ storeRecord()
  if(OW){saveAt=performance.now()+4000;worldSave();return}
  if(realm.role==='guest'||player.dead&&!winner||!started||loadingRun||staleRun||mode==='locking'||(mode==='play'&&winner))return
  saveAt=performance.now()+5000
@@ -4883,7 +5314,7 @@ function validRun(s){
     ![s.wave,s.spawned,s.takedowns,s.xp,s.bankXP,s.skillPoints,s.seed].every(nat)||
     ![s.pitch,s.time,s.battleAge,s.itemWait].every(Number.isFinite)||
     ![s.mapId,s.plannedMap,s.firstMap].every(i=>index(i,maps.length))||
-    !index(s.slot,4)||!index(s.invSlot,4)||!index(s.selectedSteel,4)||
+    !index(s.slot,4)||!index(s.invSlot,4)||!index(s.selectedSteel,steelKit.length)||
     !list(s.weaponSlots,4,i=>index(i,guns.length))||!list(s.bag,4,i=>index(i,items.length))||
     !list(s.upgrades,skills.length)||!list(s.charges,items.length)||
     !s.buffs||!Object.values(s.buffs).every(Number.isFinite)||
@@ -4893,7 +5324,7 @@ function validRun(s){
  // Older runs stored the player and five reusable enemy slots.
  if(!Array.isArray(s.fighters)||![6,25,actors.length].includes(s.fighters.length))return false
  if(!list(s.fighters,s.fighters.length,(p,i)=>
-    point(p)&&p.id===i&&p.team===actors[i].team&&index(p.kind,guns.length)&&index(p.steel,i?3:4)&&
+    point(p)&&p.id===i&&p.team===actors[i].team&&index(p.kind,guns.length)&&index(p.steel,i?3:steelKit.length)&&
     [p.hp,p.y,p.vy,p.yaw].every(Number.isFinite)&&list(p.ammo,guns.length)&&list(p.steelWait,3,Number.isFinite)&&
     (!p.cut||vec(p.cut.dir)&&Array.isArray(p.cut.hits)&&p.cut.hits.every(id=>index(id,actors.length+(s.residents?.length||0))))&&
     (!i||p.dead||list(p.kit,2,k=>index(k,items.length))&&index(p.next,22)&&
@@ -4995,6 +5426,7 @@ function loadRun(){
  ;({wave,firstMap,plannedMap,shuffleMaps,winner,spawned,takedowns,
     seed,time,battleAge,pitch,combo,comboEnd,xp,bankXP,skillPoints,upgrades,slot,invSlot,
     weaponSlots,bag,charges,buffs,itemWait,turret,armed,selectedSteel,drops}=s)
+ restoreCooldowns(s)
  currentStage=difficulty(wave)
  if(s.residents){
   residents.splice(0,residents.length,...s.residents)
@@ -5028,7 +5460,7 @@ function loadRun(){
   const live=active()
   for(let p of live)if(roofOnly(p)&&!roofs[p.roofId])placeOnRoof(p,live)
  }
- started=true;mode=winner?'end':'pause';tab=handGift?3:winner==='clear'?2:0
+ started=true;mode=winner?'end':'pause';tab=handGift?4:winner==='clear'?2:0
  $('mapPicker').value=String(firstMap)
  saveNote('Run restored from this browser')
  drawMenu();render(time)
@@ -5192,6 +5624,9 @@ function driving(dt){
    if(abs(v)>6){sound('hit');impact=.14}
    x=c.x;z=c.z;c.speed=0
   }
+ }
+ if(v>=20&&record.drive<5000&&mode==='play'){
+  const old=record.drive;record.drive=min(5000,old+hypot(x-c.x,z-c.z));markProgress('drive',old,false)
  }
  c.x=player.x=x;c.z=player.z=z;c.yaw=a;c.wheel+=c.speed*dt/.35
  player.y=altitude(x,z);player.yaw+=atan2(sin(a-player.yaw),cos(a-player.yaw))*(1-Math.exp(-dt*10))
@@ -5488,7 +5923,7 @@ function enterZone(f,at){
 function worldAI(p,dt){
  if(p.airHammer){guideLeap(p,dt);return}
  if(p.stun)return
- const targets=[player,...realm.mates.values()].filter(q=>!q.dead&&!shielded(q)&&range(p,q)<32&&visible(p,q)).sort((a,b)=>dist(p,a)-dist(p,b))
+ const targets=[player,...realm.mates.values()].filter(q=>!q.dead&&!(q===player?buffs.veil:q.veil)&&!shielded(q)&&range(p,q)<32&&visible(p,q)).sort((a,b)=>dist(p,a)-dist(p,b))
  const q=targets[0]
  if(!q){
   p.state='patrol'
@@ -5529,14 +5964,17 @@ function defeatWorld(p,from){
   return
  }
  realm.hp[p.n]=0
+ keepCredit(p.n)
+ if(realm.role==='host')netSend({t:'keepCredit',n:p.n,seq:realm.seq,f:realm.floor})
  const count=realm.hp.filter(n=>!n).length
  say(count===50?'KEEP CONQUERED · 50 / 50':active().length?'WARDEN '+(p.n+1)+' DOWN':'Floor clear · Take the gold lift',3)
  sound('score');worldSave()
 }
 function worldSave(){
+ storeRecord()
  if(!OW||realm.role==='guest'||!started)return
  try{
-  localStorage.setItem(worldKey,JSON.stringify({hp:realm.hp,clock:realm.clock,floor:realm.floor,gun:weaponSlots,bag,spot:[player.x,player.z]}))
+  localStorage.setItem(worldKey,JSON.stringify({specialTimers,hp:realm.hp,clock:realm.clock,floor:realm.floor,gun:weaponSlots,bag,spot:[player.x,player.z]}))
   saveNote('World checkpoint saved on this device')
  }catch{saveNote('World storage unavailable',true)}
 }
@@ -5554,6 +5992,7 @@ function openFrontier(){
  populateStreets()
  let f=0,at
  if(saved&&Array.isArray(saved.hp)&&saved.hp.length===wardenTotal&&saved.hp.every((h,i)=>Number.isFinite(h)&&h>=0&&h<=wardMax(i))){
+  restoreCooldowns(saved)
   realm.hp=saved.hp
   if(Number.isFinite(saved.clock))realm.clock=saved.clock%24
   if(Number.isInteger(saved.floor)&&saved.floor>=0&&saved.floor<=keepFloors)f=saved.floor
@@ -5768,7 +6207,8 @@ function squadAction(m,q){
   // Guest projectiles, area attacks, burn and deployables all go through host damage.
   if(netOK(m.slow,0,9))p.slow=max(p.slow,m.slow)
   if(netOK(m.fire,0,3)&&netOK(m.dot,0,400)){p.fire=max(p.fire,m.fire);p.dot=max(p.dot,m.dot)}
-  damage(p,m.amount,q)
+  if(Number.isInteger(m.special)&&specials[m.special]&&q.blade===m.special+4)specialStatus(p,m.special)
+  damage(p,m.amount,q,m.method)
   if(!p.dead&&p.state!=='alert')investigate(p,{x:q.x,y:q.y,z:q.z},5)
  }else if(m.t==='cover'&&Number.isInteger(m.id)&&props[m.id]&&netOK(m.amount,0,5000))breakProp(props[m.id],m.amount)
  else if(m.t==='skill'){
@@ -5804,7 +6244,7 @@ function readPose(m,seat){
   if(c&&c.owner===seat){c.x=m.x;c.z=m.z;c.yaw=m.yaw;c.speed=m.v;c.moved=true}
  }
  q.goal={x:m.x,y:m.y,z:m.z};q.yaw=m.yaw;q.kind=m.gun;q.hp=m.hp;q.max=m.max
- q.joined=OW||!!m.joined;q.veil=!!m.veil;q.dead=+(!q.hp||!q.joined);q.shield=!!m.shield;q.blade=[0,1,2,3].includes(m.blade)?m.blade:-1
+ q.joined=OW||!!m.joined;q.veil=!!m.veil;q.dead=+(!q.hp||!q.joined);q.shield=!!m.shield;q.blade=Number.isInteger(m.blade)&&steelKit[m.blade]?m.blade:-1
  q.lookPitch=netOK(m.tilt,-1.25,1.25)?m.tilt:0
 }
 function netSend(m,except=-1){
@@ -5883,7 +6323,7 @@ function syncWorld(){
   actors:active().map(a=>[a.id,a.x,a.z,a.yaw,a.kind,a.kick,a.y,a.vy,a.tilt,a.swing,a.swingMax||1,
     a.airHammer?.x??0,a.airHammer?.z??0,a.airHammer?.age??-1,a.jumps]),seats:[0,...realm.links.keys()]})
 }
-function netHit(p,n,from){
+function netHit(p,n,from,special=-1){
  const fromSeat=from.remote?from.seat:from===player?realm.id:-1
  if(p.remote){
   if(p.shield||p.dead)return
@@ -5892,7 +6332,7 @@ function netHit(p,n,from){
   return
  }
  if(p.boss&&realm.role==='guest'){
-  netSend({t:'boss',id:p.id,amount:min(1200,n),f:realm.floor})
+  netSend({t:'boss',id:p.id,amount:min(1200,n),special,f:realm.floor})
   hitTime=.13
  }
 }
@@ -5905,12 +6345,17 @@ function receive(m,seat){
   realm.joined=false;netStatus('Connected · '+seatNames[m.seat]+(OW?' · PvP on':' · Campaign co-op'));drawMenu();return
  }
  if(!host&&!realm.ready)return
+ if(OW&&!host&&m.t==='keepCredit'){
+  if(started&&m.seq===realm.seq&&m.f===realm.floor&&m.f>0&&floor(m.n/5)===m.f-1)keepCredit(m.n)
+  return
+ }
  if(!host&&m.t==='handClear'&&m.seq===realm.seq&&m.total===residents.length&&m.total>0){
   civilCount=civilTotal=m.total;setHand(1);return
  }
  if(!OW){
   if(!host&&m.t==='round')return readCampaign(m)
   if(m.seq!==realm.seq||m.t==='world')return
+  if(!host&&m.t==='bounty'&&realm.joined&&realm.live){recordFight(m.boss===true,m.method);return}
   if(host&&['guard','skill','cover'].includes(m.t))return squadAction(m,realm.mates.get(seat))
   if(!host&&m.t==='trail'&&actors[m.id]?.team===1&&Array.isArray(m.end)&&m.end.length===3&&m.end.every(v=>netOK(v,-650,650))){
    const p=actors[m.id];shots.push({a:originOf(p),b:m.end,t:.11,c:p.boss?gold:guns[p.kind].color,r:.021});return
@@ -5976,7 +6421,10 @@ function receive(m,seat){
  }
  if(m.t==='boss'&&host&&q&&!q.dead&&Number.isInteger(m.id)&&netOK(m.id,1,5)&&netOK(m.amount,0,1200)){
   const p=actors[m.id]
-  if(!p.dead&&p.boss&&range(q,p)<150&&visible(q,p))damage(p,m.amount,q)
+  if(!p.dead&&p.boss&&range(q,p)<150&&visible(q,p)){
+   if(Number.isInteger(m.special)&&specials[m.special]&&q.blade===m.special+4)specialStatus(p,m.special)
+   damage(p,m.amount,q)
+  }
  }
  if(m.t==='hit'&&goodSeat(m.to)&&netOK(m.amount,0,600)){
   if(host){
@@ -5991,7 +6439,11 @@ function receive(m,seat){
   else if(host)netSend(m,seat)
  }
  if(m.t==='fire'&&q&&Array.isArray(m.end)&&m.end.length===3&&m.end.every(n=>netOK(n,-650,650))){
-  q.kick=1;shots.push({a:originOf(q),b:m.end,t:.098,r:.021,c:seatPaint[q.seat]})
+  const spec=Number.isInteger(m.special)&&specials[m.special]
+  if(spec&&Array.isArray(m.burst)&&m.burst.length===4&&m.burst.every(x=>netOK(x,-600,600))&&netOK(m.burst[3],0,18)){
+   const [x,y,z,r]=m.burst;relicBurst(m.special,{x,y,z},r)
+  }
+  q.kick=1;shots.push({a:originOf(q),b:m.end,t:.098,r:spec?.053:.021,c:spec?spec[1]:seatPaint[q.seat]})
   if(host&&!q.dead){
    if(!realm.floor)witnessFire(q)
    if(!OW){hearShot(q);const src=originOf(q),v=sub(m.end,src),len=hypot(...v);if(len>.01)reportShot(src,unit(v),{len,end:m.end},false,q)}
@@ -6081,7 +6533,7 @@ function frontierMenu(){
  $('mapControls').hidden=$('newRun').hidden=$('resetConfirm').hidden=true
  $('roomBox').hidden=false
  $('modeLink').href='./';$('modeLink').textContent='Return to campaign'
- $('guide').innerHTML='G drive / exit　·　M map　·　E gate / lift　·　Tab gear<br>WASD move　·　V sprint　·　Space jump<br>Click fire　·　Shift aim　·　R reload<br>1–4 guns　·　5–8 melee　·　F switch<br>Q E X Z items · E uses gates first'
+ $('guide').innerHTML='G drive / exit　·　M map　·　E gate / lift　·　Tab gear<br>WASD move　·　V sprint　·　Space jump<br>Click fire　·　Shift aim　·　R reload<br>1–4 guns　·　5–8 melee　·　9 Specials　·　F switch<br>Q E X Z items · E uses gates first'
  $('route').innerHTML='<div class="current"><b>'+(f?'Kurenai Keep · F'+f:region.name)+'<em>'+realm.hp.filter(v=>v<=0).length+' / 50 Wardens defeated</em></b><span>'+worldHour()+'<br>'+ (realm.code||'SOLO')+'</span></div>'
  $('saveNote').textContent=guest?'The host saves this world':'World checkpoint separate from campaign'
  $('resume').textContent=started?'RESUME WORLD':'ENTER WORLD'
@@ -6208,10 +6660,20 @@ plannedMap=firstMap
 $('mapPicker').value=String(firstMap)
 addEventListener('resize',()=>{resize();if(mode==='pause'||mode==='end')render(time)})
 resize();$('hud').hidden=true
+// Recover milestones from checkpoints created before the Specials tab existed.
+try{
+ const keepSave=JSON.parse(localStorage.getItem(worldKey)||'null')
+ if(Array.isArray(keepSave?.hp)&&keepSave.hp.length===wardenTotal&&keepSave.hp.every((h,i)=>Number.isFinite(h)&&h>=0&&h<=wardMax(i))){
+  for(let n=0;n<wardenTotal;n++)if(keepSave.hp[n]===0&&!record.keep.includes(n)){record.keep.push(n);specialDirty=true}
+  storeRecord()
+ }
+ const run=JSON.parse(localStorage.getItem(runKey)||'null')
+ if(run&&run.version===2&&Number.isSafeInteger(run.wave)&&run.wave>=0&&Array.isArray(run.fighters))bestClear(run.wave+(run.winner==='clear'?1:0))
+}catch{}
 setupRooms()
 if(OW)setupFrontier();else if(!loadRun()){roundReset();drawMenu()}
 if(handLink){
- tab=3
+ tab=4
  if(handRank===1)claimHand();else drawKit()
 }
 if(handLink||handGift)$('relic').scrollIntoView?.({block:'nearest'})
