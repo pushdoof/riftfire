@@ -465,8 +465,11 @@ function artPart(id,part=0){
  if(mesh.vertices)return mesh.vertices
  const {xyz,normal,color,count,scale}=mesh
  const v=mesh.vertices=new Float32Array(count*30)
+ // Plain parts of equipment use the same lacquer as painted weapon shells.
+ // Leave skin, clothing, tyres and illuminated markings in their own materials.
+ const equipment=id<63||id===123||id===124||(id>=99&&id<=119&&(id-99)%5===0)
  for(let f=0,i=0;f<count;f++){
-  const mat=color[3*count+f]
+  const mat=color[3*count+f]||(equipment?17:0)
   const nx=abs(normal[f]),ny=abs(normal[f+count]),nz=abs(normal[f+2*count])
   const u=nx>max(ny,nz)?2:0,b=ny>max(nx,nz)?2:1
   for(let j=0;j<3;j++){
@@ -580,6 +583,8 @@ async function loadArtZone(key,inside){
 
 const materialIds=new Map()
 function register(id,colors){for(let c of colors)materialIds.set(c,id)}
+const pickupShell=0x18233d
+register(17,[pickupShell])
 register(1,[0x9b9081,0x625f5f,0xe6c7a2,0xb09e98,0xbcaaa2,0xbca9a2,0x948b89,0xbb9891,0xc39a80,0x576589,0x7886a4,0xc39272])
 register(2,[0x513625,0x754531,0x624335,0xad592c,0xe79645,0xb0784a])
 register(3,[0x65ad69,0x91c54c,0x7bb64b,0x99cd5a,0x69af57])
@@ -4315,8 +4320,12 @@ vec3 surfaceLight(vec3 base,vec3 normal,vec3 V,vec2 uv,float visibility,float di
  float rough=clamp(m.b, .22,.94),metalness=m.a;
  if(road&&biome==4)rough*=.59;
  if(mat==4)rough=.18;
- if(mat==17){rough=.23;metalness=.32;N=normal;}
- if(mat==18){rough=.10;metalness=.68;N=normal;}
+ bool lacquer=mat==17||mat==18||mat==6||(mat==1&&localUV.z>.5);
+ if(lacquer){
+  rough=mat==18?.085:mat==6?.14:mat==1?.23:.115;
+  metalness=mat==6?.76:mat==18?.68:mat==1?.14:.29;
+  N=normal;
+ }
  vec4 gi=probe(wp+normal*2.45);
  vec3 H=normalize(V+sun);
  float nl=max(dot(N,sun),0.),nv=clamp(dot(N,V),.01,1.),nh=max(0.,dot(N,H));
@@ -4332,11 +4341,13 @@ vec3 surfaceLight(vec3 base,vec3 normal,vec3 V,vec2 uv,float visibility,float di
  float ao=.42+.58*gi.a;
  vec3 indirect=(vec3(.20,.217,.27)+skyLight*skyLight*.72)*ao+gi.rgb*.95;
  vec3 R=reflect(-V,N),spec=env(R,rough*5.);
- if(tracing!=0&&advancedEffects!=0&&metal&&mat==6&&dist<42.)spec=mix(spec,reflectionRay(wp+normal*.08,R,spec),.64*(1.-smoothstep(24.,42.,dist)));
- if(mat==17||mat==18||mat==6){
-  vec3 studio=reflectedCity(R,mat==18?.35:mat==17?.94:2.0);
-  spec=mix(spec,studio,mat==6?.38:.77);
-  direct+=studio*studio*(mat==18?.48:.056+.36*pow(1.-nv,3.));
+ if(lacquer){
+  // Reflect nearby facades over the environment, even on dark paint.
+  spec=reflectedCity(R,rough*3.);
+  if(tracing!=0&&advancedEffects!=0&&dist<42.)
+   spec=mix(spec,reflectionRay(wp+normal*.04,R,spec),.86*(1.-smoothstep(24.,42.,dist)));
+  float coat=(mat==18?.46:mat==1?.12:.24)+.5*pow(1.-nv,3.);
+  direct=direct*(1.-coat*.38)+spec*spec*coat;
  }
  vec3 fr=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
  vec3 ibl=spec*spec*fr*ao*(1.-.54*rough);
@@ -4380,27 +4391,33 @@ vec3 studioFinish(vec3 base,vec3 N,vec3 V){
  vec3 L=normalize(vec3(-.48,.79,-.43)),R=reflect(-V,N);
  vec3 wr=rt*R.x+up*R.y+fw*R.z;
  float metal=mat==6?.84:mat==18?.87:mat==17?.29:.05;
- float gloss=mat==6?.72:mat==18?.96:mat==17?.85:.18;
+ float gloss=mat==18?1.:mat==6?.985:mat==17?.97:mat==1?.76:.37;
  float facing=clamp(dot(N,V),0.,1.),edge=pow(1.-facing,3.);
  float key=max(0.,dot(N,L)),fill=max(0.,dot(N,normalize(vec3(.82,.36,.48))));
  vec3 ambient=mix(vec3(.21,.28,.38),vec3(.49,.52,.54),.5+.5*N.y);
  vec3 diffuse=base*base*(ambient+key*vec3(1.05,.97,.9)+fill*vec3(.32,.26,.22));
- float sharp=mix(6.,26.,gloss);
+ float sharp=mix(8.,38.,gloss);
  float strip=exp(-pow(abs(dot(R,normalize(vec3(.12,1.,.28))))*sharp*.39,2.))*smoothstep(-.36,.43,-R.x);
  float warm=pow(max(0.,dot(R,normalize(vec3(.67,.7,-.34)))),sharp*1.8);
  float top=pow(max(0.,dot(R,normalize(vec3(-.37,.69,-.64)))),sharp);
  float rim=pow(max(0.,dot(R,normalize(vec3(-.66,.36,.71)))),sharp*.79);
- vec3 sky=reflectedCity(wr,3.4-2.7*gloss);
+ vec3 sky=reflectedCity(wr,3.4-3.28*gloss);
  if(tracing!=0&&advancedEffects!=0&&hall==0.&&gloss>.5){
   vec3 surface=eye+rt*wp.x+up*wp.y+fw*wp.z;
-  sky=mix(sky,reflectionRay(surface+wr*.04,wr,sky),.46);
+  sky=mix(sky,reflectionRay(surface+wr*.04,wr,sky),.88);
  }
+ // The clear layer sits above the pigment. Reflected windows and sky
+ // stay visible even on black steel. The horizon moves as the player turns.
+ float horizon=1.-smoothstep(.008,.068,abs(wr.y-.045));
+ float clear=gloss*gloss*(.32+.39*edge);
+ sky=max(vec3(0.),(sky-.37)*1.32+.37);
  vec3 lamps=vec3(.72,.91,1.)*(.84*strip+1.34*top)+vec3(1.,.69,.43)*warm*1.94+vec3(.21,.81,1.)*rim*1.62;
  vec3 f=mix(vec3(.052),base*base,metal);
  f=mix(f,vec3(.86),edge);
- vec3 coat=(sky*sky*.75+lamps)*(.18+.82*gloss)*f;
+ vec3 coat=sky*sky*(clear+f*.72)+lamps*(f+.42*clear)*gloss;
+ coat+=vec3(.58,.81,1.)*horizon*clear*.59;
  vec3 glints=vec3(.83,.92,1.)*gloss*(.089*strip+.12*top+.165*warm+.22*rim+.064*edge);
- vec3 light=diffuse*(1.-metal*.43)+coat+glints;
+ vec3 light=diffuse*(1.-metal*.43)*(1.-clear*.77)+coat+glints;
  light+=vec3(.035,.152,.23)*edge*(.5+.5*R.x);
  if(hall>0.)light*=vec3(1.07,.91,.82);
  else if(worldDay>=0.)light*=mix(vec3(.69,.76,.99),vec3(1.),worldDay);
@@ -4443,7 +4460,7 @@ void main(){
   {
    vec3 T=normalize(cross(abs(N.y)<.92?vec3(0.,1.,0.):vec3(0.,0.,1.),N));
    vec3 B=cross(N,T);
-   float relief=brushed?.37:fabric?.36:mat==8?.09:.135;
+   float relief=brushed?.115:grip?.2:fabric?.36:mat==8?.09:.135;
    N=normalize(N+(T*(texel.r-.5)+B*(texel.g-.5))*relief*detail);
    col*=1.+detail*(brushed?.28:fabric?.39:.17)*(surface-(layer==2.?.35:fabric?.69:.68));
   }
@@ -4562,10 +4579,10 @@ void main(){
   col=mat==10?rgb:studioFinish(col,N,V);
  }
  vec3 viewNormal=hand?N:vec3(dot(N,rt),dot(N,up),dot(N,fw));
- float gloss=mat==4?.5:mat==18?.56:mat==6?.33:mat==17?.21:mat==13?.26:
-  mat==11?(biome==4?.45:.115):mat==16?.115:mat==5||mat==8||grip?.025:.061;
+ float gloss=mat==18?.98:mat==6?.91:mat==17?.84:grip?.52:hand?.31:
+  mat==4?.58:mat==13?.32:mat==11?(biome==4?.53:.14):mat==16?.115:mat==5||mat==8?.025:.061;
  float edgeWeight=pow(1.-clamp(dot(N,V),0.,1.),3.);
- float reflectance=min(.77,gloss*(.76+1.16*edgeWeight));
+ float reflectance=min(.96,gloss*(.82+1.16*edgeWeight));
  outSurface=vec4(octahedron(viewNormal),reflectance,mat==10||mat==14?0.:1.);
  col=(col-.42)*1.06+.42;
  col=mix(col,vec3(dot(col,vec3(.24,.67,.09))),.105);
@@ -4702,7 +4719,10 @@ void main(){
      break;
     }
    }
-   stride*=samples<15?1.48:1.27;t+=stride;
+   // A weapon starts centimetres from the camera. Keep its first taps
+   // close, then reach the street without increasing the sample budget.
+   stride*=rig&&j>=2?(samples<15?1.96:1.43):(samples<15?1.48:1.27);
+   t+=stride;
   }
  }
  // Contact occlusion, using the same directional key as the material shader.
@@ -4802,7 +4822,8 @@ void main(){
   keep*=1.-smoothstep(.00004,.0008,abs(z0-z1));
   if(z0<.999997&&n0.a>0.){
    vec3 diff=2.*(lit.rgb-vec3(128./255.));
-   c+=clamp(diff,vec3(-.145),vec3(.22))*lit.a*keep*.84;
+   float polished=smoothstep(.34,.67,n0.b);
+   c+=clamp(diff,vec3(-.145-.19*polished),vec3(.22+.23*polished))*lit.a*keep*.9;
   }
  }
  float lod=max(.0,log2(float(textureSize(source,0).y)/840.));
@@ -5458,7 +5479,7 @@ function models(t){
  }
  if(!OW||!realm.floor)drawResidents(t)
  for(let d of drops)if(canSeeBox(d.x,altitude(d.x,d.z)+1,d.z,1))group(d.x,altitude(d.x,d.z)+.62+.095*sin(t*3),d.z,t*1.9,0,0,()=>{
-  box(0,0,0,.52,.5,.52,ink)
+  box(0,0,0,.52,.5,.52,pickupShell)
   for(let s of [-1,1]){
    for(let i of [-1,0,1])box(.115*i,0,s*.273,.069,.32,.035,0xb1ff55,1.9)
    box(s*.273,0,0,.035,.12,.38,0xb1ff55,1.9)
@@ -5992,7 +6013,7 @@ function portraitPixels(key,w,h){
   const sheen=max(0,(-.38*nx+.49*ny-.785*nz)*inv)
   const smooth=v[a+6]>=20,emit=v[a+6]===10
   const gain=emit?1:.68+.42*lit+.19*rim
-  const shine=emit?6:68*sheen**16+34*rim**4+7
+  const shine=emit?6:117*sheen**22+55*rim**5+9
   const tint=j=>(smooth?floor(v[a+j]):v[a+j]*255)*gain
   const r=tint(3)+shine,g=tint(4)+shine*1.08,blue=tint(5)+shine*1.29
   const channel=i=>v[i]-floor(v[i])-.5
@@ -6001,7 +6022,7 @@ function portraitPixels(key,w,h){
   const ux=channel(c+3),uy=channel(c+4),uz=channel(c+5)
   const baseR=floor(v[a+3]),baseG=floor(v[a+4]),baseB=floor(v[a+5])
   const m=v[a+6]>=262144?(v[a+6]>>18)-1:v[a+6]-20
-  const finish=m===6||m===18?.92:m===17?.63:.29
+  const finish=m===6||m===18?1.18:m===17?1.05:.69
   const xMin=max(0,Math.ceil(x0+min(0,dx,ex))),xMax=min(w-1,floor(x0+max(0,dx,ex)))
   const yMin=max(0,Math.ceil(y0+min(0,dy,ey))),yMax=min(h-1,floor(y0+max(0,dy,ey)))
   for(let y=yMin;y<=yMax;y++)for(let x=xMin;x<=xMax;x++){
@@ -6020,14 +6041,21 @@ function portraitPixels(key,w,h){
     X*=il;Y*=il;Z*=il
     const l=max(0,-.48*X+.79*Y-.43*Z),facing=-Z
     const rim=(1-facing)**3
-    const rx=-2*Z*X,ry=-2*Z*Y,rz=1-2*Z*Z
+    // Finite camera distance lets highlights cross a flat receiver or blade.
+    const vx=(x-w*.5)*.98/w,vy=(h*.5-y)*.98/w
+    const invView=1/sqrt(1+vx*vx+vy*vy),nd=2*(X*vx+Y*vy+Z)
+    const rx=(vx-nd*X)*invView,ry=(vy-nd*Y)*invView,rz=(1-nd*Z)*invView
     const top=max(0,-.37*rx+.69*ry-.62*rz)**18
     const gold=max(0,.65*rx+.68*ry-.34*rz)**24
     const strip=max(0,1-4.4*abs(.12*rx+ry+.28*rz))**2*max(0,.4-rx)
     const back=max(0,-.65*rx+.36*ry+.66*rz)**12
     const grain=texturesOn?(((x*1297^y*3733^x*y*179)&255)/255-.5)*.041:0
-    const key=.61+.38*l+.11*Y+.075*max(0,X)+grain
-    const highlight=finish*(.71*strip+.89*top+.99*gold+.43*back)
+    const key=.51+.37*l+.11*Y+.075*max(0,X)+grain
+    // Clear coat reflects a cool horizon below the studio strip.
+    const horizon=max(0,1-abs(ry-.13+.16*rx)*11)**2
+    const sky=max(0,min(1,(ry+.01)*4))
+    const softbox=max(0,1-abs(rx-.49*ry-.32*rz+.28)*6)**2*max(0,-rz)
+    const highlight=finish*(.83*strip+top+gold+.58*back+.68*horizon+.16*sky+.84*softbox)
     const bounce=finish*(.22*strip+.32*top+.54*gold+.24*back)
     data[j]=baseR*(key+bounce)+12*rim+95*highlight+56*gold
     data[j+1]=baseG*(key+bounce)+30*rim+107*highlight+12*gold+33*back
