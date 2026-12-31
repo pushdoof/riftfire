@@ -428,6 +428,139 @@ function group(x,y,z,yaw,pitch,roll,fn){
  if(roll)[a,b]=rot(a,b,roll)
  axes=[a,b,c];fn();origin=old;axes=A
 }
+// Riftfire.blend exports. Each chunk holds quantized positions, Finish colors,
+// material IDs and (for movable parts) split normals in game coordinates.
+const artMeshes=new Map(),artPacks=new Map()
+function unpackArt(data){
+ const bytes=new Uint8Array(data),chunks=new Map()
+ if(String.fromCharCode(...bytes.subarray(0,4))!=='RFB1')throw Error('Unexpected art bundle')
+ for(let off=4;off<data.byteLength;){
+  const [key,part,count,scale]=new Uint32Array(data,off,4)
+  const fixed=scale===128
+  if(!count||count>350000||![128,8000,12000].includes(scale))throw Error('Invalid mesh dimensions')
+  const xyz=new Int16Array(data,off+16,count*9)
+  const color=new Uint8Array(data,off+16+count*18,count*4)
+  const normal=fixed?null:new Int8Array(data,off+16+count*22,count*9)
+  if(!chunks.has(key))chunks.set(key,[])
+  chunks.get(key)[part]={count,xyz,color,normal,scale}
+  off+=16+((count*(fixed?22:31)+3)&~3)
+ }
+ return chunks
+}
+function artPart(id,part=0){
+ const mesh=artMeshes.get(id)?.[part]
+ if(!mesh)return null
+ if(mesh.vertices)return mesh.vertices
+ const {xyz,normal,color,count,scale}=mesh
+ const v=mesh.vertices=new Float32Array(count*30)
+ for(let f=0,i=0;f<count;f++){
+  let mat=color[3*count+f]
+  for(let j=0;j<3;j++){
+   const a=f+3*j*count
+   v[i++]=xyz[a]/scale;v[i++]=xyz[a+count]/scale;v[i++]=xyz[a+2*count]/scale
+   v[i++]=normal[a]/124;v[i++]=normal[a+count]/124;v[i++]=normal[a+2*count]/124
+   v[i++]=color[f];v[i++]=color[count+f];v[i++]=color[2*count+f];v[i++]=mat
+  }
+ }
+ return v
+}
+function reserveArt(n){
+ if(cursor+n<=stream.length)return
+ let cap=stream.length
+ while(cursor+n>cap)cap*=2
+ const next=new Float32Array(cap);next.set(stream.subarray(0,cursor));stream=next
+}
+function artDraw(id,part=0,deploy=0){
+ const v=artPart(id,part)
+ if(!v)return false
+ const [a,b,c]=axes,ox=origin[0],oy=origin[1],oz=origin[2]
+ reserveArt(v.length/10*7)
+ const buf=stream
+ let q=cursor
+ for(let i=0;i<v.length;i+=10){
+  let x=v[i],y=v[i+1],z=v[i+2]
+  const mat=v[i+9]
+  if(deploy){
+   // Anchor the fin roots at the casing and sweep the tips back under thrust.
+   const r=Math.hypot(x,y-.145),sweep=deploy*smooth(.155,.224,r)
+   const spread=.047*sweep/Math.max(.001,r)
+   x+=spread*x;y+=spread*(y-.145);z-=.05*sweep
+  }
+  buf[q++]=ox+x*a[0]+y*b[0]+z*c[0]
+  buf[q++]=oy+x*a[1]+y*b[1]+z*c[1]
+  buf[q++]=oz+x*a[2]+y*b[2]+z*c[2]
+  if(mat===10){
+   buf[q++]=v[i+6]/141;buf[q++]=v[i+7]/141;buf[q++]=v[i+8]/141;buf[q++]=10
+  }else{
+   const nx=v[i+3]*.485,ny=v[i+4]*.485,nz=v[i+5]*.485
+   buf[q++]=v[i+6]+.5+nx*a[0]+ny*b[0]+nz*c[0]
+   buf[q++]=v[i+7]+.5+nx*a[1]+ny*b[1]+nz*c[1]
+   buf[q++]=v[i+8]+.5+nx*a[2]+ny*b[2]+nz*c[2]
+   buf[q++]=mat+20
+  }
+ }
+ cursor=q
+ return true
+}
+function fetchArt(name){
+ if(typeof fetch!=='function'||typeof DecompressionStream!=='function')return Promise.resolve(null)
+ if(!artPacks.has(name)){
+  const job=fetch('./meshes/'+name+'.rfz').then(async r=>{
+   if(!r.ok)throw Error('HTTP '+r.status)
+   const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+   return unpackArt(data)
+  }).catch(e=>{console.warn('Riftfire mesh unavailable',name,e);artPacks.delete(name);return null})
+  artPacks.set(name,job)
+ }
+ return artPacks.get(name)
+}
+function refreshArtCards(name){
+ const changed=key=>name===(key==='s10'?'reactor':key[0]==='g'?'arsenal':'gear')
+ for(const key of portraits.keys())if(changed(key))portraits.delete(key)
+ for(const slot of document.querySelectorAll('.showcase[data-model],#handPortrait')){
+  if(slot.firstChild&&changed(slot.dataset.model)){slot.replaceChildren();fillPortrait(slot)}
+ }
+}
+async function loadArtKit(name){
+ const meshes=await fetchArt(name)
+ if(!meshes)return
+ for(const [key,parts] of meshes)artMeshes.set(key,parts)
+ if(name!=='city')refreshArtCards(name)
+ else dirty=true
+}
+// Keep all live collision, weather, breakables, terrain, and door animation
+// in the simulation. Only replace the matching static render buffer.
+let cityTicket=0,keepTicket=0
+async function loadArtZone(key,inside){
+ const ticket=inside?++keepTicket:++cityTicket,name=inside?'keep':'map'+key
+ if(!inside)for(const entry of artPacks.keys())if(entry.startsWith('map')&&entry!==name)artPacks.delete(entry)
+ const parts=(await fetchArt(name))?.get(key)
+ if(!parts||ticket!==(inside?keepTicket:cityTicket)||inside&&realm.floor*2!==key)return
+ const {xyz,color,count,scale}=parts[0]
+ const stash=stream,at=cursor
+ try{
+  stream=new Float32Array(count*21);cursor=0
+  let nextSign=false
+  for(let f=0;f<count;f++){
+   const mat=color[3*count+f]
+   const light=mat===10?1/145:1/255
+   for(let j=0;j<3;j++){
+    const n=f+j*3*count
+    let r=color[f]*light,g=color[f+count]*light,b=color[f+count*2]*light
+    if(mat===14){
+     const corner=nextSign?[0,2,3][j]:j
+     r=corner===0||corner===3?.002:.998;g=(color[f]+(corner<2?.02:.98))/8;b=0
+    }
+    vertex(xyz[n]/scale,xyz[n+count]/scale,xyz[n+2*count]/scale,r,g,b,mat)
+   }
+   if(mat===14)nextSign=!nextSign
+  }
+  if(!inside)indexCity()
+  const target=inside?dojo:ground
+  upload(target);target.blenderKey=key;shadowTime=-10
+ }finally{stream=stash;cursor=at}
+}
+
 const materialIds=new Map()
 function register(id,colors){for(let c of colors)materialIds.set(c,id)}
 register(1,[0x9b9081,0x625f5f,0xe6c7a2,0xb09e98,0xbcaaa2,0xbca9a2,0x948b89,0xbb9891,0xc39a80,0x576589,0x7886a4,0xc39272])
@@ -947,7 +1080,10 @@ function crate(x,y,z,w=1.12){
   group(x,y,z+a*w*.48,0,0,.78,()=>box(0,0,0,w*1.19,w*.13,w*.08,0xf8ad56))
  }
 }
-function scenery(o){crate(o.x,o.h/2,o.z)}
+function scenery(o){
+ if(artMeshes.has(123))group(o.x,o.h/2-.56,o.z,0,0,0,()=>artDraw(123))
+ else crate(o.x,o.h/2,o.z)
+}
 
 const accents=[0x91f8ff,0xc4ff58,0xff9c47,0xd69aff]
 const skin=[0xc77c51,0x9e593a,0xf4b786,0x85452f,0xdf8855]
@@ -982,7 +1118,21 @@ function limb(a,b,r,R,c,n=9){
  })
 }
 // Camera-space weapon rig. A common sight line keeps the reticle centered.
-function receiver(k,recoil,reloading,detail,index=player.kind){
+function receiver(k,recoil,reloading,detail,index=player.kind,external=false){
+ // A separate magazine, slide and pump follow the live rig.
+ if(detail&&artDraw(index)){
+  group(0,-.26*reloading,0,0,0,0,()=>artDraw(index,1))
+  if(k===2)group(0,0,-.09*recoil,0,0,0,()=>artDraw(index,2))
+  group(0,0,-.049*recoil,0,0,0,()=>artDraw(index,3))
+  if(external||stream===portraitBuffer)artDraw(index,4)
+  else for(let j=0;j<5;j++)box((j-2)*.012,.009,-.212,.008,.021,.004,player.ammo[index]/guns[index].size>j/5?guns[index].color:0x41546b,1.8)
+  if(recoil>.56){
+   const tip=[.51,.35,.48,.73][k]
+   gem(0,0,tip+.085,.09,.17,guns[index].color,1.91)
+   rod([0,0,tip],[0,0,tip+.30],.065,0xfff5b9,.004,7,2)
+  }
+  return
+ }
  const bright=guns[index].color,carbon=0x172330,metal=0x41546b,shell=[0xd8e4eb,0x3a485e,0xb95825,0xeee8df][k]
  const muzzle=[.51,.35,.48,.73][k],wide=k===2?.076:.058
  box(0,0,-.03,wide*2,.125,.35,carbon)
@@ -1039,6 +1189,7 @@ function receiver(k,recoil,reloading,detail,index=player.kind){
 }
 // Shared forged weapon meshes, hilt at the local origin, tip along +Y.
 function forged(k){
+ if(artDraw(24+k))return
  const glow=steelKit[k][1],alloy=0x435572,pale=0xd4e7f6,bronze=0xc18444
  const len=[.23,.68,.22][k]
  tube(0,-len,0,.029,.026,len+.2,ink,10)
@@ -1161,8 +1312,11 @@ function handView(p,t,display=false){
   rod(at(.58+i*.129),at(.598+i*.129),r,edge,r-.002,10,1.9)
  }
  group(x,y,z,display?0:-.27,display?0:.44+cast*.59,display?0:-.23-.17*f,()=>{
-  oval(0,0,0,.073,.091,.046,metal,12)
-  oval(0,.002,-.018,.067,.073,.037,blood,10)
+  if(display&&artMeshes.has(27)){artDraw(27);artDraw(27,1);return}
+  if(!artDraw(27,1)){
+   oval(0,0,0,.073,.091,.046,metal,12)
+   oval(0,.002,-.018,.067,.073,.037,blood,10)
+  }
   for(let i=0;i<4;i++){
    const s=i-1.5,l=[.118,.133,.121,.096][i]
    let a=[s*.033,.058-abs(s)*.006,-.002]
@@ -1222,6 +1376,21 @@ function relicModel(i,t,kick,boost=false,spin=t*1.6){
   for(let j=0;j<n;j++)rod(at(j),at(j+.88),.007,color,.006,5,1.93)
  }
  const pipe=(x,y,z,len,r,col,b=1)=>rod([x,y,z],[x,y,z+len],r,col,r,9,b)
+ if(artDraw(28+i)){
+  if(i===reactorId){
+   // The same casing and etched badge as the Blender showcase. Spin the
+   // helical vanes around their actual shaft, independently of the housing.
+   artDraw(34,3)
+   group(0,.145,0,0,0,spin,()=>group(0,-.145,0,0,0,0,()=>artDraw(34,4)))
+   artDraw(34,2,boost)
+   if(boost){
+    ring(0,.145,.09,.168,c,-spin,12)
+    ring(0,.145,-.17,.159,0xb4ffff,spin,10)
+    rod([0,.145,-.16],[0,.145,-.205-(.089+.017*sin(t*35))*boost],.077,0xb4ffff,.014,16,2)
+   }
+  }
+  return
+ }
  if(i===reactorId){
   const enamel=0xe3efef,orange=0xff602c,hot=0xb4ffff
   const hull=(z,end,r,R,col,glow=1)=>rod([0,.145,z],[0,.145,end],r,col,R,16,glow)
@@ -1460,6 +1629,9 @@ function trooper(p,t){
    }
   }
   group(0,bob,0,twist,.045+.042*p.stride+.07*abs(p.airPose)+.26*(p.thrust||0),0,()=>{
+   const meshId=p.remote?94:70+4*floor(p.kind/4)+(p.boss?3:p.elite?2:p.kind%2)
+   const suited=close&&artDraw(meshId,1)
+   if(!suited){
    contour(0,0,0,[[.727,.159,.137],[.78,.272,.177],[.914,.26,.165]],ink,N)
    contour(0,0,0,[[.852,w,.186],[.923,w*1.05,.193],[.959,w,.174],[.987,w*1.02,.185],[1.079,w*.91,.168],[1.251,w*1.09,.207],[1.366,w*1.16,.215],[1.413,w*1.11,.19],[1.479,.137,.125]],c,N)
    contour(0,0,0,[[1.447,.175,.158],[1.497,.137,.126]],d,N)
@@ -1473,10 +1645,15 @@ function trooper(p,t){
    }
    box(0,1.16,.203,.195,.247,.042,ink)
    box(0,1.24,.228,.15,.024,.017,c,1.84)
+   }
    if(p.remote&&p.blade>=4)group(.16,1.36,.45,0,p.reactor?0:.6,0,()=>relicModel(p.blade-4,t,0,p.thrust||0,p.rotor||0))
    else if(p.remote&&p.blade===3)gem(.19,1.32,.41,.08,.18,handHue,2)
    else if(p.swing||p.airHammer||p.cut||p.vault)enemySteel(p)
-   else group(.148,1.401,.463-p.kick*.042,0,-p.poseTilt+(p.load?.47:.7*sin(PI*p.swap/.29)),0,()=>receiver(k,p.kick,0,false,p.kind))
+   else group(.148,1.401,.463-p.kick*.042,0,-p.poseTilt+(p.load?.47:.7*sin(PI*p.swap/.29)),0,()=>receiver(k,p.kick,p.load?.7:0,close,p.kind,true))
+   if(suited){
+    if(p.remote)box(0,1.698,.237,.267,.037,.018,c,1.96)
+    return
+   }
    if(p.elite||p.boss)for(let side of [-1,1]){
     box(side*.34,1.435,0,.231,.187,.31,p.boss?gold:0x573985)
     box(side*.34,1.45,.16,.188,.032,.021,0xffdb71,1.96)
@@ -4636,6 +4813,7 @@ function changeWorld(id){
  solid.length=props.length=0
  locations=collapse();terrain();bakeTerrain();bakeSky()
  if(OW)buildFrontier();else buildCity();roofs=solid.filter(o=>o.roof);bakeLightField();bakeMaterials();bakeReflectionGrid();indexCity();upload(ground);refresh();shadowTime=-10
+ loadArtZone(OW?0:22+id*2,false)
  patrol=[[0,-.45],[0,0],[1,0],[1,1],[2,1],[2,0],[2,-1],[1,-1],[1,-2],[-1,-2],[-1,-1],[-2,-1],[-2,0],[-2,1],[-1,1],[-1,2],[1,2],[1,1],[-1,1],[-1,0],[-1,-1],[0,-1]].map(([x,z])=>({x:x*region.pitch,z:z*region.pitch}))
  $('mapTitle').textContent=region.name.toUpperCase()
  seed=oldSeed
@@ -4684,6 +4862,7 @@ function shortBlade(){
  rod([0,.41,.041],[0,.53,.081],.023,0xff9fbe,.001,4,1.8)
 }
 function streetWeapon(){
+ if(artDraw(99+5*mapId))return
  if(!mapId)shortBlade()
  if(mapId===1){
   box(0,.17,0,.077,.62,.062,steel)
@@ -4718,6 +4897,7 @@ function pedestrian(c,t,D){
    box(foot[0],foot[1],foot[2]+.04,.171,.15,.302,ink)
   }
   group(0,.83,0,sw*.06,zombie?.32+.072*sin(c.step):flee?.17:.035,0,()=>{
+   if(!near||!artDraw(95+5*mapId+(c.id%4),1)){
    if(near){
     contour(0,0,0,[[-.072,.244,.165],[-.018,.268,.18],[.044,.255,.172],[.21,.218,.159],[.442,.262,.184],[.536,.297,.187],[.598,.277,.148],[.674,.119,.114]],coat,9)
     contour(0,0,0,[[-.056,.254,.17],[-.009,.271,.186],[.024,.265,.18]],ink,8)
@@ -4778,6 +4958,7 @@ function pedestrian(c,t,D){
    if(near||zombie){
     for(let s of [-1,1])box(s*.069,.853,.155,.045,zombie?.042:.023,.028,zombie?0xe3ff65:ink,zombie?2:1)
     box(0,.756,.154,zombie?.108:.056,zombie?.065:.011,.033,zombie?ink:hair)
+   }
    }
    for(let s of [-1,1]){
     const ready=armed&&s===1,ranged=mapId===4||mapId===2
@@ -5212,12 +5393,14 @@ function spend(i){
 // Field gear shares the same mesh primitives and palette as the view models.
 const itemTint=[0xffc457,0xff9162,0xff586e,0x61dbff,0x8ef2ce,0x8ccfff,0xdb86ff,0x9d91ff,0xbafe63,0xffc86b,0x64e5ff,0xff7844,0xffd36b,0x5ce3c5,ice,0xff7096]
 function turretModel(x,z){
+ if(artMeshes.has(124)){group(x,0,z,0,0,0,()=>artDraw(124));return}
  tube(x,0,z,.46,.18,.96,ink,8)
  oval(x,1.08,z,.36,.28,.36,steel,10)
  tube(x,1.21,z,.35,.35,.079,ice,12,2)
  gem(x,1.56,z,.18,.39,ice,2)
 }
 function gearModel(i){
+ if(artDraw(40+i))return
  const c=itemTint[i],d=0x19263b,m=0x54657c,b=0xc1d5e7
  const circle=(x,y,z,r,col=c,n=18)=>{
   const at=j=>[x+r*cos(TAU*j/n),y+r*sin(TAU*j/n),z]
@@ -5309,6 +5492,7 @@ function gearModel(i){
  }
 }
 function skillModel(i){
+ if(artDraw(56+i))return
  const m=0x526988,d=0x19273c,c=0xbef754,b=0xd7e8ff
  if(i===0){
   for(let s of [-1,1])group(.192*s,.3,0,.22*s,0,0,()=>{
@@ -6081,6 +6265,19 @@ function paintCar(c,moving){
  if(d>108||d>9&&(c.x-eye[0])*fw[0]+(c.z-eye[2])*fw[2]<-4)return
  const col=c.paint,close=d<38,sport=!moving&&c.id%2===0
  group(c.x,altitude(c.x,c.z),c.z,c.yaw,0,0,()=>{
+  const body=c.taxi?69:63+max(0,enamel.indexOf(col))
+  if(close&&artMeshes.has(body)){
+   group(0,0,0,0,c.dive||0,c.bank||0,()=>{
+    artDraw(body)
+    if(c.owner>=0)box(0,1.476,-.25,.22,.024,1.32,seatPaint[c.owner],1.55)
+    if(c.braking)for(const s of [-1,1])box(s*.66,.749,-2.303,.543,.087,.042,0xff2424,3)
+   })
+   for(const side of [-1,1])for(const axle of [-1,1]){
+    const x=.932*side,z=1.48*axle,part=1+(side>0?2:0)+(axle>0?1:0)
+    group(x,.36,z,axle>0?(c.steer||0):0,c.wheel||0,0,()=>group(-x,-.36,-z,0,0,0,()=>artDraw(body,part)))
+   }
+   return
+  }
   group(0,0,0,0,c.dive||0,c.bank||0,()=>{
    if(close)coach(col,c.taxi)
    else{
@@ -6281,7 +6478,7 @@ function makeHall(level){
   tube(p.x,y+.05,p.z,1.84,1.84,.05,cedar,24)
   gem(p.x,y+1.25,p.z,.3,.76,k===55?ice:gold,2)
  }
- upload(dojo);refresh()
+ upload(dojo);refresh();loadArtZone(2*level,true)
 }
 function doorStep(dt){
  const team=[player,...realm.mates.values(),...active()]
@@ -7145,6 +7342,7 @@ try{
  const run=JSON.parse(localStorage.getItem(runKey)||'null')
  if(run&&run.version===2&&Number.isSafeInteger(run.wave)&&run.wave>=0&&Array.isArray(run.fighters))bestClear(run.wave+(run.winner==='clear'?1:0))
 }catch{}
+for(const pack of ['reactor','arsenal','gear','city'])loadArtKit(pack)
 setupRooms()
 if(OW)setupFrontier();else if(!loadRun()){roundReset();drawMenu()}
 if(handLink){
