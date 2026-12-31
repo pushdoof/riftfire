@@ -1172,14 +1172,53 @@ function handEffects(t){
 }
 
 // Model coordinates are relative to the right palm. Moving parts animate during recovery.
-function relicModel(i,t,kick){
+function relicModel(i,t,kick,boost=false){
  const c=specials[i][1],dark=0x192034,gunmetal=0x455472,silver=0xc9d4e7,trim=i>=9?0xf4b14b:0x8796b5
  const ring=(x,y,z,r,color,phase=0,n=10)=>{
   const at=j=>[x+r*cos(phase+j*TAU/n),y+r*sin(phase+j*TAU/n),z]
   for(let j=0;j<n;j++)rod(at(j),at(j+.88),.007,color,.006,5,1.93)
  }
  const pipe=(x,y,z,len,r,col,b=1)=>rod([x,y,z],[x,y,z+len],r,col,r,9,b)
- if([0,2,4,6,8].includes(i)){
+ if(i===reactorId){
+  const enamel=0xe3efef,orange=0xff602c,hot=0xb4ffff
+  const hull=(z,end,r,R,col,glow=1)=>rod([0,.145,z],[0,.145,end],r,col,R,16,glow)
+  box(0,.012,.018,.069,.19,.072,dark)
+  hull(-.1,.59,.102,.102,dark)
+  hull(.23,.53,.119,.119,enamel)
+  hull(.53,.6,.119,.108,orange)
+  hull(.6,.71,.108,.071,enamel)
+  hull(.71,.765,.071,.012,dark)
+  hull(.74,.772,.046,.008,c,2)
+  hull(.165,.23,.124,.119,gunmetal)
+  hull(.13,.17,.12,.12,c,2)
+  hull(.027,.13,.089,.089,c,2)
+  hull(-.035,.027,.133,.117,orange)
+  hull(-.133,-.035,.147,.109,gunmetal)
+  hull(-.147,-.132,.139,.147,dark)
+  hull(-.152,-.147,.103,.103,c,2)
+  hull(-.16,-.152,.075,.075,dark)
+  hull(-.17,-.16,.045,.045,hot,2)
+  const phase=t*(boost?10:1.6)
+  for(let j=0;j<8;j++)group(0,.145,0,0,0,phase+j*PI/4,()=>{
+   rod([0,.1,.02],[.038,.09,.134],.015,dark,.01,5)
+   rod([0,.023,-.171],[.042,.078,-.163],.011,boost?hot:trim,.005,4,2)
+  })
+  for(let j=0;j<4;j++)group(0,.145,0,0,0,j*PI/2+PI/4,()=>{
+   const a=[0,.102,.26],b=[0,.233,-.09],d=[0,.109,-.067]
+   face([a,b,d],orange);face([a,d,b],orange)
+   rod(a,b,.009,dark,.016,5)
+   rod(b,d,.014,c,.006,5,2)
+   box(0,.12,.36,.026,.008,.188,dark)
+   box(0,.125,.33,.012,.006,.097,c,2)
+  })
+  if(boost){
+   ring(0,.145,.09,.168,c,-phase,12)
+   ring(0,.145,-.17,.159,hot,phase,10)
+   hull(-.16,-.29-.035*sin(t*35),.077,.014,hot,2)
+  }
+  return
+ }
+ if([0,2,4,8].includes(i)){
   const len=[.76,0,.39,0,.45,0,.34,0,.62][i]
   box(0,.01,.01,.067,.22,.088,dark)
   box(0,.104,.14,.147,.133,.48,gunmetal)
@@ -1210,13 +1249,6 @@ function relicModel(i,t,kick){
    pipe(0,.12,.2,.46,.135,dark)
    for(let j=0;j<5;j++)ring(0,.12,.27+.076*j,.139,j%2?trim:c,t*.45,12)
    for(let j=0;j<6;j++)group(0,.12,.24,0,0,j*PI/3+kick,()=>pipe(0,.129,0,.43,.023,gunmetal))
-  }else if(i===6){
-   for(let s of [-1,1]){
-    pipe(s*.068,.13,.23,.4,.065,dark);pipe(s*.068,.13,.55,.09,.074,trim)
-    ring(s*.068,.13,.648,.059,c)
-    box(s*.119,.146,.32,.029,.025,.29,c,2)
-   }
-   box(0,.027,.361-kick*.12,.19,.069,.17,gunmetal)
   }else{
    pipe(0,.13,.33,len,.041,dark)
    pipe(0,.13,.71,.24,.067,gunmetal)
@@ -1278,9 +1310,44 @@ function relicModel(i,t,kick){
   ring(0,high+.16,0,.274,c,t)
  }
 }
+function boostView(t,power){
+ // Streaks stay around the edge of the view, leaving the reticle clear.
+ for(let j=0;j<34;j++){
+  const a=j*2.39996,u=(t*(1.2+.16*(j%5))+j*.618)%1
+  const r=.56+u*.72,w=.005*power*sin(PI*u)
+  const point=d=>[cos(a)*aspect*d/lens,sin(a)*d/lens,1]
+  rod(point(r),point(r+.045+.14*u),.0001,j%4?0x48ebff:0xffb473,w,3,1.82)
+ }
+}
+function reactorTrail(p,t){
+ group(p.x,p.y+1.39,p.z,p.yaw,0,0,()=>{
+  for(let side of [-1,1]){
+   const x=side*.31
+   rod([x,0,-.22],[x,-.19,-2.8-.41*sin(17*t+side)],.124,0x217aff,.004,8,1.85)
+   rod([x,0,-.22],[x,-.025,-1.16],.135,0xc9ffff,.01,8,2)
+   for(let j=0;j<9;j++){
+    const u=(j/9+t*1.7)%1,a=side*(7*u+4*t)
+    const pt=v=>[x+.26*v*cos(a),.28*v*sin(a),-.4-v*4.7]
+    rod(pt(u),pt(u+.06),.035*(1-u),j%3?0x42edff:0xff9f42,.001,4,2)
+   }
+  }
+ })
+}
+const reactorPower=p=>p.reactor?smooth(0,.3,min(p.reactor,boostDuration-p.reactor)):0
 function specialView(i,p,t){
+ if(i===reactorId){
+  const power=reactorPower(p),x=.286-.094*power,y=-.354-.156*p.drawLift+.008*sin(4*t),z=.67+.09*power
+  if(power)boostView(t,power)
+  limb([.43,-.52,.15],[x,y,z],.112,.066,ink,10)
+  group(x,y,z,-.19,.025,-.12+.05*power,()=>{
+   relicModel(i,t,0,!!p.reactor)
+   oval(0,0,-.018,.074,.086,.064,0x243553,9)
+   for(let j=0;j<4;j++)limb([.054,(j-1.5)*.034,-.038],[-.045,(j-1.5)*.034,.044],.019,.017,0x44546b,7)
+  })
+  return
+ }
  const recoil=p.pose==='special'&&p.swing?sin(PI*(1-p.swing/p.swingMax)):0
- const gun=[0,2,4,6,8].includes(i),slash=[3,7,9].includes(i)
+ const gun=[0,2,4,8].includes(i),slash=[3,7,9].includes(i)
  const x=(gun?.292:.267)+.013*cos(p.step)*p.stride-(slash?.47:.06)*recoil
  const y=-.229-.18*p.drawLift+.009*sin(2*p.step)*p.stride+.005*sin(t*3)+.036*recoil
  const z=.56+(gun?-.073:.19)*recoil
@@ -1322,6 +1389,7 @@ function hands(t){
  })
 }
 function trooper(p,t){
+ if(p.remote&&p.reactor)reactorTrail(p,t)
  let k=p.kind%4,c=shirt(p),d=deep[p.team],a=guns[p.kind].color,S=ink,w=.28
  let close=range(p,player)<18,N=close?10:6
  let sw=sin(p.step)*p.stride*.61,bob=.046*p.stride*sin(p.step)**2+.011*sin(t*3+p.startX)-.055*sin(PI*p.landing),twist=sw*.08
@@ -1353,7 +1421,7 @@ function trooper(p,t){
    }
    box(0,1.16,.203,.195,.247,.042,ink)
    box(0,1.24,.228,.15,.024,.017,c,1.84)
-   if(p.remote&&p.blade>=4)group(.16,1.36,.45,0,.6,0,()=>relicModel(p.blade-4,t,0))
+   if(p.remote&&p.blade>=4)group(.16,1.36,.45,0,p.reactor?0:.6,0,()=>relicModel(p.blade-4,t,0,p.reactor))
    else if(p.remote&&p.blade===3)gem(.19,1.32,.41,.08,.18,handHue,2)
    else if(p.swing||p.airHammer||p.cut||p.vault)enemySteel(p)
    else group(.148,1.401,.463-p.kick*.042,0,-p.poseTilt+(p.load?.47:.7*sin(PI*p.swap/.29)),0,()=>receiver(k,p.kick,0,false,p.kind))
@@ -1474,7 +1542,7 @@ let battleAge=0,combo=0,comboEnd=0,hurtAngle=0,hurtTimer=0,settle=0
 let mode='ready',pitch=.016,time=0,notice=0,flash=0,hitTime=0,held=false,guard=false,free=false,started=false
 function say(msg,d=1.8){$('notice').textContent=msg;notice=d}
 function reset(p){
- Object.assign(p,{handSeconds:0,pulseUntil:0,rust:0,rustTick:0,rustFrom:-1,stride:0,poseYaw:null,poseTilt:0,airPose:0,landing:0,sprint:0,drawLift:0,roofId:-1,previousRoof:-1,vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
+ Object.assign(p,{reactor:0,handSeconds:0,pulseUntil:0,rust:0,rustTick:0,rustFrom:-1,stride:0,poseYaw:null,poseTilt:0,airPose:0,landing:0,sprint:0,drawLift:0,roofId:-1,previousRoof:-1,vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
 }
 function spawn(team,kind){
  let id=actors.length,p={id,team,startX:0,startZ:team?23:-23,kind,name:names[id],kos:0,losses:0}
@@ -1484,7 +1552,7 @@ const player=spawn(0,0)
 for(let i=0;i<poolMinimum;i++)spawn(1,i%4).dead=1
 function choose(i){
  if(i<0||i>3||player.airHammer||player.cut||gunLocked(weaponSlots[i]))return
- cancelGrip();cancelSpear()
+ stopReactor();cancelGrip();cancelSpear()
  if(armed){armed=false;held=guard=false;player.swap=.24;player.swing=0}
  slot=i
  if(player.kind!==weaponSlots[i]){
@@ -1600,6 +1668,7 @@ function loseHealth(p,n,from,method){
  if(OW&&p.boss)realm.hp[p.n]=p.hp
  if(n>=4)effect(p,shirt(p),.37)
  if(p.hp>0)return
+ if(p===player)stopReactor()
  p.dead=1;p.load=p.aim=0
  if(OW)return defeatWorld(p,from)
  if(p===player){
@@ -1625,7 +1694,7 @@ function loseHealth(p,n,from,method){
  if(takedowns%3===0&&takedowns<stage()[1])drops.push({x:p.x,z:p.z,life:18})
  if(upgrades[5])player.ammo[player.kind]=min(guns[player.kind].size,player.ammo[player.kind]+3*upgrades[5])
  feed.unshift({name:p.name,gained,end:time+3.4});feed.length=min(feed.length,3)
- say(prev<sniperRank&&level()>=sniperRank?'Rank 7 · Six snipers unlocked':level()>prev?'Rank '+level()+' · Max HP and damage increased':'+'+gained+' XP  ·  '+p.name,1.14)
+ say(!allWeapons&&prev<sniperRank&&level()>=sniperRank?'Rank 7 · Six snipers unlocked':level()>prev?'Rank '+level()+' · Max HP and damage increased':'+'+gained+' XP  ·  '+p.name,1.14)
  sound('score')
  if(takedowns===stage()[1])winner='clear'
 }
@@ -1742,6 +1811,7 @@ const steelKit=[
 ]
 // Special weapons keep their own browser-wide achievements across worlds and resets.
 // [name, accent, effect, cooldown, requirement, progress key, goal, quick hint, emblem]
+const reactorId=6,boostDuration=8,boostSpeed=26
 const specials=[
  ['Sunpiercer',0xffcd52,'A rail bolt passes through up to five targets.',2.3,'Clear Campaign level 10','level',10,'PIERCE ×5 · 135 M'],
  ['Stormfork',0x68eaff,'Lightning jumps between six nearby targets.',4,'Defeat 20 Campaign Wardens','boss',20,'CHAIN ×6 · 56 M'],
@@ -1749,7 +1819,7 @@ const specials=[
  ['Vesper',0xef93ff,'Sweep a scythe in a full circle and stagger foes.',1.8,'Get 100 melee eliminations','melee',100,'360° SWEEP · 9 M'],
  ['Cinderfall',0xff8052,'Explosive shells ignite targets in an 8 m radius.',3.6,'Defeat 900 Campaign enemies','kills',900,'BURST + BURN · 85 M'],
  ['Astral Choir',0x99ffcf,'Six seeking beams split among visible targets.',5.5,'Clear Campaign level 25','level',25,'SEEK ×6 · 62 M'],
- ['Redline',0xff496e,'A scatter blast gives you 3 s of extra sprint speed.',2.6,'Drive 5 km at 72 km/h or faster','drive',5000,'SCATTER · 30 M'],
+ ['Engine Reactor',0x48ebff,'Ride a torpedo for 8 s. Look to steer. Click again to brake. No damage.',2.6,'Drive 5 km at 72 km/h or faster','drive',5000,'8 S BOOST · NO DAMAGE'],
  ['Cloudbreaker',0x74f6ff,'Dash where you aim, carving a path through enemies.',2,'Land on 15 different roofs at least 25 m high','roofs',15,'AIR DASH · 18 M'],
  ['Nightglass',0xbf90ff,'A shadow bolt hides you from AI for 5 s.',7,'Sprint 500 m in each of the five districts','roads',2500,'VEIL · 95 M'],
  ['Oni Cleaver',0xff7159,'Cleave for triple damage against foes at 40% HP or less.',1.7,'Defeat 15 different Keep Wardens','keep',15,'FINISHER · 8 M'],
@@ -1780,14 +1850,14 @@ function storeRecord(){
  }catch{specialStored=false}
 }
 const specialProgress=k=>k==='roads'?record.roads.reduce((a,b)=>a+b,0):Array.isArray(record[k])?record[k].length:record[k]
-const earnedSpecial=i=>!!specials[i]&&specialProgress(specials[i][5])>=specials[i][6]
+const earnedSpecial=i=>!!specials[i]&&(allWeapons||specialProgress(specials[i][5])>=specials[i][6])
 function markProgress(key,previous,saveNow=true){
  const now=specialProgress(key)
  if(now<=previous)return
  specialDirty=true
  for(const [name,,,,,metric,goal] of specials)if(metric===key&&previous<goal&&now>=goal){
   saveNow=true
-  if(started&&mode==='play'){
+  if(!allWeapons&&started&&mode==='play'){
    newSpecial=name;specialUntil=time+6
    specialGroup=key==='keep'?2:['drive','roofs','roads'].includes(key)?1:0
    sound('score',0,.67)
@@ -1847,10 +1917,30 @@ function specialStatus(p,i){
   }
  }else if(i===4){p.fire=3;p.dot=max(p.dot,64)}
 }
+// The reactor moves the rider directly. It never creates a shot or a damage event.
+function stopReactor(){
+ if(!player.reactor)return
+ player.reactor=0
+ specialTimers[reactorId]=specials[reactorId][3]
+}
+function propel(p,dt){
+ const distance=boostSpeed*min(dt,p.reactor)
+ move(p,sin(p.yaw)*distance,cos(p.yaw)*distance)
+ if(p.reactor<=dt+1e-9)stopReactor()
+ else p.reactor-=dt
+}
 function fireSpecial(i){
  const p=player,s=specials[i]
+ if(i===reactorId&&p.reactor)return stopReactor()
  if(!s||!earnedSpecial(i)||!armed||p.steel!==i+4||p.dead||p.stun||p.swing||p.cut||p.attack>0||specialTimers[i]>0||winner||mode!=='play'||ride)return
- const c=s[1],src=originOf(p),dir=facing(p.yaw,pitch),reach=[135,56,26,9,85,62,30,18,95,8,18,75][i]
+ if(i===reactorId){
+  p.vx=p.vz=0;p.reactor=boostDuration
+  sound('zap',2,.63)
+  say('REACTOR · Look to steer · Click to brake',2)
+  if(realm.links.size)netSend(posePacket())
+  return
+ }
+ const c=s[1],src=originOf(p),dir=facing(p.yaw,pitch),reach=[135,56,26,9,85,62,0,18,95,8,18,75][i]
  const shot=trace(src,dir,reach,p),end=shot.end
  const start=add(add(src,scale(dir,.85)),[.21*cos(p.yaw),-.17,-.21*sin(p.yaw)])
  const enemies=threats()
@@ -1899,14 +1989,12 @@ function fireSpecial(i){
    if(next)line(torso(a),torso(next),.083)
    hit(a,410-j*32);last=next
   }
- }else if(i===2||i===6){
-  const iceFan=i===2
-  for(const q of enemies)if(inView(q,reach,iceFan?.85:.93))hit(q,iceFan?275:round(570-11*range(p,q)))
+ }else if(i===2){
+  for(const q of enemies)if(inView(q,reach,.85))hit(q,275)
   for(let j=-5;j<=5;j++){
-   const ray=facing(p.yaw+j*(iceFan?.11:.075),pitch+.044*sin(j*2))
+   const ray=facing(p.yaw+j*.11,pitch+.044*sin(j*2))
    line(start,trace(src,ray,reach,p,false).end,.029)
   }
-  if(!iceFan)buffs.afterburn=max(3,buffs.afterburn||0)
  }else if(i===3||i===9||i===10){
   const cleave=i===9
   for(const q of enemies)if(inView(q,reach,cleave?.24:-1)){
@@ -1976,6 +2064,12 @@ function cycleSpecial(){
 const handKey='riftfire.relic.bloody-hand.v1'
 const claimCode=typeof location!=='undefined'?new URLSearchParams(location.search).get('claim'):null
 const handLink=claimCode==='bloody-hand',handGift=claimCode==='bloody-hand-unlimited'
+const armoryKey='riftfire.all-weapons.v1',armoryGift=claimCode==='all-weapons'
+let allWeapons=armoryGift,armoryStored=true
+try{
+ if(armoryGift)localStorage.setItem(armoryKey,'claimed')
+ else allWeapons=localStorage.getItem(armoryKey)==='claimed'
+}catch{armoryStored=false}
 let handRank=0,handStored=true,civilCount=0,civilTotal=0
 function readHand(){
  try{
@@ -1986,7 +2080,15 @@ function readHand(){
 readHand()
 const alreadyClaimed=handRank===2
 // The public gift grants only the relic. Leave the active loadout and checkpoint alone.
-if(handGift){setHand(2);tab=4}
+if(handGift||allWeapons)setHand(2)
+if(handGift||armoryGift)tab=4
+if(armoryGift)specialGroup=1
+addEventListener('storage',e=>{
+ if(e.key===armoryKey&&e.newValue==='claimed'){
+  allWeapons=true;setHand(2)
+  if(mode!=='play')drawKit()
+ }
+})
 function setHand(rank){
  readHand()
  if(handRank>=rank)return
@@ -2229,8 +2331,8 @@ const maceRank=30,sniperRank=7
 const cutRankCap=5,enemyCutDelay=.8
 const katanaDelay=()=>(.94-.10*min(cutRankCap,upgrades[6]))
 // The loadout menu after a win equips gear for the upcoming level.
-const maceReady=()=>OW||level()>=maceRank
-const gunLocked=id=>id%4===3&&level()<sniperRank
+const maceReady=()=>allWeapons||OW||level()>=maceRank
+const gunLocked=id=>!allWeapons&&id%4===3&&level()<sniperRank
 function checkLoadout(){
  if(selectedSteel>=4&&!earnedSpecial(selectedSteel-4)){selectedSteel=player.steel=0;armed=false}
  if(handRank!==2&&(selectedSteel===3||player.steel===3)){selectedSteel=player.steel=0;armed=false}
@@ -2250,6 +2352,7 @@ function equipSteel(id){
   if(!earnedSpecial(id-4))return
   lastSpecial=id-4
  }
+ if(id!==reactorId+4)stopReactor()
  cancelGrip()
  cancelSpear()
  selectedSteel=id;player.steel=id;player.drawLift=1;armed=true;guard=held=false
@@ -3481,17 +3584,21 @@ function step(dt){
    const turn=dt/zoomOf(p)
    p.yaw+=((+!!keys.ArrowRight)-(+!!keys.ArrowLeft))*turn*2.48
    pitch=clamp(pitch+((+!!keys.ArrowUp)-(+!!keys.ArrowDown))*turn*1.76,-1.24,1.18)
-   let f=(+!!keys.KeyW)-(+!!keys.KeyS),a=(+!!keys.KeyD)-(+!!keys.KeyA),n=hypot(a,f)
-   p.aim=clamp(p.aim+((guard&&!p.load&&!p.swap&&!armed)?1:-1)*dt*7,0,1)
-   let v=n?(guard?4:keys.KeyV?(buffs.afterburn?17:12.6):8.5)*(buffs.speed?1.4:1)*(p.slow?.74:1)/n:0
-   let response=1-Math.exp(-dt*(v?17:23))
-   p.vx+=((sin(p.yaw)*f+cos(p.yaw)*a)*v-p.vx)*response
-   p.vz+=((cos(p.yaw)*f-sin(p.yaw)*a)*v-p.vz)*response
-   const oldX=p.x,oldZ=p.z
-   if(!p.cut)move(p,p.vx*dt,p.vz*dt)
-   if(OW)travelCredit(p,oldX,oldZ,keys.KeyV&&n&&!guard&&!p.cut)
-   p.walk=min(1,hypot(p.vx,p.vz)/9)
-   if(held&&!armed)shoot(p)
+   if(p.reactor){
+    propel(p,dt)
+   }else{
+    let f=(+!!keys.KeyW)-(+!!keys.KeyS),a=(+!!keys.KeyD)-(+!!keys.KeyA),n=hypot(a,f)
+    p.aim=clamp(p.aim+((guard&&!p.load&&!p.swap&&!armed)?1:-1)*dt*7,0,1)
+    let v=n?(guard?4:keys.KeyV?(buffs.afterburn?17:12.6):8.5)*(buffs.speed?1.4:1)*(p.slow?.74:1)/n:0
+    let response=1-Math.exp(-dt*(v?17:23))
+    p.vx+=((sin(p.yaw)*f+cos(p.yaw)*a)*v-p.vx)*response
+    p.vz+=((cos(p.yaw)*f-sin(p.yaw)*a)*v-p.vz)*response
+    const oldX=p.x,oldZ=p.z
+    if(!p.cut)move(p,p.vx*dt,p.vz*dt)
+    if(OW)travelCredit(p,oldX,oldZ,keys.KeyV&&n&&!guard&&!p.cut)
+    p.walk=min(1,hypot(p.vx,p.vz)/9)
+    if(held&&!armed)shoot(p)
+   }
   }else if(OW)worldAI(p,dt);
   else if(!p.boss&&p.state==='patrol'&&!p.cut&&!p.airHammer&&!p.vault&&!p.vy&&party().every(q=>q.dead||dist(p,q)>110)){
    p.idleAI=(p.idleAI||0)+dt
@@ -4770,7 +4877,7 @@ function models(t){
 function render(t){
  aspect=innerWidth/innerHeight;lens=1.42*min(1,aspect/1.34)
  let a=player.yaw
- lens*=zoomOf(player)-.045*player.sprint*(1-player.aim)
+ lens*=zoomOf(player)-.045*player.sprint*(1-player.aim)-.14*reactorPower(player)
  rt=[cos(a),0,-sin(a)];fw=facing(a,pitch);up=cross(fw,rt)
  eye=originOf(player)
  if(ride){
@@ -4970,11 +5077,12 @@ function hud(){
  if(armed&&p.steel>=4){
   const i=p.steel-4,s=specials[i],wait=specialTimers[i]
   $('weapon').textContent='9　 /　 '+s[0].toUpperCase()
-  $('rounds').textContent=wait?wait.toFixed(1)+' s':'READY'
+  const boost=i===reactorId&&p.reactor
+  $('rounds').textContent=boost?boost.toFixed(1)+' s':wait?wait.toFixed(1)+' s':'READY'
   $('capacity').textContent=''
   $('ammo').style.setProperty('--gun','#'+s[1].toString(16))
-  $('ammoState').textContent=s[7]
-  $('fill').style.width=100*clamp(1-wait/s[3],0,1)+'%'
+  $('ammoState').textContent=boost?'THRUST · CLICK TO BRAKE':s[7]
+  $('fill').style.width=100*(boost?boost/boostDuration:clamp(1-wait/s[3],0,1))+'%'
  }else if(armed){
   const k=p.steel,wait=k===3?handCool:p.steelWait[k],h=p.airHammer
   $('weapon').textContent=(k+5)+'　 /　 '+steelKit[k][0].toUpperCase()
@@ -5245,7 +5353,8 @@ function drawSpecials(catalog,card){
   btn.onclick=()=>{specialGroup=j;catalog.scrollTop=0;drawKit()}
   div.append(btn)
  }
- $('statline').textContent=specialStored?'Use in either mode. Press 9 to cycle unlocked specials. Left click to attack.':'Storage unavailable. New unlocks only last this session.'
+ $('statline').textContent=armoryGift?'All '+(guns.length+steelKit.length)+' weapons unlocked in both modes. '+(armoryStored?'Saved in this browser.':'Storage off · session only.'):
+  specialStored?'Use in either mode. Press 9 to cycle unlocked specials. Left click to use.':'Storage unavailable. New unlocks only last this session.'
  specials.forEach(([name,hue,desc,delay,challenge,key,goal],i)=>{
   if(category(i)!==specialGroup)return
   const have=earnedSpecial(i),on=armed&&selectedSteel===i+4
@@ -5255,7 +5364,7 @@ function drawSpecials(catalog,card){
   const detail=key==='roads'&&!have?'<small>'+record.roads.map((m,j)=>maps[j].name+' '+floor(m)+' m').join(' · ')+'</small>':''
   card(catalog,'#'+hue.toString(16),on,
    '<i>'+state+'<strong>'+delay+' s</strong></i>'+showcase('s'+(4+i))+'<b>'+name+'</b><span>'+desc+'</span><small>'+challenge+'</small>'+detail+
-   '<div class="specialTrack"><div style="width:'+100*value/goal+'%"></div></div><strong>'+(have?'✓ UNLOCKED':meter)+'</strong>',()=>{
+   '<div class="specialTrack"><div style="width:'+(have?100:100*value/goal)+'%"></div></div><strong>'+(have?'✓ UNLOCKED':meter)+'</strong>',()=>{
     if(player.cut||player.airHammer){$('statline').textContent='Finish your attack before switching.';return}
     equipSteel(i+4);drawKit()
    },!have)
@@ -5304,7 +5413,7 @@ function drawKit(){
    if(tab)invSlot=j;else choose(j)
    drawKit()
   }))
-  $('statline').textContent=tab?'Choose an item for '+itemKeys[selected]+'. Charges refill each level.':'Editing slot '+(selected+1)+' · '+(level()<sniperRank?'Snipers unlock at rank 7.':'Select a weapon below.')
+  $('statline').textContent=tab?'Choose an item for '+itemKeys[selected]+'. Charges refill each level.':'Editing slot '+(selected+1)+' · '+(gunLocked(3)?'Snipers unlock at rank 7.':'Select a weapon below.')
   if(!tab)guns.forEach((g,i)=>{
    let assigned=list.indexOf(i),locked=gunLocked(i)
    card(catalog,'#'+g.color.toString(16),assigned!==-1,'<i>'+(locked?'LOCKED · RANK 7':lines[g.family][0].toUpperCase()+(assigned>=0?'<strong>SLOT '+(assigned+1)+'</strong>':''))+'</i>'+showcase('g'+i)+'<b>'+g.name+'</b><div class="numbers">'+g.power+(g.n>1?'×'+g.n:'')+' DMG · '+g.size+' RDS</div><span>'+(i%4===3?'Sniper':g.label)+' · '+lines[g.family][1]+'</span>',()=>equip(slot,i),locked)
@@ -5350,8 +5459,8 @@ function drawMenu(){
  $('heading').innerHTML=loss?'TRY <span>AGAIN</span>':started&&!clear?'PAUSED':'RIFT<span>FIRE</span>'
  $('summary').textContent=loss?'Level '+(wave+1)+' · '+takedowns+' of '+stage()[1]+' defeated. Retry this map with your saved upgrades.':clear?'Level '+(wave+1)+' won. Spend your skill point or save it for later. Your gear and XP carry over.':started?'Level '+(wave+1)+' · '+(stage()[1]-takedowns)+' enemies left · '+Math.ceil(player.hp)+' HP. Switch gear or resume.':'Defeat all enemies, including the Warden, to advance. Each level gets harder. '+(shuffleMaps?'Get a different random map each level.':'Keep the same map for every level.')
  if(clear&&next===5)$('summary').textContent='Level 6 · Katana enemies now patrol the rooftops. Upgrade Quick Cut to follow them.'
- if(clear&&rankAt(bankXP)<sniperRank&&level()>=sniperRank)$('summary').textContent='Rank 7 reached! All six snipers are available in the Arsenal.'
- if(clear&&rankAt(bankXP)<maceRank&&level()>=maceRank)$('summary').textContent='Rank 30 reached! The Mace is now available in Melee.'
+ if(clear&&!allWeapons&&rankAt(bankXP)<sniperRank&&level()>=sniperRank)$('summary').textContent='Rank 7 reached! All six snipers are available in the Arsenal.'
+ if(clear&&!allWeapons&&rankAt(bankXP)<maceRank&&level()>=maceRank)$('summary').textContent='Rank 30 reached! The Mace is now available in Melee.'
  $('mapControls').hidden=started&&!clear
  $('mapChoice').hidden=shuffleMaps
  $('fixedMode').setAttribute('aria-pressed',String(!shuffleMaps))
@@ -5700,7 +5809,7 @@ function loadRun(){
   const live=active()
   for(let p of live)if(roofOnly(p)&&!roofs[p.roofId])placeOnRoof(p,live)
  }
- started=true;mode=winner?'end':'pause';tab=handGift?4:winner==='clear'?2:0
+ started=true;mode=winner?'end':'pause';tab=handGift||armoryGift?4:winner==='clear'?2:0
  $('mapPicker').value=String(firstMap)
  saveNote('Run restored from this browser')
  drawMenu();render(time)
@@ -5818,6 +5927,7 @@ function freeCar(){
 function takeCar(c){
  cancelGrip()
  if(ride||player.dead||realm.floor)return
+ stopReactor()
  c.owner=realm.id;c.moved=true;ride=c;release();guard=false;player.aim=0
  player.cut=player.airHammer=null;player.vy=player.vx=player.vz=0
  player.x=c.x;player.z=c.z;player.y=altitude(c.x,c.z);player.yaw=c.yaw;pitch=-.2
@@ -6489,7 +6599,7 @@ function netStatus(s){
 }
 function posePacket(){
  return {t:'pose',seat:realm.id,seq:realm.seq,joined:OW||!!realm.joined,veil:!!buffs.veil,f:realm.floor,x:player.x,y:player.y,z:player.z,yaw:player.yaw,
-  tilt:pitch,car:ride?.id??-1,v:ride?.speed??0,gun:player.kind,hp:player.hp,max:player.max,shield:shielded(player),blade:armed&&mode==='play'&&!ride?player.steel:-1}
+  tilt:pitch,reactor:!!player.reactor,car:ride?.id??-1,v:ride?.speed??0,gun:player.kind,hp:player.hp,max:player.max,shield:shielded(player),blade:armed&&mode==='play'&&!ride?player.steel:-1}
 }
 function readPose(m,seat){
  if(!m||!goodSeat(seat)||seat===realm.id||m.f!==realm.floor||!netOK(m.x,-244,244)||!netOK(m.z,-244,244)||
@@ -6507,6 +6617,7 @@ function readPose(m,seat){
  }
  q.goal={x:m.x,y:m.y,z:m.z};q.yaw=m.yaw;q.kind=m.gun;q.hp=m.hp;q.max=m.max
  q.joined=OW||!!m.joined;q.veil=!!m.veil;q.dead=+(!q.hp||!q.joined);q.shield=!!m.shield;q.blade=Number.isInteger(m.blade)&&steelKit[m.blade]?m.blade:-1
+ q.reactor=m.reactor===true&&q.blade===reactorId+4&&!q.dead
  q.lookPitch=netOK(m.tilt,-1.25,1.25)?m.tilt:0
 }
 function netSend(m,except=-1){
@@ -6599,7 +6710,7 @@ function netHit(p,n,from,special=-1){
  }
 }
 function receive(m,seat){
- if(!m||typeof m!=='object')return
+ if(!m||typeof m!=='object'||m.special===reactorId)return
  const host=realm.role==='host'
  if(!host&&m.t==='welcome'&&goodSeat(m.seat)){
   realm.id=m.seat;realm.ready=true;realm.seq=-1;realm.roomSeats=2
@@ -6943,6 +7054,7 @@ if(handLink){
  tab=4
  if(handRank===1)claimHand();else drawKit()
 }
+if(armoryGift)$('statline').scrollIntoView?.({block:'nearest'})
 if(handLink||handGift)$('relic').scrollIntoView?.({block:'nearest'})
 let last=performance.now(),meterAt=last,frames=0
 function loop(now){
