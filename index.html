@@ -3419,7 +3419,7 @@ function streetLife(dt){
 function step(dt){
  battleAge+=dt;time+=dt;notice-=dt;flash=max(0,flash-2*dt);hitTime-=dt
  if(winner){finishRound();return}
- if(OW)worldUpdate(dt)
+ if(OW){if(!worldUpdate(dt))return}
  else if(realm.role!=='solo'&&!squadStep(dt))return
  for(let i=0;i<specialTimers.length;i++)specialTimers[i]=max(0,specialTimers[i]-dt)
  for(let i=specialFX.length-1;i>=0;i--)if((specialFX[i].life-=dt)<=0)specialFX.splice(i,1)
@@ -5725,7 +5725,8 @@ const storey=21,gateHeight=8,keepFloors=10,perFloor=5,wardenTotal=keepFloors*per
 const fort={x:156,z:104,w:66,d:66},gate={x:85,z:104},dojo={},worldKey='riftfire.frontier.v1'
 const places=[['Sakura Ward',0,104],['Old Foundry',-120,104],['Skyport',-120,-106],['Ashfall',120,-106],['Neon Heights',0,-106],['Kurenai Keep',85,104]]
 const wardMax=i=>320+22*i+7*floor(i/5)**2
-const realm={floor:0,clock:8.5,day:1,light:[1,1,1],hp:Array.from({length:wardenTotal},(_,i)=>wardMax(i)),outside:[],walls:[],doors:[],big:false,spawn:0,back:0,
+const freshWardens=()=>Array.from({length:wardenTotal},(_,i)=>wardMax(i))
+const realm={floor:0,restartAt:0,clock:8.5,day:1,light:[1,1,1],hp:freshWardens(),outside:[],walls:[],doors:[],big:false,spawn:0,back:0,
  role:'solo',code:'',id:0,mates:new Map(),links:new Map(),last:0,seq:0,kills:0,death:0,message:'',doorTime:0}
 const district=(x,z)=>z>=0?(x< -80?1:0):(x< -80?2:x>80?3:4)
 const cedar=0x512521, vermilion=0xbc3226, paper=0xf6d8a1, charcoal=0x202338, brass=0xeeb856
@@ -6130,11 +6131,12 @@ function worldSpawn(point){
  impact=settle=hurtTimer=flash=0;release();districtNow()
 }
 function placesToPoint(i){return {x:places[i][1],z:places[i][2]}}
-function enterZone(f,at){
+function enterZone(f,at,restart=false){
  clearGrips()
  parkCar(true)
  for(const c of fleet){c.owner=-1;c.speed=0}
- const changed=realm.floor!==f
+ const changed=restart||realm.floor!==f
+ realm.restartAt=0
  realm.floor=f;realm.y=f?(f-1)*storey:0;floorPlane=f?realm.y:null
  wave=f?f-1:0;currentStage=difficulty(wave)
  for(const a of actors.slice(1))a.dead=1
@@ -6157,7 +6159,7 @@ function enterZone(f,at){
   for(const v of traffic){v.lastX=v.x;v.lastZ=v.z}
  }
  shadowTime=-10
- if(changed){realm.seq++;realm.mates.clear()}
+ if(changed){realm.seq++;realm.mates.clear();realm.restarted=restart}
  if(started)say(f?'KURENAI KEEP · FLOOR '+f+' / 10':region.name.toUpperCase(),2)
 }
 function worldAI(p,dt){
@@ -6201,6 +6203,7 @@ function defeatWorld(p,from){
  if(p===player){
   parkCar(true);realm.death++;realm.back=time+3.5;release();say('DOWN · Respawning in 3.5 s',3)
   if(from.remote)netSend({t:'score',to:from.seat,f:realm.floor})
+  if(realm.floor){netSend(posePacket());checkKeepWipe()}
   return
  }
  realm.hp[p.n]=0
@@ -6210,11 +6213,22 @@ function defeatWorld(p,from){
  say(count===50?'KEEP CONQUERED · 50 / 50':active().length?'WARDEN '+(p.n+1)+' DOWN':'Floor clear · Take the gold lift',3)
  sound('score');worldSave()
 }
+// Only the host (or solo player) can commit a wipe. Wait for a current
+// pose from every connected teammate before treating them as down.
+function checkKeepWipe(){
+ if(!OW||!realm.floor||realm.role==='guest'||realm.restartAt||!player.dead)return
+ for(const seat of realm.links.keys())if(!realm.mates.get(seat)?.dead)return
+ realm.restartAt=time+3.5
+ say('KEEP RESET · Returning to Floor 1',3.5)
+ worldSave();syncWorld()
+}
 function worldSave(){
  storeRecord()
  if(!OW||realm.role==='guest'||!started)return
  try{
-  localStorage.setItem(worldKey,JSON.stringify({specialTimers,hp:realm.hp,clock:realm.clock,floor:realm.floor,gun:weaponSlots,bag,spot:[player.x,player.z]}))
+  const hp=realm.restartAt?freshWardens():realm.hp
+  const floor=realm.restartAt?1:realm.floor
+  localStorage.setItem(worldKey,JSON.stringify({specialTimers,hp,clock:realm.clock,floor,gun:weaponSlots,bag,spot:[player.x,player.z]}))
   saveNote('World checkpoint saved on this device')
  }catch{saveNote('World storage unavailable',true)}
 }
@@ -6243,7 +6257,7 @@ function openFrontier(){
  checkLoadout();enterZone(f,at);sunClock();drawMenu()
 }
 function worldInteraction(){
- if(player.dead)return
+ if(player.dead||realm.restartAt)return
  if(realm.role==='guest'){say('The host controls the keep gates');return}
  const f=realm.floor
  if(!f){
@@ -6260,12 +6274,20 @@ function worldInteraction(){
  worldSave();syncWorld()
 }
 function worldUpdate(dt){
+ if(realm.restartAt){
+  if(realm.role==='guest'||time<realm.restartAt)return false
+  realm.hp=freshWardens()
+  enterZone(1,roomPos(55),true)
+  worldSave();syncWorld()
+  return false
+ }
  realm.clock=(realm.clock+dt/30)%24
  sunClock()
  if(realm.floor)doorStep(dt);else refreshRoad()
  if(player.dead&&time>=realm.back)worldSpawn()
  movePeers(dt)
  if(!realm.floor&&mapId!==district(player.x,player.z))districtNow()
+ return true
 }
 function movePeers(dt){
  for(const q of realm.mates.values()){
@@ -6489,7 +6511,7 @@ function readPose(m,seat){
 }
 function netSend(m,except=-1){
  if(realm.role==='solo')return
- if(!OW)m={...m,seq:realm.seq}
+ if(!OW||realm.floor)m={...m,seq:realm.seq}
  for(const [seat,c] of realm.links)if(seat!==except&&c.open)try{c.send(m)}catch{}
 }
 // Only stream the streets in view range. The host owns movement, HP and collisions.
@@ -6558,7 +6580,7 @@ function animateStreet(dt){
 function syncWorld(){
  if(realm.role!=='host')return
  if(!OW)return syncCampaign()
- netSend({t:'world',hands:gripRows(),hx:player.x,hz:player.z,clock:realm.clock,f:realm.floor,seq:realm.seq,hp:realm.hp,
+ netSend({t:'world',resetIn:max(0,realm.restartAt-time),restarted:realm.restarted,hands:gripRows(),hx:player.x,hz:player.z,clock:realm.clock,f:realm.floor,seq:realm.seq,hp:realm.hp,
   cars:fleet.filter(c=>c.owner>=0||c.moved).map(c=>[c.id,c.owner,c.x,c.z,c.yaw,c.speed]),
   actors:active().map(a=>[a.id,a.x,a.z,a.yaw,a.kind,a.kick,a.y,a.vy,a.tilt,a.swing,a.swingMax||1,
     a.airHammer?.x??0,a.airHammer?.z??0,a.airHammer?.age??-1,a.jumps]),seats:[0,...realm.links.keys()]})
@@ -6602,21 +6624,24 @@ function receive(m,seat){
   }
   if(host&&['hit','score','boss','drive','park'].includes(m.t))return
  }
+ if(OW&&m.t!=='world'&&(realm.restartAt||realm.floor&&m.seq!==undefined&&m.seq!==realm.seq))return
  if(m.t==='pose'){
   const id=host?seat:m.seat
   readPose(m,id)
-  if(host&&realm.mates.has(id)){netSend({...m,seat:id},id);checkSquad()}
+  if(host&&realm.mates.has(id)){netSend({...m,seat:id},id);checkSquad();checkKeepWipe()}
   return
  }
  if(!host&&m.t==='world'&&Number.isInteger(m.f)&&netOK(m.f,0,keepFloors)&&Array.isArray(m.hp)&&m.hp.length===wardenTotal&&
   m.hp.every((h,i)=>netOK(h,0,wardMax(i)))&&netOK(m.clock,0,24)&&Array.isArray(m.actors)&&Array.isArray(m.seats)&&Number.isSafeInteger(m.seq)){
+  if(m.seq<realm.seq)return
   realm.hp=m.hp.slice();realm.clock=m.clock
   if(realm.seq!==m.seq||realm.floor!==m.f){
    realm.mates.clear()
-   enterZone(m.f,m.f?roomPos(realm.seq!==-1&&m.f<realm.floor?65:55):netOK(m.hx,-221,221)&&netOK(m.hz,-221,221)?{x:m.hx,z:m.hz}:placesToPoint(0))
+   enterZone(m.f,m.f?roomPos(!m.restarted&&realm.seq!==-1&&m.f<realm.floor?65:55):netOK(m.hx,-221,221)&&netOK(m.hz,-221,221)?{x:m.hx,z:m.hz}:placesToPoint(0))
    realm.seq=m.seq
    if(mode!=='play')drawMenu()
   }
+  realm.restartAt=m.f&&netOK(m.resetIn,0,3.5)&&m.resetIn>0?time+m.resetIn:0
   readGrips(m.hands)
   if(!realm.floor&&Array.isArray(m.cars)){
    for(const c of fleet)if(c!==ride)c.owner=-1
@@ -6713,7 +6738,7 @@ function dispatchLink(c,host){
   realm.links.delete(slot);realm.mates.delete(slot)
   for(const c of fleet)if(c.owner===slot){c.owner=-1;c.speed=0}
   if(!host){realm.ready=false;realm.live=false;realm.roomSeats=1;realm.mates.clear();openMenu();netStatus('Host disconnected · Leave room to return to solo')}
-  else{netStatus(seatNames[slot]+' left');checkSquad()}
+  else{netStatus(seatNames[slot]+' left');checkSquad();checkKeepWipe()}
  })
  c.on('error',()=>netStatus('Connection interrupted · Try reconnecting'))
  if(c.open)connect();else c.on('open',connect)
@@ -6769,7 +6794,7 @@ function frontierMenu(){
  const f=realm.floor,guest=realm.role==='guest'
  $('kicker').textContent='OPEN WORLD　 /　 PvP　 ·　 '+(realm.mates.size+1)+' OF 4'
  $('heading').innerHTML='RIFT<span>FIRE</span>'
- $('summary').textContent='Drive across five connected districts. Press G by a parked car. Cross the red gates east of Sakura Ward to fight 50 Wardens across ten floors of Kurenai Keep. The host leads everyone through the lifts.'
+ $('summary').textContent=f?'Press M to find the cyan lift on the left. Press E there to descend one floor or leave on Floor 1. In multiplayer, the host uses the lifts. If everyone falls, all 50 Wardens return and you restart on Floor 1.':'Drive across five connected districts. Press G by a parked car. Cross the red gates east of Sakura Ward to fight 50 Wardens across ten floors of Kurenai Keep. The host leads everyone through the lifts.'
  $('mapControls').hidden=$('newRun').hidden=$('resetConfirm').hidden=true
  $('roomBox').hidden=false
  $('modeLink').href='./';$('modeLink').textContent='Return to campaign'
@@ -6839,11 +6864,13 @@ function frontierHud(){
  $('mark').style.display='none'
  const boss=active().sort((a,b)=>dist(a,player)-dist(b,player))[0]
  html('enemyBar',boss?'WARDEN '+(boss.n+1)+'　·　'+round(dist(boss,player))+' m　·　'+Math.ceil(boss.hp)+' HP<div><i style="width:'+100*boss.hp/boss.max+'%"></i></div>':'')
- let tip=f?'Red dots · Wardens　/　Gold · Lift':'Kurenai Keep · '+round(dist(player,gate))+' m'
+ let tip=f?'Cyan · '+(f===1?'Exit':'Down')+' / Gold · Up':'Kurenai Keep · '+round(dist(player,gate))+' m'
  if(!f&&dist(player,gate)<8)tip='E · Enter Kurenai Keep'
  if(f&&dist(player,roomPos(55))<4.5)tip=f===1?'E · Leave keep':'E · Descend'
  if(f&&dist(player,roomPos(65))<4.5)tip=active().length?'Lift sealed · Clear floor':f===10?'E · Claim victory':'E · Ascend'
- if(player.dead)tip='Respawn · '+max(0,realm.back-time).toFixed(1)+'s'
+ if(realm.role==='guest'&&tip.startsWith('E · '))tip='Host only · '+tip.slice(4)
+ if(realm.restartAt)tip='Reset to F1 · '+max(0,realm.restartAt-time).toFixed(1)+'s'
+ else if(player.dead)tip='Respawn · '+max(0,realm.back-time).toFixed(1)+'s'
  else if(time<realm.spawn)tip='Spawn shield · '+(realm.spawn-time).toFixed(1)+'s'
  $('ret').style.visibility=ride?'hidden':''
  if(ride){
