@@ -394,6 +394,8 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #kit .gear .finishLabel{font:bold 10px Arial;color:#99efff;margin-top:4px}
 @media(max-width:1000px){#kit #nav button{min-width:28%}#nav{flex-wrap:wrap}}
 @media(max-width:420px){#wrapTools label{display:none}#wrapMeta{padding:9px 3px}#wrapFilters button{font-size:11px}#fitting{grid-template-columns:1fr 121px}}
+.scanMark{position:absolute;transform:translate(-50%,14px);color:#ffde74;background:#191725dc;border-radius:3px;padding:2px 4px;font:800 10px Arial;white-space:nowrap;pointer-events:none}
+.scanMark:before{content:'';position:absolute;bottom:calc(100% + 6px);left:50%;width:11px;height:11px;border:2px solid #ffe575;transform:translateX(-50%) rotate(45deg);box-shadow:0 0 9px #ffbb3577,inset 0 0 6px #ffbb3544}
 </style></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
@@ -2118,7 +2120,9 @@ function fall(p,dt){
  }
  for(let o of nearby(p.x,p.z))if(inside(p.x,p.z,o,.4)&&o.h<=p.y+.04)g=max(g,o.h)
  const feet=p.y
- p.vy-=22*dt;p.y+=p.vy*dt
+ p.vy-=22*dt
+ if(p===player&&buffs.glide&&!p.airHammer&&!p.cut)p.vy=max(p.vy,-4)
+ p.y+=p.vy*dt
  if(p.vy>0)for(const o of nearby(p.x,p.z)){
   if(o.base>=feet+1.94&&o.base<p.y+1.94&&o.h>o.base&&inside(p.x,p.z,o,.4)){
    p.y=o.base-1.941;p.vy=0
@@ -2131,7 +2135,7 @@ function fall(p,dt){
   if(p.y>limit){p.y=limit;p.vy=min(0,p.vy)}
  }
  if(p.airHammer)p.airHammer.peak=max(p.airHammer.peak,p.y)
- if(p.y<=g){p.y=g;p.vy=0;if(p.airHammer)landHammer(p)}
+ if(p.y<=g){p.y=g;p.vy=0;if(p===player&&buffs.glide)buffs.glide=0;if(p.airHammer)landHammer(p)}
 }
 const range=(a,b)=>hypot(a.x-b.x,a.z-b.z,(a.y||0)-(b.y||0))
 function steer(p,b,dt,speed){
@@ -2143,7 +2147,11 @@ function steer(p,b,dt,speed){
 }
 function effect(p,c,r=1){fx.push({x:p.x,y:(p.y||0)+.86,z:p.z,c,r,t:.42})}
 function damage(p,n,from,method,special=-1){
- if(winner||p.dead||!hostile(p,from))return
+ if(special!==-1||winner||p.dead||!hostile(p,from))return
+ if(p===player){
+  if(buffs.sanctuary)return
+  if(buffs.guard)n*=.4
+ }
  if(p.drone){if(from===player)hitDrone(p,n);return}
  if(!OW&&realm.role!=='solo'){
   if(p===player&&shielded(player))return
@@ -2273,6 +2281,7 @@ function visible(p,q){
  let v=sub([q.x,q.y+(q===player?1.06:1.33),q.z],originOf(p)),d=hypot(...v)
  return d<.01||trace(originOf(p),unit(v),d,p,false).len>=d-.02
 }
+const reloadRate=()=>(1+upgrades[2]*.2)*(buffs.charged?3:1)
 function reload(p=player){
  let g=guns[p.kind]
  if(p.dead||p.load||p.ammo[p.kind]>=g.size)return
@@ -2335,18 +2344,18 @@ const steelKit=[
 // [name, accent, effect, cooldown, requirement, progress key, goal, quick hint, emblem]
 const reactorId=6,boostDuration=8,boostSpeed=26
 const specials=[
- ['Sunpiercer',0xffcd52,'A rail bolt passes through up to five targets.',2.3,'Clear Campaign level 10','level',10,'PIERCE ×5 · 135 M'],
- ['Stormfork',0x68eaff,'Lightning jumps between six nearby targets.',4,'Defeat 20 Campaign Wardens','boss',20,'CHAIN ×6 · 56 M'],
- ['Glacier',0x9baaff,'Fire a freezing fan that stops a crowd for 3 s.',5,'Land 120 finishing headshots','head',120,'FREEZE CONE · 26 M'],
- ['Vesper',0xef93ff,'Sweep a scythe in a full circle and stagger foes.',1.8,'Get 100 melee eliminations','melee',100,'360° SWEEP · 9 M'],
- ['Cinderfall',0xff8052,'Explosive shells ignite targets in an 8 m radius.',3.6,'Defeat 900 Campaign enemies','kills',900,'BURST + BURN · 85 M'],
- ['Astral Choir',0x99ffcf,'Six seeking beams split among visible targets.',5.5,'Clear Campaign level 25','level',25,'SEEK ×6 · 62 M'],
+ ['Sunpiercer',0xffcd52,'Highlight up to 8 threats through walls within 100 m for 7 s.',14,'Clear Campaign level 10','level',10,'WALL SCAN · 7 S'],
+ ['Stormfork',0x68eaff,'Refill every magazine. Reload 3× faster for 8 s.',14,'Defeat 20 Campaign Wardens','boss',20,'FAST RELOAD · 8 S'],
+ ['Glacier',0x9baaff,'Freeze visible AI in a 26 m cone for 3 s. Wardens resist part of the effect.',8,'Land 120 finishing headshots','head',120,'FREEZE CONE · 26 M'],
+ ['Vesper',0xef93ff,'Leap high, then glide with a slow descent for up to 4 s.',7,'Get 100 melee eliminations','melee',100,'LEAP + GLIDE · 4 S'],
+ ['Cinderfall',0xff8052,'Clear burn, rust and slow. Move 40% faster for 6 s.',12,'Defeat 900 Campaign enemies','kills',900,'CLEANSE + SPEED · 6 S'],
+ ['Astral Choir',0x99ffcf,'Heal 30% of max HP for yourself and Campaign teammates within 16 m.',20,'Clear Campaign level 25','level',25,'HEAL 30% · 16 M'],
  ['Engine Reactor',0x48ebff,'Ride a torpedo for 8 s. Look to steer. Click again to brake. No damage.',2.6,'Drive 5 km at 72 km/h or faster','drive',5000,'8 S BOOST · NO DAMAGE'],
- ['Cloudbreaker',0x74f6ff,'Dash where you aim, carving a path through enemies.',2,'Land on 15 different roofs at least 25 m high','roofs',15,'AIR DASH · 18 M'],
- ['Nightglass',0xbf90ff,'A shadow bolt hides you from AI for 5 s.',7,'Sprint 500 m in each of the five districts','roads',2500,'VEIL · 95 M'],
- ['Oni Cleaver',0xff7159,'Cleave for triple damage against foes at 40% HP or less.',1.7,'Defeat 15 different Keep Wardens','keep',15,'FINISHER · 8 M'],
- ['Temple Bell',0x91e88c,'Ring a shockwave that interrupts and stuns foes.',6,'Defeat 35 different Keep Wardens','keep',35,'STUN PULSE · 18 M'],
- ['Warden’s Judgment',0xffc34f,'Call down a golden mace slam at your crosshair. Launch foes in a 12 m radius.',6.5,'Defeat all 50 Keep Wardens','keep',50,'SKY SLAM · 75 M']
+ ['Cloudbreaker',0x74f6ff,'Dash up to 18 m where you aim. Works in midair.',3,'Land on 15 different roofs at least 25 m high','roofs',15,'AIR DASH · 18 M'],
+ ['Nightglass',0xbf90ff,'Hide from AI for 5 s, even after switching weapons. Players can still see you.',12,'Sprint 500 m in each of the five districts','roads',2500,'AI CLOAK · 5 S'],
+ ['Oni Cleaver',0xff7159,'Block 60% of incoming damage for 5 s. Switch weapons to counterattack.',14,'Defeat 15 different Keep Wardens','keep',15,'GUARD 60% · 5 S'],
+ ['Temple Bell',0x91e88c,'Interrupt visible AI within 18 m and stun for 4 s. Wardens recover sooner.',11,'Defeat 35 different Keep Wardens','keep',35,'INTERRUPT · 18 M'],
+ ['Warden’s Judgment',0xffc34f,'Block incoming damage for 3 s for yourself and Campaign teammates within 12 m.',24,'Defeat all 50 Keep Wardens','keep',50,'SANCTUARY · 3 S']
 ]
 for(const [name,color,desc] of specials)steelKit.push([name,color,desc])
 const specialKey='riftfire.special.v1',record={level:0,boss:0,head:0,melee:0,kills:0,drive:0,roads:[0,0,0,0,0],roofs:[],keep:[]}
@@ -2423,22 +2432,79 @@ function travelCredit(p,oldX,oldZ,sprinting){
 addEventListener('storage',e=>{
  if(e.key===specialKey){loadRecord();if((tab===4||tab===5)&&mode!=='play')drawKit()}
 })
-// Specials use the same line-of-sight checks and host damage path as ordinary weapons.
+// Specials have their own action path. Network messages carry the ability
+// index and pose only. No projectiles or damage amounts are produced.
+const pulseSize=[8,2.4,0,2.8,3.5,16,0,2.5,3,2,18,12]
+const utilityHint=[
+ 'Scan · Highlights threats through walls for 7 s',
+ 'Charged · Magazines refilled · Triple reload speed for 8 s',
+ 'Glacier · Freezing cone',
+ 'Vesper · High leap and slow descent',
+ 'Cleansed · Move 40% faster for 6 s',
+ 'Astral Choir · Restored up to 30% health',
+ '', 'Cloudbreaker · Air dash', 'Nightglass · Hidden from AI for 5 s',
+ 'Oni guard · 60% less incoming damage for 5 s',
+ 'Temple Bell · Interrupt pulse', 'Sanctuary · Protected for 3 s'
+]
 function relicBurst(i,at,radius){
  if(specialFX.length>=16)specialFX.shift()
  specialFX.push({i,x:at.x,y:at.y,z:at.z,radius,life:.58})
- effect(at,specials[i][1],radius*.6)
+ effect(at,specials[i][1],min(2,radius*.6))
 }
-function specialStatus(p,i){
- if(p.remote||p.dead)return
- if(i===2||i===3||i===10||i===11){
-  const duration=i===2?3:i===3?.8:i===10?4:2
-  p.stun=max(p.stun,duration*(p.boss?.55:1))
-  if(i!==3){
-   p.swing=0;p.cut=p.vault=p.airHammer=null;p.jumps=0
-   if(i===11)p.vy=max(p.vy,13)
+function utilityLight(i,p,dir){
+ const c=specials[i][1]
+ if(pulseSize[i])relicBurst(i,p,pulseSize[i])
+ if(i!==2)return
+ const src=originOf(p),start=add(add(src,scale(dir,.8)),[.2*cos(p.yaw),-.16,-.2*sin(p.yaw)])
+ const tilt=Math.asin(clamp(dir[1],-1,1))
+ for(let j=-5;j<=5;j++){
+  const ray=facing(p.yaw+j*.11,tilt+.044*sin(j*2))
+  shots.push({a:start,b:trace(src,ray,26,p,false).end,c,t:.098,r:.029})
+ }
+}
+// The host controls AI. Merc drones are personal to the local contract.
+// Never move a stunned target or give it a new landing attack.
+function interruptPulse(i,p,dir){
+ const cone=i===2,src=originOf(p)
+ let count=0
+ const targets=realm.role==='guest'?[]:active()
+ if(!realm.floor&&realm.role!=='guest'){
+  for(const c of residents)if(c.target===p.id&&(fighting(c)||c.state==='ready'&&time>=c.armedAt))targets.push(c)
+ }
+ if(OW&&p===player&&contract?.merc)targets.push(...contract.drones)
+ for(const q of targets){
+  if(q.dead||q.remote||range(q,p)>(cone?26:18))continue
+  const v=sub(torso(q),src)
+  if((cone&&dot(v,dir)<.85*hypot(...v))||!visible(p,q))continue
+  q.stun=max(q.stun||0,(cone?3:4)*(q.boss?.55:1))
+  if(!q.drone&&!q.local){
+   q.swing=0;q.vault=q.cut=q.airHammer=null;q.jumps=0
   }
- }else if(i===4){p.fire=3;p.dot=max(p.dot,64)}
+  effect(q,specials[i][1],.68)
+  count++
+ }
+ return count
+}
+function supportPulse(i){
+ if(i===5)player.hp=min(player.max,player.hp+Math.ceil(player.max*.3))
+ if(i===11)buffs.sanctuary=max(buffs.sanctuary||0,3)
+}
+function receiveUtility(i,q,host,seat){
+ if(!q||q.dead||!Number.isInteger(i)||!specials[i]||i===reactorId)return
+ if(host){
+  if(q.blade!==i+4||!q.joined||winner||mode!=='play')return
+  q.nextUtility??=[]
+  if(time<(q.nextUtility[i]||0))return
+  q.nextUtility[i]=time+specials[i][3]-.15
+ }
+ const dir=facing(q.yaw,q.lookPitch||0)
+ utilityLight(i,q,dir)
+ if(host&&(i===2||i===10))interruptPulse(i,q,dir)
+ if(!OW&&(i===5||i===11)&&!player.dead&&mode==='play'&&range(q,player)<=pulseSize[i]){
+  supportPulse(i)
+  say(q.name+' · '+utilityHint[i],2)
+ }
+ if(host)netSend({t:'utility',from:seat,i,f:realm.floor},seat)
 }
 // The reactor moves the rider directly. It never creates a shot or a damage event.
 function stopReactor(){
@@ -2455,7 +2521,7 @@ function propel(p,dt){
 function fireSpecial(i){
  const p=player,s=specials[i]
  if(i===reactorId&&p.reactor)return stopReactor()
- if(!s||!earnedSpecial(i)||!armed||p.steel!==i+4||p.dead||p.stun||p.swing||p.cut||p.attack>0||specialTimers[i]>0||winner||mode!=='play'||ride)return
+ if(!s||!earnedSpecial(i)||!armed||p.steel!==i+4||p.dead||p.stun||p.swing||p.cut||p.airHammer||p.attack>0||specialTimers[i]>0||winner||mode!=='play'||ride)return
  if(i===reactorId){
   p.vx=p.vz=0;p.reactor=boostDuration
   sound('zap',2,.63)
@@ -2463,110 +2529,62 @@ function fireSpecial(i){
   if(realm.links.size)netSend(posePacket())
   return
  }
- const c=s[1],src=originOf(p),dir=facing(p.yaw,pitch),reach=[135,56,26,9,85,62,0,18,95,8,18,75][i]
- const shot=trace(src,dir,reach,p),end=shot.end
- const start=add(add(src,scale(dir,.85)),[.21*cos(p.yaw),-.17,-.21*sin(p.yaw)])
- const enemies=threats()
- if(shot.target&&!enemies.includes(shot.target))enemies.push(shot.target)
- const inView=(q,d,angle=-1)=>{
-  if(q.dead||range(q,p)>d)return false
-  const v=sub(torso(q),src)
-  return dot(v,dir)>=angle*hypot(...v)&&visible(p,q)
- }
- const line=(a,b,w=.05)=>shots.push({a,b,c,t:.098,r:w})
- const hit=(q,n,melee=false)=>{
-  if(!q||q.dead||winner)return
-  specialStatus(q,i)
-  const scaleUp=1+.035*(level()-1)+.15*upgrades[1]
-  damage(q,round(n*scaleUp*(buffs.power?1.35:1)),p,melee?'melee':undefined,i)
-  effect(q,c,.76)
- }
- const focusAt={x:end[0],y:end[1]-.88,z:end[2]}
- let burst=null,radius=0
+ const dir=facing(p.yaw,pitch)
+ let hint=utilityHint[i]
  specialTimers[i]=s[3]
- if(realm.role==='guest')netSend(posePacket())
  swing(p,'special',i===3||i===9?.54:.38)
- realm.spawn=0
- if(i===8)buffs.veil=max(5,buffs.veil||0)
- if(!OW&&realm.role!=='guest')hearShot()
- if(!OW||!realm.floor)witnessFire(p)
- if(i===0){
-  const stop=trace(src,dir,reach,p,false)
-  const piercing=[]
-  for(const q of enemies){
-   if(q.dead)continue
-   const t=rayBox(src,dir,q.x,q.y+1,q.z,.53,1.05,.53,stop.len)
-   if(t<stop.len)piercing.push({q,t})
+ switch(i){
+  case 0: buffs.scan=7;break
+  case 1: p.ammo=guns.map(g=>g.size);buffs.charged=8;break
+  case 2: case 10:{
+   const count=interruptPulse(i,p,dir)
+   if(realm.role!=='guest')hint+=' · '+count+' stopped'
+   break
   }
-  piercing.sort((a,b)=>a.t-b.t)
-  for(const a of piercing.slice(0,5))hit(a.q,540)
-  line(start,stop.end,.085)
- }else if(i===1){
-  let last=shot.target||enemies.filter(q=>inView(q,reach,.965)).sort((a,b)=>range(a,p)-range(b,p))[0]
-  const visited=new Set()
-  if(!last)line(start,end)
-  for(let j=0;last&&j<6;j++){
-   const a=last;visited.add(a)
-   if(!j)line(start,torso(a))
-   const next=enemies.filter(q=>!visited.has(q)&&!q.dead&&range(q,a)<17&&visible(a,q)&&visible(p,q)).sort((x,y)=>range(x,a)-range(y,a))[0]
-   if(next)line(torso(a),torso(next),.083)
-   hit(a,410-j*32);last=next
-  }
- }else if(i===2){
-  for(const q of enemies)if(inView(q,reach,.85))hit(q,275)
-  for(let j=-5;j<=5;j++){
-   const ray=facing(p.yaw+j*.11,pitch+.044*sin(j*2))
-   line(start,trace(src,ray,reach,p,false).end,.029)
-  }
- }else if(i===3||i===9||i===10){
-  const cleave=i===9
-  for(const q of enemies)if(inView(q,reach,cleave?.24:-1)){
-   hit(q,cleave?(q.hp<=q.max*.4?1440:480):i===3?375:320,i!==10)
-  }
-  burst=p;radius=reach;impact=.12
- }else if(i===4||i===11){
-  line(start,end)
-  const slam=i===11
-  burst=shot.target||focusAt;radius=slam?12:8
-  for(const q of enemies)if(!q.dead&&range(burst,q)<=radius&&visible(p,q)&&visible(burst,q)){
-   hit(q,slam?980:285)
-  }
-  impact=slam?.3:.14
- }else if(i===5){
-  const targets=enemies.filter(q=>inView(q,reach,.48)).sort((a,b)=>range(p,a)-range(p,b)).slice(0,6)
-  for(let j=0;j<6;j++){
-   const q=targets[j%targets.length],a=add(start,[.54*cos(j*PI/3),.52*sin(j*PI/3),0])
-   line(a,q?torso(q):end,.052)
-   if(q)hit(q,176)
-  }
- }else if(i===7){
-  p.cut={dir,hits:new Set(),left:.36,speed:50,reach:4.7,special:true}
-  p.vy=dir[1]*31+6;p.vx=p.vz=0
-  burst=p;radius=3.4
- }else if(i===8){
-  line(start,end,.072);hit(shot.target,490)
-  burst=p;radius=2.6
+  case 3: p.vy=25;buffs.glide=4;break
+  case 4:
+   p.slow=p.fire=p.dot=p.burnAt=p.rust=p.rustTick=p.pulseUntil=0
+   buffs.speed=max(6,buffs.speed||0)
+   break
+  case 5: case 11: supportPulse(i);break
+  case 7:
+   p.cut={dir,hits:new Set(),left:.36,speed:50,special:true}
+   p.vy=dir[1]*31+6;p.vx=p.vz=0
+   break
+  case 8: buffs.veil=max(5,buffs.veil||0);break
+  case 9: buffs.guard=5;break
  }
- if(burst)relicBurst(i,burst,radius)
- if(realm.links.size)netSend({t:'fire',f:realm.floor,from:realm.id,end,special:i,burst:burst?[burst.x,burst.y,burst.z,radius]:null})
- sound('zap',[3,0,1,2][i%4],.96)
+ utilityLight(i,p,dir)
+ if(realm.links.size){
+  netSend(posePacket())
+  netSend({t:'utility',f:realm.floor,from:realm.id,i})
+ }
+ sound('zap',[3,0,1,2][i%4],.84)
+ say(hint,2)
 }
 function paintBursts(){
  for(const f of specialFX){
   const u=1-f.life/.58,r=max(.12,f.radius*(1-(1-u)**3)),color=specials[f.i][1]
-  const slam=f.i===11,ring=f.i===10
-  if(!canSeeBox(f.x,f.y+(slam?9:1),f.z,r+1,slam?10:1.5,r+1))continue
-  const y=f.y+(slam?.16:1.02),width=.085*(1-u)+.008
+  const ward=f.i===11||f.i===9,ring=f.i===10
+  if(!canSeeBox(f.x,f.y+1.5,f.z,r+1,2,r+1))continue
+  const y=f.y+(ward?.18:f.i===3?.25:1.02),width=.065*(1-u)+.008
   for(let j=0;j<24;j++){
    const a=j*TAU/24,b=(j+.93)*TAU/24
    rod([f.x+r*sin(a),y,f.z+r*cos(a)],[f.x+r*sin(b),y,f.z+r*cos(b)],width,color,width,4,2)
-   if(slam&&j%3===0){
-    const x=f.x+.52*r*sin(a),z=f.z+.52*r*cos(a)
-    rod([x,y,z],[x,y+15*(1-u),z],.19*(1-u),color,.02,6,2)
+   const x=f.x+r*sin(a),z=f.z+r*cos(a)
+   if(ward&&j%2===0){
+    const h=y+.01+2.55*sin(PI*u)
+    rod([x,y,z],[x,h,z],width,color,width*.3,5,1.8)
+    rod([x,h,z],[f.x+r*sin(b),h,f.z+r*cos(b)],width,color,width,4,1.8)
    }
+   if(f.i===5&&j%3===0){
+    const h=y+u*1.65
+    rod([x,h-.31,z],[x,h+.31,z],width,color,width,5,2)
+    rod([x-.31*cos(a),h,z+.31*sin(a)],[x+.31*cos(a),h,z-.31*sin(a)],width,color,width,5,2)
+   }
+   if((f.i===3||f.i===4||f.i===8)&&j%2===0)gem(x,y+2.4*u*sin(j),z,width,.33,color,2)
    if(ring&&j%2===0)gem(f.x+r*sin(a),y+.85,f.z+r*cos(a),width,.62,color,1.9)
   }
-  if(slam)rod([f.x,y,f.z],[f.x,y+18,f.z],.75*(1-u),0xffed9a,.1,8,2)
  }
 }
 
@@ -2905,7 +2923,7 @@ function sweep(p,dir,reach,wide,base,hits){
 }
 function strike(p,alternate=false){
  const user=p===player,k=p.steel
- if(p.dead||winner||p.cut||p.stun||user&&!armed)return
+ if(p.dead||winner||p.cut||p.stun||k>=3||user&&!armed)return
  if(k===2&&p.airHammer){
   if(user&&p.vy!==0){p.airHammer.dive=true;p.vy=min(p.vy,-24);sound('swap')}
   return
@@ -3007,7 +3025,8 @@ function showSpearPath(){
 }
 function aerialCut(p,dt){
  const cut=p.cut,u=min(dt,cut.left),[x,y,z]=cut.dir
- const slice=()=>sweep(p,cut.dir,cut.reach,.28,cut.special?365:p===player?152:66,cut.hits)
+ // Cloudbreaker shares the movement integrator only, including on old saves.
+ const slice=()=>{if(!cut.special)sweep(p,cut.dir,cut.reach,.28,p===player?152:66,cut.hits)}
  slice()
  let stepSize=cut.speed*u
  if(p.vault)stepSize=min(stepSize,dist(p,p.vault)/max(.001,hypot(x,z)))
@@ -3650,7 +3669,7 @@ function roundReset(){
  sizePool(stage()[1])
  changeWorld(plannedMap)
  battleAge=combo=notice=hitTime=flash=hurtTimer=settle=0;winner=null;drops.length=0
- feed.length=shots.length=fx.length=0
+ feed.length=shots.length=fx.length=specialFX.length=0
  for(let o of props)o.hp=o.durability||(o.kind==='crate'?44:105)
  refresh();pitch=[.125,.11,.21,.135,.175][mapId];itemWait=impact=0;cancelSpear();spears.length=0;buffs={};turret=null
  spawned=takedowns=0;player.startX=entry.x;player.startZ=entry.z
@@ -3772,7 +3791,7 @@ function fleeHand(c,casters){
  else c.dir=angle
 }
 function witnessFire(shooter){
- if(realm.role==='guest'||shooter===player&&buffs.veil)return
+ if(realm.role==='guest'||(shooter===player?buffs.veil:shooter.veil))return
  let responders=residents.filter(c=>c.target===shooter.id&&(c.state==='ready'||fighting(c))).length
  for(const c of residents){
   if(c.dead||c.state!=='walk'||(c.x-shooter.x)**2+(c.z-shooter.z)**2>1444||range(c,shooter)>38||!visible(c,shooter))continue
@@ -4021,7 +4040,7 @@ function streetLife(dt){
   const p=streetTarget(c.target),kit=streetKit[OW?district(c.x,c.z):mapId]
   if(!p||p.dead||time>c.until||time-c.seen>2.75||range(c,p)>46){runFrom(c,p||player);continue}
   if(time>=c.check){
-   c.check=time+.14;c.clear=!(p===player&&buffs.veil)&&visible(c,p)
+   c.check=time+.14;c.clear=!(p===player?buffs.veil:p.veil)&&visible(c,p)
    if(c.clear){c.seen=time;c.lastX=p.x;c.lastZ=p.z}
   }
   if(!c.clear){
@@ -4039,7 +4058,7 @@ function streetLife(dt){
   if(c.wind){
    if(time>=c.wind){
     c.wind=0
-    if(p!==player||!buffs.veil)respond(c,p)
+    if(!(p===player?buffs.veil:p.veil))respond(c,p)
    }
   }else if(range(c,p)>kit.reach*.88){
    walkStreet(c,c.dodge>time?c.dir:a,factor*(mapId===3?4:4.9),dt)
@@ -4101,7 +4120,7 @@ function step(dt){
   }else p.dot=p.burnAt=0
   if(grips.has(p))continue
   if(p.load){
-   p.load=max(0,p.load-dt*(p===player?1+upgrades[2]*.2:1))
+   p.load=max(0,p.load-dt*(p===player?reloadRate():1))
    if(!p.load){p.ammo[p.kind]=guns[p.kind].size;if(p===player)sound('swap')}
   }
   const xBefore=p.x,zBefore=p.z
@@ -6000,6 +6019,28 @@ function updateQuickSkins(){
  }
  quickTick=tick
 }
+// Reuse a small overlay pool. The scan intentionally skips line of sight,
+// but only places markers inside the camera's field of view.
+const scanMarks=[]
+function updateScan(p){
+ let used=0
+ if(buffs.scan&&!p.dead){
+  const targets=threats().filter(q=>range(p,q)<=100).sort((a,b)=>range(a,p)-range(b,p))
+  for(const q of targets){
+   const v=sub(torso(q),eye),z=dot(v,fw)
+   if(z<=0||abs(dot(v,rt))*lens>z*aspect||abs(dot(v,up))*lens>z)continue
+   let el=scanMarks[used]
+   if(!el){
+    el=document.createElement('div');el.className='scanMark'
+    $('markers').append(el);scanMarks.push(el)
+   }
+   place(el,q,q.y+1,false)
+   el.textContent=round(range(p,q))+' m'
+   if(++used===8)break
+  }
+ }
+ for(let j=used;j<scanMarks.length;j++)scanMarks[j].hidden=true
+}
 function hud(){
  const p=player,k=p.kind,g=guns[k],enemies=active()
  let closest=enemies.sort((a,b)=>dist(a,p)-dist(b,p))[0],boss=enemies.find(a=>a.boss)
@@ -6048,7 +6089,7 @@ function hud(){
   const label='<span>'+Math.ceil(o.hp)+'</span><b>'+(o.stun?'✦ ':o.fire?'◆ ':o.slow?'❄ ':'')+o.name.toUpperCase()+'</b> '+guns[o.kind].name+'<small'+(o.gear>=0?' class="inUse"':'')+'>'+steelKit[o.steel][0]+(gear?' · '+gear:'')+'</small><div><i style="background:'+c+';width:'+100*o.hp/o.max+'%"></i></div>'
   if(tag.last!==label){tag.innerHTML=label;tag.last=label}
  }
- localLabels(occupied)
+ localLabels(occupied);updateScan(p)
  $('combo').textContent=combo>1&&time<comboEnd?combo+' HIT COMBO':''
  $('life').style.width=100*p.hp/p.max+'%';$('num').textContent=Math.ceil(p.hp)
  $('incoming').style.opacity=p.dead?0:min(1,hurtTimer*2)
@@ -6082,7 +6123,7 @@ function hud(){
  $('rounds').textContent=String(p.ammo[k]).padStart(2,'0')
  $('capacity').textContent='/ '+g.size
  $('ammo').style.setProperty('--gun','#'+g.color.toString(16))
- $('ammoState').textContent=p.load?'RELOADING　'+(p.load/(1+upgrades[2]*.2)).toFixed(1)+' s':g.label.toUpperCase()
+ $('ammoState').textContent=p.load?'RELOADING　'+(p.load/reloadRate()).toFixed(1)+' s':g.label.toUpperCase()
  $('fill').style.width=100*(p.load?1-p.load/g.load:p.ammo[k]/g.size)+'%'
  }
  if(OW)frontierHud();else if(realm.role!=='solo')squadHud()
@@ -6406,7 +6447,7 @@ function drawSpecials(catalog,card){
   div.append(btn)
  }
  $('statline').textContent=armoryGift?'All '+(guns.length+steelKit.length)+' weapons unlocked in both modes. '+(armoryStored?'Saved in this browser.':'Storage off · session only.'):
-  specialStored?'Use in either mode. Press 9 to cycle unlocked specials. Left click to use.':'Storage unavailable. New unlocks only last this session.'
+  specialStored?'Only Bloody Hand deals damage. Press 9 to cycle specials. Left click to activate.':'Storage unavailable. New unlocks only last this session.'
  specials.forEach(([name,hue,desc,delay,challenge,key,goal],i)=>{
   if(category(i)!==specialGroup)return
   const have=earnedSpecial(i),on=armed&&selectedSteel===i+4
@@ -6415,7 +6456,7 @@ function drawSpecials(catalog,card){
   const state=on?'EQUIPPED':have?'EQUIP ›':'LOCKED'
   const detail=key==='roads'&&!have?'<small>'+record.roads.map((m,j)=>maps[j].name+' '+floor(m)+' m').join(' · ')+'</small>':''
   card(catalog,'#'+hue.toString(16),on,
-   '<i>'+state+'<strong>'+delay+' s</strong></i>'+showcase('s'+(4+i))+'<b>'+name+'</b><span>'+desc+'</span><small>'+challenge+'</small>'+detail+
+   '<i>'+state+'<strong>'+delay+' s CD</strong></i>'+showcase('s'+(4+i))+'<b>'+name+'</b><span>'+desc+'</span><small>'+challenge+'</small>'+detail+
    '<div class="specialTrack"><div style="width:'+(have?100:100*value/goal)+'%"></div></div><strong>'+(have?'✓ UNLOCKED':meter)+'</strong>',()=>{
     if(player.cut||player.airHammer){$('statline').textContent='Finish your attack before switching.';return}
     equipSteel(i+4);drawKit()
@@ -7507,7 +7548,7 @@ function enterZone(f,at,restart=false){
  realm.floor=f;realm.y=f?(f-1)*storey:0;floorPlane=f?realm.y:null
  wave=f?f-1:0;currentStage=difficulty(wave)
  for(const a of actors.slice(1))a.dead=1
- streetShots.length=shots.length=fx.length=drops.length=spears.length=0
+ streetShots.length=shots.length=fx.length=specialFX.length=drops.length=spears.length=0
  if(f){
   makeHall(f)
   for(let i=0;i<perFloor;i++){
@@ -7833,14 +7874,13 @@ function readCampaign(m){
  if((fresh||wasLive!==realm.live)&&mode!=='play'&&mode!=='celebrate')drawMenu()
 }
 function squadAction(m,q){
- if(!q||q.dead||winner||mode!=='play')return
+ if(!q||q.dead||winner||mode!=='play'||(m.special!=null&&m.special!==-1))return
  if(m.t==='guard'&&Number.isInteger(m.id)&&netOK(m.id,1,spawned)&&netOK(m.amount,.001,5000)){
   const p=actors[m.id]
   if(p.dead)return
   // Guest projectiles, area attacks, burn and deployables all go through host damage.
   if(netOK(m.slow,0,9))p.slow=max(p.slow,m.slow)
   if(netOK(m.fire,0,3)&&netOK(m.dot,0,400)){p.fire=max(p.fire,m.fire);p.dot=max(p.dot,m.dot)}
-  if(Number.isInteger(m.special)&&specials[m.special]&&q.blade===m.special+4)specialStatus(p,m.special)
   damage(p,m.amount,q,m.method)
   if(!p.dead&&p.state!=='alert')investigate(p,{x:q.x,y:q.y,z:q.z},5)
  }else if(m.t==='cover'&&Number.isInteger(m.id)&&props[m.id]&&netOK(m.amount,0,5000))breakProp(props[m.id],m.amount)
@@ -7967,6 +8007,7 @@ function syncWorld(){
     a.airHammer?.x??0,a.airHammer?.z??0,a.airHammer?.age??-1,a.jumps]),seats:[0,...realm.links.keys()]})
 }
 function netHit(p,n,from,special=-1){
+ if(special!==-1)return
  const fromSeat=from.remote?from.seat:from===player?realm.id:-1
  if(p.remote){
   if(p.shield||p.dead)return
@@ -7980,7 +8021,8 @@ function netHit(p,n,from,special=-1){
  }
 }
 function receive(m,seat){
- if(!m||typeof m!=='object'||m.special===reactorId)return
+ // Older clients attached special indices to hit, guard, fire and boss messages.
+ if(!m||typeof m!=='object'||(m.special!=null&&m.special!==-1))return
  const host=realm.role==='host'
  if(!host&&m.t==='welcome'&&goodSeat(m.seat)){
   realm.id=m.seat;realm.ready=true;realm.seq=-1;realm.roomSeats=2
@@ -8048,6 +8090,7 @@ function receive(m,seat){
  }
  if(m.f!==realm.floor)return
  const q=realm.mates.get(host?seat:m.from)
+ if(m.t==='utility')return receiveUtility(m.i,q,host,seat)
  if(host&&['grasp','cast','drop'].includes(m.t))return gripCommand(m,q)
  if(!host&&m.t==='handCast'){if(clutch){clutch=false;handCast=.36;handCool=handDelay;sound('zap',2)}return}
  if(!host&&m.t==='missGrip'){clutch=false;handCool=0;say('Target out of reach',1);return}
@@ -8068,7 +8111,6 @@ function receive(m,seat){
  if(m.t==='boss'&&host&&q&&!q.dead&&Number.isInteger(m.id)&&netOK(m.id,1,5)&&netOK(m.amount,0,1200)){
   const p=actors[m.id]
   if(!p.dead&&p.boss&&range(q,p)<150&&visible(q,p)){
-   if(Number.isInteger(m.special)&&specials[m.special]&&q.blade===m.special+4)specialStatus(p,m.special)
    damage(p,m.amount,q)
   }
  }
@@ -8085,12 +8127,8 @@ function receive(m,seat){
   else if(host)netSend(m,seat)
  }
  if(m.t==='fire'&&q&&Array.isArray(m.end)&&m.end.length===3&&m.end.every(n=>netOK(n,-650,650))){
-  const spec=Number.isInteger(m.special)&&specials[m.special]
-  if(spec&&Array.isArray(m.burst)&&m.burst.length===4&&m.burst.every(x=>netOK(x,-600,600))&&netOK(m.burst[3],0,18)){
-   const [x,y,z,r]=m.burst;relicBurst(m.special,{x,y,z},r)
-  }
   q.shotAt=time;q.cycleDuration=min(.6,guns[q.kind].delay);q.cycleGun=q.kind
-  q.kick=1;shots.push({a:originOf(q),b:m.end,t:.098,r:spec?.053:.021,c:spec?spec[1]:seatPaint[q.seat]})
+  q.kick=1;shots.push({a:originOf(q),b:m.end,t:.098,r:.021,c:seatPaint[q.seat]})
   if(host&&!q.dead){
    if(!realm.floor)witnessFire(q)
    if(!OW){hearShot(q);const src=originOf(q),v=sub(m.end,src),len=hypot(...v);if(len>.01)reportShot(src,unit(v),{len,end:m.end},false,q)}
@@ -8812,7 +8850,7 @@ function tickCity(dt){
   if(d.stun)continue
   d.phase+=dt*(d.slow?.18:.62)
   d.x=goal.x+4.4*sin(d.phase);d.z=goal.z+4.4*cos(d.phase);d.y=2+.6*sin(2*d.phase)
-  if(dist(d,player)<26&&visible(d,player)&&(d.attack-=dt)<=0){
+  if(!buffs.veil&&dist(d,player)<26&&visible(d,player)&&(d.attack-=dt)<=0){
    d.attack=3.4;arc(d,player,0xff522c);damage(player,9,d)
   }
  }
@@ -8962,6 +9000,9 @@ if(skinGift||typeof location!=='undefined'&&new URLSearchParams(location.search)
  openStudio(inHandKey())
  if(skinGift&&tryFinish===-1)showFinish(8)
  $('nav').scrollIntoView?.({block:'nearest'})
+}
+if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('tab')==='specials'){
+ tab=4;drawKit();$('nav').scrollIntoView?.({block:'nearest'})
 }
 if(armoryGift)$('statline').scrollIntoView?.({block:'nearest'})
 if(handLink||handGift)$('relic').scrollIntoView?.({block:'nearest'})
