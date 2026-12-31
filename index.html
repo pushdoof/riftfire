@@ -505,7 +505,7 @@ function artDraw(id,part=0,deploy=0){
 function fetchArt(name){
  if(typeof fetch!=='function'||typeof DecompressionStream!=='function')return Promise.resolve(null)
  if(!artPacks.has(name)){
-  const job=fetch('./meshes/'+name+'.rfz').then(async r=>{
+  const job=fetch('./meshes/'+name+'.rfz'+(name==='arsenal'||name==='gear'?'?armory=2':'')).then(async r=>{
    if(!r.ok)throw Error('HTTP '+r.status)
    const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
    return unpackArt(data)
@@ -1118,18 +1118,38 @@ function limb(a,b,r,R,c,n=9){
  })
 }
 // Camera-space weapon rig. A common sight line keeps the reticle centered.
-function receiver(k,recoil,reloading,detail,index=player.kind,external=false){
- // A separate magazine, slide and pump follow the live rig.
+function magTravel(q){
+ const release=smooth(.35,1,q)
+ return [-.105*release,-.247*q,.031*release]
+}
+function gunCycle(p){
+ const age=p.cycleGun===p.kind?time-p.shotAt:Infinity
+ const k=p.kind%4
+ const u=clamp(age/(p.cycleDuration||.1),0,1)
+ // The pump moves after the shot. The bolt and charge rings settle before the next shot.
+ const pump=k===2?smooth(.13,.41,u)*(1-smooth(.53,.84,u)):0
+ const slide=smooth(0,.12,u)*(1-smooth(.14,k===3?.68:.84,u))
+ return {pump,slide,flash:age>=0?1-smooth(.006,.049,age):0}
+}
+function receiver(k,recoil,reloading,detail,index=player.kind,external=false,cycle=null){
  if(detail&&artDraw(index)){
-  group(0,-.26*reloading,0,0,0,0,()=>artDraw(index,1))
-  if(k===2)group(0,0,-.09*recoil,0,0,0,()=>artDraw(index,2))
-  group(0,0,-.049*recoil,0,0,0,()=>artDraw(index,3))
+  const {pump,slide,flash}=cycle||{pump:0,slide:0,flash:0}
+  const travel=magTravel(reloading)
+  group(...travel,0,0,-.21*reloading,()=>artDraw(index,1))
+  if(k===2)group(0,0,-.089*pump,0,0,0,()=>artDraw(index,2))
+  group(0,0,-.051*slide,0,0,0,()=>artDraw(index,3))
+  group(0,0,-.026*slide,0,0,0,()=>artDraw(index,5))
   if(external||stream===portraitBuffer)artDraw(index,4)
-  else for(let j=0;j<5;j++)box((j-2)*.012,.009,-.212,.008,.021,.004,player.ammo[index]/guns[index].size>j/5?guns[index].color:0x41546b,1.8)
-  if(recoil>.56){
-   const tip=[.51,.35,.48,.73][k]
-   gem(0,0,tip+.085,.09,.17,guns[index].color,1.91)
-   rod([0,0,tip],[0,0,tip+.30],.065,0xfff5b9,.004,7,2)
+  else for(let j=0;j<5;j++)box((j-2)*.012,.009,-.218,.008,.021,.004,player.ammo[index]/guns[index].size>j/5?guns[index].color:0x41546b,1.8)
+  if(flash>0){
+   const tip=[.51,.35,.48,.73][k],reach=[.2,.12,.185,.32][k]*flash
+   for(const x of k===2?[-.041,.041]:[0]){
+    rod([x,0,tip],[x,0,tip+reach],.032*flash,0xfff6db,.002,7,2)
+    for(let j=0;j<5;j++){
+     const a=j*TAU/5+index
+     rod([x,0,tip+.005],[x+.063*flash*cos(a),.063*flash*sin(a),tip+reach*(j%2?.36:.65)],.015*flash,guns[index].color,.001,4,1.96)
+    }
+   }
   }
   return
  }
@@ -1188,8 +1208,11 @@ function receiver(k,recoil,reloading,detail,index=player.kind,external=false){
  }
 }
 // Shared forged weapon meshes, hilt at the local origin, tip along +Y.
-function forged(k){
- if(artDraw(24+k))return
+function forged(k,force=0){
+ if(artDraw(24+k)){
+  if(k===2)group(0,-.026*force,0,0,0,0,()=>artDraw(26,1))
+  return
+ }
  const glow=steelKit[k][1],alloy=0x435572,pale=0xd4e7f6,bronze=0xc18444
  const len=[.23,.68,.22][k]
  tube(0,-len,0,.029,.026,len+.2,ink,10)
@@ -1258,6 +1281,25 @@ function animatePose(p,dt,fallSpeed){
   p.poseTilt=follow(p.poseTilt,p.tilt,16)
  }
 }
+// Sample the tip after the wrist transform. Retain a short camera-space
+// trace only during the attacking stroke, never across throws or swaps.
+const bladeSamples=[]
+function edgeTrace(p,tip,enabled){
+ if(!enabled||!p.swing||p.returnTime&&p.steel===1){bladeSamples.length=0;return}
+ const point=transform(tip),last=bladeSamples[bladeSamples.length-1]
+ if(last&&(last.id!==p.steel||last.left<p.swing||time<last.t))bladeSamples.length=0
+ while(bladeSamples.length&&time-bladeSamples[0].t>.082)bladeSamples.shift()
+ if(!bladeSamples.length||time>last.t)bladeSamples.push({point,t:time,id:p.steel,left:p.swing})
+}
+function drawEdgeTrace(p){
+ const latest=bladeSamples[bladeSamples.length-1]
+ if(!latest||latest.t!==time||latest.id!==p.steel||!p.swing)return
+ for(let j=1;j<bladeSamples.length;j++){
+  const a=bladeSamples[j-1],b=bladeSamples[j],r=.009*(1-(time-b.t)/.082)
+  if(hypot(...sub(a.point,b.point))<.007)continue
+  rod(a.point,b.point,r*.57,steelKit[p.steel][1],r,5,1.93)
+ }
+}
 function steelView(p,t){
  const k=p.steel,phase=p.swing?smooth(0,1,1-p.swing/p.swingMax):0
  const arc=sin(PI*phase),lift=p.airHammer?smooth(0,1,p.jumps*.56):0
@@ -1266,23 +1308,30 @@ function steelView(p,t){
  let tilt=.73,roll=-.18,yaw=-.32
  if(k===0){
   // Sweep across the reticle from high right to low left, then recover.
-  const t=smooth(.11,.51,phase)*(1-smooth(.63,1,phase))
+  const t=smooth(.045,.36,phase)*(1-smooth(.55,1,phase))
   x+=.07*arc-.61*t;y+=.26*arc-.29*t
   tilt=.85+.49*arc;yaw=-.42-.35*arc;roll=-.43+1.58*t
  }else if(k===1){
   const toss=p.pose==='throw'&&p.swing
-  x-=.13*arc;y+=arc*(toss?.35:.13);z+=arc*.45
-  tilt=1.16+.31*arc+.20*drawAmount;yaw=-.115-.035*arc+.12*drawAmount;roll=-.14*drawAmount
+  const jab=smooth(0,.19,phase)*(1-smooth(.29,.99,phase))
+  x-=.15*jab;y+=jab*(toss?.35:.15);z+=jab*(toss?.28:.53)
+  tilt=1.16+.375*jab+.20*drawAmount;yaw=-.115+.025*jab+.12*drawAmount;roll=-.14*drawAmount
   x+=.02*drawAmount;y+=.135*drawAmount;z-=.12*drawAmount
  }else{
-  x+=.035+.03*lift-.21*arc;y+=.1*lift-.21*arc;z+=.085;tilt=.98-.29*lift+.97*arc;roll=-.23+.51*arc;yaw=-.23
+  const smash=smooth(.012,.24,phase)*(1-smooth(.32,1,phase))
+  const fall=p.airHammer?.dive?smooth(0,23,-p.vy):0,shock=sin(PI*p.landing)
+  x+=.035+.03*lift-.23*smash;y+=.1*lift-.165*smash-.095*shock
+  z+=.085+.18*smash;tilt=.98-.29*lift+.95*smash+.66*fall+.4*shock
+  roll=-.23+.51*smash;yaw=-.23
  }
+ x-=.053*p.sprint+.132*(p.lean||0);roll+=.43*(p.lean||0);tilt+=.17*p.sprint
  const grip=[x,y,z],wrist=[x+.046,y-.07,z-.083]
  limb([.4,-.46,.08],wrist,.106,.066,0x253443,12)
  limb(wrist,grip,.07,.064,0x152033,10)
  rod(wrist,add(wrist,[-.012,.018,.027]),.072,steelKit[k][1],.072,12,1.62)
  group(x,y,z,yaw,tilt,roll,()=>{
-  if(k!==1||!p.returnTime)forged(k)
+  if(k!==1||!p.returnTime)forged(k,k===2?max(arc,sin(PI*p.landing)):0)
+  edgeTrace(p,[[.096,1.2,0],[0,1.47,0],[0,.978,0]][k],phase<.49)
   oval(0,0,-.036,.074,.096,.059,0x202e45,10)
   for(let j=0;j<4;j++){
    const v=(j-1.5)*.037
@@ -1296,7 +1345,8 @@ function enemySteel(p){
  const phase=p.swing?smooth(0,1,1-p.swing/p.swingMax):0
  const swing=sin(PI*phase)
  if(p.steel===1&&p.returnTime)return
- group(.18,1.28,.34,0,p.airHammer?.12:p.steel===1?1.36:1.64*swing, -.45+(p.steel===0?1.9:.6)*swing,()=>forged(p.steel))
+ const thrust=p.steel===1
+ group(.18,1.28,.34+(thrust?.44*swing:0),0,p.airHammer?.12:thrust?1.31+.24*swing:.29+1.45*swing,-.45+(p.steel===0?1.9:thrust?.45:.6)*swing,()=>forged(p.steel,swing))
 }
 // A segmented gauntlet. Phalanges curl inward while the seal stays facing the camera.
 function handView(p,t,display=false){
@@ -1312,7 +1362,7 @@ function handView(p,t,display=false){
   rod(at(.58+i*.129),at(.598+i*.129),r,edge,r-.002,10,1.9)
  }
  group(x,y,z,display?0:-.27,display?0:.44+cast*.59,display?0:-.23-.17*f,()=>{
-  if(display&&artMeshes.has(27)){artDraw(27);artDraw(27,1);return}
+  const rigged=!!artMeshes.get(27)?.[2]
   if(!artDraw(27,1)){
    oval(0,0,0,.073,.091,.046,metal,12)
    oval(0,.002,-.018,.067,.073,.037,blood,10)
@@ -1323,12 +1373,17 @@ function handView(p,t,display=false){
    rod([0,-.028,-.05],[a[0],a[1],-.032],.004,edge,.003,5,2)
    for(let j=0;j<3;j++){
     const bend=.08+j*.19+f*(.53+j*.75)-cast*.25+.035*sin(4*t+i)
-    const len=l*[.42,.32,.26][j]
-    const b=add(a,[len*s*(.21-.18*f),len*cos(bend),len*sin(bend)])
-    rod(a,b,.017-j*.002,j===1?blood:metal,.014-j*.002,8)
-    oval(...a,.017-j*.002,.016,.016-j*.002,blood,7)
-    rod(add(a,[0,0,-.014+j*.002]),add(b,[0,0,-.013+j*.002]),.004,edge,.002,5,2)
-    if(j===2)rod(b,add(b,[0,.024*cos(bend+.4),.024*sin(bend+.4)]),.011,0xff9e8c,.001,6,1.85)
+    const len=rigged?[.05,.038,.031][j]:l*[.42,.32,.26][j]
+    const fan=s*(.21-.18*f)
+    const b=add(a,[len*sin(fan),len*cos(bend)*cos(fan),len*sin(bend)*cos(fan)])
+    if(rigged){
+     group(...a,0,bend,-fan,()=>group(0,-[.06,.11,.148][j],0,0,0,0,()=>artDraw(27,j+2)))
+    }else{
+     rod(a,b,.017-j*.002,j===1?blood:metal,.014-j*.002,8)
+     oval(...a,.017-j*.002,.016,.016-j*.002,blood,7)
+     rod(add(a,[0,0,-.014+j*.002]),add(b,[0,0,-.013+j*.002]),.004,edge,.002,5,2)
+     if(j===2)rod(b,add(b,[0,.024*cos(bend+.4),.024*sin(bend+.4)]),.011,0xff9e8c,.001,6,1.85)
+    }
     a=b
    }
   }
@@ -1377,6 +1432,15 @@ function relicModel(i,t,kick,boost=false,spin=t*1.6){
  }
  const pipe=(x,y,z,len,r,col,b=1)=>rod([x,y,z],[x,y,z+len],r,col,r,9,b)
  if(artDraw(28+i)){
+  if(i===0||i===8)group(0,0,-kick*(i===0?.115:.067),0,0,0,()=>artDraw(28+i,1))
+  if(i===1||i===2||i===4){
+   const axis=i===1?.608:i===2?.13:.12
+   const theta=i===1?t*1.3:i===2?kick*.36:t*.67+kick*PI/4
+   group(0,axis,0,0,0,theta,()=>group(0,-axis,0,0,0,0,()=>artDraw(28+i,1)))
+  }
+  if(i===5||i===11)group(0,.026*kick,0,t*(i===5?1.66:.24)+kick*.46,0,0,()=>artDraw(28+i,1))
+  if(i===10)group(0,.39,0,0,0,kick*.37*sin(t*29),()=>group(0,-.39,0,0,0,0,()=>artDraw(38,1)))
+
   if(i===reactorId){
    // The same casing and etched badge as the Blender showcase. Spin the
    // helical vanes around their actual shaft, independently of the housing.
@@ -1562,15 +1626,17 @@ function specialView(i,p,t){
   return
  }
  const wind=p.pose==='special'&&p.swing?1-p.swing/p.swingMax:0
- const recoil=[0,2,4,8].includes(i)?smooth(0,.09,wind)*(1-smooth(.09,.76,wind)):smooth(0,.34,wind)*(1-smooth(.38,1,wind))
+ const recoil=[0,2,4,8].includes(i)?smooth(0,.09,wind)*(1-smooth(.09,.76,wind)):smooth(0,i===9?.36:.23,wind)*(1-smooth(.38,1,wind))
  const gun=[0,2,4,8].includes(i),slash=[3,7,9].includes(i)
- const x=(gun?.292:.267)+.013*cos(p.step)*p.stride-(slash?.47:.06)*recoil
+ const x=(gun?.292:.267)+.013*cos(p.step)*p.stride-(slash?.47:.06)*recoil-.1*(p.lean||0)
  const y=-.229-.18*p.drawLift+.009*sin(2*p.step)*p.stride+.005*sin(t*3)+.036*recoil
- const z=.56+(gun?-.073:.19)*recoil
+ const z=.56+(gun?-.073:i===7?.43:.19)*recoil
  limb([.414,-.49,.08],[x,y,z],.106,.064,ink,10)
  const lean=i===10?.36:i===11?.70:i===7?.69:.58
- group(x,y,z,gun?-.135:-.14,gun?-.048-.14*recoil:lean+.48*recoil,gun?-.035:-.20+(slash?1.65:.23)*recoil,()=>{
+ const sweep=i===3?1.83:i===7?.69:i===9?1.39:.23
+ group(x,y,z,gun?-.135:-.14,gun?-.048-.14*recoil:lean+(i===9||i===11?1.12:i===7?.85:.48)*recoil,(gun?-.035:-.20+sweep*recoil)+.32*(p.lean||0),()=>{
   relicModel(i,t,recoil)
+  if(slash)edgeTrace(p,i===3?[-.611,.365,0]:i===7?[.04,1.16,0]:[.144,.856,0],wind<.45)
   oval(0,0,-.034,.072,.089,.057,0x243553,9)
   for(let j=0;j<4;j++)limb([.054,(j-1.5)*.036,-.038],[-.045,(j-1.5)*.036,.047],.02,.017,0x44546b,7)
   gem(.008,-.008,-.089,.019,.056,specials[i][1],2)
@@ -1579,9 +1645,10 @@ function specialView(i,p,t){
 
 function hands(t){
  const p=player,k=p.kind%4,a=smooth(0,1,p.aim),g=guns[p.kind]
- const impulse=smooth(0,.135,1-p.kick)*p.kick*p.kick
+ const cycle=gunCycle(p)
+ const impulse=smooth(0,.11,1-p.kick)*p.kick*p.kick
  const kick=impulse*[1.16,.88,1.63,1.39][k]
- if(armed){if(p.steel>=4)specialView(p.steel-4,p,t);else if(p.steel===3)handView(p,t);else steelView(p,t);return}
+ if(armed){if(p.steel>=4)specialView(p.steel-4,p,t);else if(p.steel===3)handView(p,t);else steelView(p,t);drawEdgeTrace(p);return}
  if(scoped(p))return
  const phase=1-p.load/g.load
  const r=smooth(0,.29,phase)*(1-smooth(.61,1,phase)),swap=smooth(0,.29,p.swap)
@@ -1591,9 +1658,16 @@ function hands(t){
  const dip=hip*(.032*p.airPose+.045*sin(PI*p.landing)+.035*run)
  group(hip*.218+sway-.041*run-.12*(p.lean||0)*hip,-.151-hip*.073+.017*kick*hip-.095*r-.31*swap+.007*hip*p.stride*sin(p.step*2)-dip,
  .572-.052*kick+.057*a,-.146*hip-.37*r-.14*run,-.084*hip-.072*kick*hip+.38*swap+.11*run,-.51*r-.115*run+.018*hip*p.stride*cos(p.step)+.42*(p.lean||0)*hip,()=>{
-  receiver(k,kick,mag,true)
+  const rack=smooth(.761,.823,phase)*(1-smooth(.831,.918,phase))
+  receiver(k,kick,mag,true,p.kind,false,{...cycle,slide:max(rack,cycle.slide)})
   for(let s of [-1,1]){
-   let x=s>0?.018:-.048,y=s>0?-.124:-.081-.081*grab-mag*.26,z=s>0?-.098:.225-.158*grab
+   const travel=magTravel(mag)
+   let x=s>0?.018:-.048+travel[0]-.028*mag,y=s>0?-.124:-.081-.081*grab+travel[1]
+   let z=s>0?-.098:.225-.158*grab+travel[2]-.089*cycle.pump*(1-grab)
+   if(s<0){
+    const reach=smooth(.725,.786,phase)*(1-smooth(.846,.987,phase))
+    x=blend(x,-.092,reach);y=blend(y,.073,reach);z=blend(z,-.121-.051*rack,reach)
+   }
    let hand=[x,y,z],elbow=[s*.33,-.385,-.36],wrist=[x+.063*s,y-.042,z-.078]
    limb(elbow,wrist,.106,.062,0x253443,12)
    limb(wrist,hand,.069,.069,0x141d29,11)
@@ -1646,10 +1720,19 @@ function trooper(p,t){
    box(0,1.16,.203,.195,.247,.042,ink)
    box(0,1.24,.228,.15,.024,.017,c,1.84)
    }
-   if(p.remote&&p.blade>=4)group(.16,1.36,.45,0,p.reactor?0:.6,0,()=>relicModel(p.blade-4,t,0,p.thrust||0,p.rotor||0))
-   else if(p.remote&&p.blade===3)gem(.19,1.32,.41,.08,.18,handHue,2)
-   else if(p.swing||p.airHammer||p.cut||p.vault)enemySteel(p)
-   else group(.148,1.401,.463-p.kick*.042,0,-p.poseTilt+(p.load?.47:.7*sin(PI*p.swap/.29)),0,()=>receiver(k,p.kick,p.load?.7:0,close,p.kind,true))
+   if(p.remote&&p.blade>=4){
+    const id=p.blade-4,gun=[0,2,4,6,8].includes(id)
+    const motion=sin(PI*p.swing/max(.001,p.swingMax))
+    group(.16,1.36,.45,0,gun?0:.6+.58*motion,gun?0:-.2+motion,()=>relicModel(id,t,motion,p.thrust||0,p.rotor||0))
+   }else if(p.remote&&p.blade===3){
+    if(close)group(.19,1.32,.41,0,.47,0,()=>handView(null,t,true))
+    else gem(.19,1.32,.41,.08,.18,handHue,2)
+   }else if(p.remote?p.blade>=0:p.swing||p.airHammer||p.cut||p.vault)enemySteel(p)
+   else {
+    const load=clamp(1-p.load/guns[p.kind].load,0,1)
+    const mag=smooth(.23,.46,load)*(1-smooth(.56,.75,load))
+    group(.148,1.401,.463-p.kick*.042,0,-p.poseTilt+(p.load?.47:.7*sin(PI*p.swap/.29)),0,()=>receiver(k,p.kick,mag,close,p.kind,true,gunCycle(p)))
+   }
    if(suited){
     if(p.remote)box(0,1.698,.237,.267,.037,.018,c,1.96)
     return
@@ -1771,7 +1854,7 @@ let battleAge=0,combo=0,comboEnd=0,hurtAngle=0,hurtTimer=0,settle=0
 let mode='ready',pitch=.016,time=0,notice=0,flash=0,hitTime=0,held=false,guard=false,free=false,started=false
 function say(msg,d=1.8){$('notice').textContent=msg;notice=d}
 function reset(p){
- Object.assign(p,{reactor:0,lean:0,prevYaw:null,rotor:0,thrust:0,handSeconds:0,pulseUntil:0,rust:0,rustTick:0,rustFrom:-1,stride:0,poseYaw:null,poseTilt:0,airPose:0,landing:0,sprint:0,drawLift:0,roofId:-1,previousRoof:-1,vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
+ Object.assign(p,{cycleGun:-1,shotAt:-1,reactor:0,lean:0,prevYaw:null,rotor:0,thrust:0,handSeconds:0,pulseUntil:0,rust:0,rustTick:0,rustFrom:-1,stride:0,poseYaw:null,poseTilt:0,airPose:0,landing:0,sprint:0,drawLift:0,roofId:-1,previousRoof:-1,vault:null,travelAt:0,retreatAt:0,gunCycle:null,gunAt:0,switchAt:0,meleeAt:0,steel:0,steelWait:[0,0,0],returnTime:0,jumps:0,airHammer:null,cut:null,swing:0,pose:'',leapWait:1.2,tossWait:.55,x:p.startX,z:p.startZ,y:altitude(p.startX,p.startZ),yaw:p.team?PI:0,tilt:0,vy:0,vx:0,vz:0,hp:100,max:100,dead:0,boss:false,elite:false,slow:0,stun:0,fire:0,dot:0,phase:0,attack:0,load:0,swap:0,kick:0,aim:0,walk:0,step:0,focus:null,reportUntil:0,route:null,think:0,strafe:0,delay:.4,ammo:guns.map(g=>g.size)})
 }
 function spawn(team,kind){
  let id=actors.length,p={id,team,startX:0,startZ:team?23:-23,kind,name:names[id],kos:0,losses:0}
@@ -2594,6 +2677,7 @@ function steelPower(p,base){
  return round(base*stage()[3]*(p.boss?1.16:1))
 }
 function swing(p,type,duration){
+ if(p===player)bladeSamples.length=0
  p.pose=type;p.swing=p.swingMax=duration;p.load=0;p.kick=0
  p.attack=max(p.attack,duration)
 }
@@ -2891,6 +2975,7 @@ function shoot(p){
   if(hit.len<g.reach&&i<3)effect({x:hit.end[0],y:hit.end[1]-.86,z:hit.end[2]},g.color,.25)
  }
  p.kick=1
+ p.shotAt=time;p.cycleGun=p.kind;p.cycleDuration=min(p.attack,[.106,.069,.56,.81][k])
  if(user){
   const recoil=guard||sighted(p)?0:min(1.18-pitch,[.012,.007,.047,.056][k]*(1-.55*p.aim))
   pitch+=recoil;settle+=recoil
@@ -5068,7 +5153,7 @@ function models(t){
  if(aimingSpear())showSpearPath();else spearGuide=null
  for(let s of spears){
   const base=add(s.pos,scale(s.dir,-1.47))
-  group(...base,atan2(s.dir[0],s.dir[2]),Math.acos(clamp(s.dir[1],-1,1)),0,()=>forged(1))
+  group(...base,atan2(s.dir[0],s.dir[2]),Math.acos(clamp(s.dir[1],-1,1)),0,()=>group(0,0,0,(s.age||0)*7,0,0,()=>forged(1)))
   rod(base,add(base,scale(s.dir,-1.86)),.029,steelKit[1][1],.002,5,2)
  }
  for(let a of active())if(a.airHammer){
@@ -6697,7 +6782,7 @@ function movePeers(dt){
   q.stride+=k*((q.reactor?0:min(1,d*3))-q.stride);gaitStep(q,d*k,dt)
   q.thrust=blend(q.thrust||0,q.reactor?min(1,d*k/(boostSpeed*dt)):0,k)
   q.rotor=((q.rotor||0)+dt*(1.6+10*q.thrust))%TAU
-  q.kick=max(0,q.kick-6*dt)
+  q.kick=max(0,q.kick-6*dt);q.swing=max(0,q.swing-dt);q.load=max(0,q.load-dt)
  }
  if(realm.role==='guest'&&realm.floor)for(const a of active())if(a.goal){
   const k=1-Math.exp(-dt*18),d=dist(a,a.goal)
@@ -6892,7 +6977,9 @@ function netStatus(s){
 }
 function posePacket(){
  return {t:'pose',seat:realm.id,seq:realm.seq,joined:OW||!!realm.joined,veil:!!buffs.veil,f:realm.floor,x:player.x,y:player.y,z:player.z,yaw:player.yaw,
-  tilt:pitch,steer:ride?.steer||0,roll:ride?(ride.wheel%TAU):0,reactor:!!player.reactor,car:ride?.id??-1,v:ride?.speed??0,gun:player.kind,hp:player.hp,max:player.max,shield:shielded(player),blade:armed&&mode==='play'&&!ride?player.steel:-1}
+  tilt:pitch,steer:ride?.steer||0,roll:ride?(ride.wheel%TAU):0,reactor:!!player.reactor,car:ride?.id??-1,v:ride?.speed??0,gun:player.kind,hp:player.hp,max:player.max,shield:shielded(player),
+  swing:player.swing,duration:player.swingMax||0,returning:!!player.returnTime,load:player.load,
+  blade:armed&&mode==='play'&&!ride?player.steel:-1}
 }
 function readPose(m,seat){
  if(!m||!goodSeat(seat)||seat===realm.id||m.f!==realm.floor||!netOK(m.x,-244,244)||!netOK(m.z,-244,244)||
@@ -6910,6 +6997,11 @@ function readPose(m,seat){
  }
  q.goal={x:m.x,y:m.y,z:m.z};q.yaw=m.yaw;q.kind=m.gun;q.hp=m.hp;q.max=m.max
  q.joined=OW||!!m.joined;q.veil=!!m.veil;q.dead=+(!q.hp||!q.joined);q.shield=!!m.shield;q.blade=Number.isInteger(m.blade)&&steelKit[m.blade]?m.blade:-1
+ q.load=netOK(m.load,0,guns[q.kind].load)?m.load:0
+ q.swingMax=netOK(m.duration,.01,3)?m.duration:1
+ q.swing=netOK(m.swing,0,q.swingMax)?m.swing:0
+ q.returnTime=+(m.returning===true)
+ if(q.blade>=0&&q.blade<=2)q.steel=q.blade
  q.roll=netOK(m.roll,-TAU,TAU)?m.roll:0;q.steer=netOK(m.steer,-.5,.5)?m.steer:0
  q.reactor=m.reactor===true&&q.blade===reactorId+4&&!q.dead
  q.lookPitch=netOK(m.tilt,-1.25,1.25)?m.tilt:0
@@ -7113,6 +7205,7 @@ function receive(m,seat){
   if(spec&&Array.isArray(m.burst)&&m.burst.length===4&&m.burst.every(x=>netOK(x,-600,600))&&netOK(m.burst[3],0,18)){
    const [x,y,z,r]=m.burst;relicBurst(m.special,{x,y,z},r)
   }
+  q.shotAt=time;q.cycleDuration=min(.6,guns[q.kind].delay);q.cycleGun=q.kind
   q.kick=1;shots.push({a:originOf(q),b:m.end,t:.098,r:spec?.053:.021,c:spec?spec[1]:seatPaint[q.seat]})
   if(host&&!q.dead){
    if(!realm.floor)witnessFire(q)
