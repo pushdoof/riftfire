@@ -322,6 +322,26 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
  #kit .showcase canvas{transition:transform .22s ease-out}
  #kit .gear:is(:hover,:focus-visible) .showcase canvas{transform:translateY(-2px) scale(1.075)}
 }
+#streetHud:not([hidden]){display:grid;position:fixed;right:2.6vw;top:106px;gap:5px;padding:11px 14px;background:#071723e8;border-right:3px solid #beff55;box-shadow:0 5px 20px #0003;border-radius:6px 0 0 6px;font:bold 12px Arial;text-align:right}
+#streetHud b{color:#beff55;font:italic 900 18px Arial}
+#streetHud em{color:#ffcc66;font-style:normal}
+#streetHud span{color:#cbdeef}
+#streetPin,#talkHint{position:absolute;background:#051329e8;border-radius:5px;transform:translate(-50%,-50%);padding:6px 10px;font:900 11px Arial;letter-spacing:.8px;white-space:nowrap}
+#talkHint{left:50%;top:66%;font-size:15px;color:#c5ff63;border:1px solid #c5ff6366;padding:10px 18px}
+#parley:not([hidden]){position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:14px;background:linear-gradient(90deg,#041021c9,#05132158);overflow:auto}
+#parley section{width:min(438px,94vw);background:linear-gradient(145deg,#18273a,#081326 78%);border:1px solid #61758980;border-top:4px solid var(--tone);border-radius:12px;padding:23px;box-shadow:0 18px 60px #0009;color:#fff}
+#post,#funds{letter-spacing:1.4px;text-transform:uppercase;color:var(--tone);font:900 11px Arial}
+#person{font:italic 1000 36px Arial;margin:6px 0;letter-spacing:-1px}
+#funds{float:right;color:#c1ff60;font-size:15px}
+#speech{font:15px/1.5 Arial;color:#dfeafa;margin:9px 0 15px}
+#receipt:not(:empty){background:#c1ff6010;font:bold 13px Arial;padding:10px 12px;color:#ceff87;margin-bottom:12px;border-radius:5px}
+#answers{display:grid;gap:6px}
+#answers button{display:flex;align-items:center;gap:10px;padding:11px 10px;border:1px solid #455875;border-radius:6px;background:#20334a;color:white;font:bold 13px Arial;letter-spacing:0;text-align:left}
+#answers button:is(:hover,:focus-visible){border-color:var(--tone);background:#303f57}
+#answers kbd{padding:4px 7px;background:#09172a;color:var(--tone);border-radius:4px}
+#answers b{margin-left:auto;color:#c5ff63;white-space:nowrap}
+#answers button:last-child{background:transparent;border-color:transparent;color:#b7c7dc}
+@media(max-width:750px){#streetHud:not([hidden]){top:108px;right:5px;font-size:10px;padding:6px}#streetHud b{font-size:14px}#streetPin{font-size:9px}}
 </style></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
@@ -343,7 +363,7 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
  </g>
 </svg>
 <div id="readout"></div></div><div id="brand">RIFT<span>FIRE</span><br><small id="mapTitle">SAKURA WARD</small> <small id="frameRate" style="font:10px monospace;color:#b3cfdf"></small></div>
-<div id="atlasBox" hidden><canvas id="atlas" width="428" height="428"></canvas><div id="mapTip"></div><div id="mapKeys">M · Map　 E · Gate / Lift</div></div>
+<div id="streetHud" hidden></div><div id="streetPin" hidden></div><div id="talkHint" hidden></div><div id="atlasBox" hidden><canvas id="atlas" width="428" height="428"></canvas><div id="mapTip"></div><div id="mapKeys">M · Map　 E · Gate / Lift</div></div>
 <div class="center" id="score"><div class="team"><span id="leftSide">BLUE</span><b id="blue">0</b></div><div id="goal"></div><div class="team"><b id="red">0</b><span id="rightSide">RED</span></div></div>
 <button id="help">TAB　 GEAR</button><div class="center" id="where"></div><div id="incoming"></div><div id="markers"></div><div id="feed"></div><div id="mark"></div><div id="ret"><i style="--a:0deg"></i><i style="--a:90deg"></i><i style="--a:180deg"></i><i style="--a:270deg"></i></div><div class="center" id="combo"></div>
 <div class="center" id="notice"></div><div class="center" id="prompt"></div>
@@ -407,6 +427,10 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 </div>
 <div id="specialGroups" hidden role="group" aria-label="Weapon challenges"></div><div id="belt"></div><div id="statline"></div><div id="catalog" class="gallery"></div>
 </section></article></div>
+<div id="parley" hidden role="dialog" aria-modal="true" aria-labelledby="person"><section>
+<div id="funds"></div><div id="post"></div><div id="person"></div>
+<div id="speech"></div><div id="receipt" role="status"></div><div id="answers"></div>
+</section></div>
 <script>
 'use strict'
 const OW=typeof location!=='undefined'&&new URLSearchParams(location.search).get('mode')==='world'
@@ -569,16 +593,30 @@ async function loadArtZone(key,inside){
     let r=color[f]*light,g=color[f+count]*light,b=color[f+count*2]*light
     if(mat===14){
      const corner=nextSign?[0,2,3][j]:j
-     r=corner===0||corner===3?.002:.998;g=(color[f]+(corner<2?.02:.98))/8;b=0
+     r=corner===0||corner===3?.002:.998;g=(color[f]+(corner<2?.02:.98))/ads.length;b=0
     }
     vertex(xyz[n]/scale,xyz[n+count]/scale,xyz[n+2*count]/scale,r,g,b,mat)
    }
    if(mat===14)nextSign=!nextSign
   }
+  if(!inside&&!facadesMatch())return
   const target=inside?dojo:ground
   indexCity(target)
   upload(target);target.blenderKey=key;shadowTime=-10
  }finally{stream=stash;cursor=at}
+}
+
+function facadesMatch(){
+ const walls=new Set()
+ for(let i=0;i<cursor;i+=21){
+  const y=stream[i+1],a=stream[i+8],b=stream[i+15]
+  if(max(y,a,b)-min(y,a,b)<12)continue
+  const z=stream[i+2]
+  if(z!==stream[i+9]||z!==stream[i+16])continue
+  const x=stream[i],u=stream[i+7],v=stream[i+14]
+  if(max(x,u,v)-min(x,u,v)>=14)walls.add([min(x,u,v),max(x,u,v),z].join())
+ }
+ return roofs.every(r=>walls.has([r.x-r.w,r.x+r.w,r.z-r.d].join()))
 }
 
 const materialIds=new Map()
@@ -750,6 +788,11 @@ const ads=[
  ['VANTA','DESIGN    LAB','#402559','#ff8761'],
  ['METRO','CITY    EXPRESS','#1b2958','#7288ff']
 ]
+ads.push(['KOI HOUSE','TEA   /   CITY CONTRACTS','#7d2440','#ff99af'],
+ ['KILN 09','WORKSHOP   /   DISPATCH','#642e1a','#ffaa53'],
+ ['AERO POST','FLIGHT   /   COURIER','#123670','#6cf7ff'],
+ ['CINDER','SALVAGE   /   REPAIRS','#5c2e27','#ffa156'],
+ ['AFTERGLOW','DESIGN   /   FREELANCE','#3b1f65','#e48aff'])
 let adTexture
 function printAds(){
  if(adTexture)return
@@ -777,7 +820,7 @@ function printAds(){
 function citySign(w,h,k){
  for(let [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
   let a=transform([(u-.5)*w,(.5-v)*h,0])
-  vertex(...a,.002+u*.996,(k+.02+.96*v)/8,0,14)
+  vertex(...a,.002+u*.996,(k+.02+.96*v)/ads.length,0,14)
  }
 }
 const paints=[
@@ -797,11 +840,16 @@ function eaves(y,w,d){
 }
 function districtBlock(x,y,z,w,d,h,key,outer){
  const style=mapId,paint=paints[style][key%5],cap=[0x3e4052,0x5c504b,0xcde8ff,0x857560][style]
- solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.5,roof:true,paint})
+ solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.5,roof:true,paint,style,outer})
  group(x,y,z,0,0,0,()=>{
   box(0,h/2-5,0,w,h+10,d,paint)
   box(0,h+.17,0,w+.4,.66,d+.4,cap)
   if(outer)return
+  const roofPart=(a,b,W,D,H)=>solid.push({x:x+a,z:z+b,w:W,d:D,base:y+h+.5,h:y+h+H,kind:'building'})
+  if(style===1)roofPart(0,0,key%2?1.2:2.32,key%2?1.2:2.32,key%2?7:6.52)
+  if(style===2&&key%3===0)roofPart(0,0,2.85,2.85,14)
+  if(style===3)for(let j=0;j<7;j++)roofPart((j-3)*1.63,sin(key+j)*3.7,.76,.27,1+((key+j*3)%6))
+  if(style===0&&x===0&&z===206)roofPart(0,0,8.5,8.5,30)
   const side=Math.sign(z-round(z/60)*60)
   if(style===0){
    for(let t=h;t>2;t-=7.2)eaves(t,w,d)
@@ -917,7 +965,7 @@ function highrise(x,z,kind,outer){
  if(x===-20&&z===-40){floors=13;key=3;trim=0xff4385}
  if(x===20&&z===-40){floors=21;key=0;trim=0x16e8ef}
  let h=floors*3.6
- solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.58,roof:true,paint,trim,ad:outer?-1:key})
+ solid.push({x,z,base:y-11,w:w/2,d:d/2,h:y+h+.58,roof:true,paint,trim,style:4,outer,ad:outer?-1:key})
  group(x,y,z,0,0,0,()=>{
   let stepBack=floors>=16&&rand()<.72,top=stepBack?h-18:h
   if(stepBack)solid[solid.length-1].inset=2
@@ -928,6 +976,8 @@ function highrise(x,z,kind,outer){
    box(0,h,0,w-3.65,.65,d-3.65,ink)
   }
   box(0,h+.46,0,w-(stepBack?4:0),.24,d-(stepBack?4:0),trim,1.94)
+  solid.push({x,z,w:w*.235,d:d*.21,base:y+h+.58,h:y+h+3.4,kind:'building'})
+  if(floors>18)solid.push({x,z,w:.26,d:.26,base:y+h+3.4,h:y+h+14.39,kind:'building'})
   box(0,h+1.9,0,w*.47,3,d*.42,slate)
   if(floors>18){
    box(0,h+7.5,0,.32,13,.32,steel)
@@ -1901,9 +1951,38 @@ function refresh(){obstacles=solid.concat(props.filter(o=>o.hp>0));indexObstacle
 function inside(x,z,o,r){return abs(x-o.x)<o.w+r&&abs(z-o.z)<o.d+r}
 let cells=new Map()
 const cell=(x,z)=>floor(x/6)+2048*floor(z/6)
+// Secondary volumes use the local physics grid only. Overhangs must
+// stop a jump without turning the space underneath into a solid wall.
+function facadeTrim(o){
+ const {x,z,w,d,style:s,h}=o,parts=[]
+ const band=(lo,hi,wx,dz,X=x,Z=z)=>parts.push({x:X,z:Z,base:lo,h:hi,w:wx,d:dz,kind:'building'})
+ const y=o.base+11
+ if(s!==4)band(h-.66,h,w+.2,d+.2)
+ if(o.outer)return parts
+ if(s===0){
+  for(let t=h-.5;t>y+2;t-=7.2)band(t-.95,t+.01,w+1.1,d+1.1)
+  const side=Math.sign(z-round(z/60)*60)
+  band(y+3.1,y+3.46,w,.43,x,z-side*(d+.35))
+  for(let i=-2;i<=2;i++)band(y+2.24,y+3.07,.38,.38,x+i*2.8,z-side*(d+.74))
+ }
+ if(s===1)for(const side of [-1,1])band(y+2.79,y+3.21,w-1.5,.7,x,z+side*(d+.66))
+ if(s===2){
+  band(y,h-.5,w+.11,d+.56)
+  for(let t=h-.5;t>y;t-=18)band(t-1.36,t,w+.5,d+.5)
+ }
+ if(s===4){
+  band(y+3.45,y+3.81,w+.76,d+.76)
+  const a=Math.sign(x-round(x/60)*60),b=Math.sign(z-round(z/60)*60)
+  band(y+5.52-w*.2,y+5.52+w*.2,w*.79+.17,.26,x,z-b*(d+.25))
+  band(y+5.52-d*.2,y+5.52+d*.2,.26,d*.79+.17,x-a*(w+.25),z)
+ }
+ return parts
+}
 function indexObstacles(){
  cells.clear()
- for(let o of obstacles){
+ const volumes=obstacles.slice()
+ for(const o of obstacles)if(o.roof)volumes.push(...(o.trimBounds??=facadeTrim(o)))
+ for(let o of volumes){
   for(let x=floor((o.x-o.w-1)/6);x<=floor((o.x+o.w+1)/6);x++)
   for(let z=floor((o.z-o.d-1)/6);z<=floor((o.z+o.d+1)/6);z++){
    let key=x+2048*z
@@ -1914,26 +1993,55 @@ function indexObstacles(){
 }
 function nearby(x,z){return cells.get(cell(x,z))||[]}
 function blockingObject(x,z,y,r,height){
- return nearby(x,z).find(o=>o.h>y+.001&&(o.base||0)<y+height&&inside(x,z,o,r))
+ return nearby(x,z).find(o=>o.h>(o.base||0)&&o.h>y+.001&&(o.base||0)<y+height&&inside(x,z,o,r))
 }
 function blocked(x,z,y=altitude(x,z),r=.4,height=1.94){
  return !!blockingObject(x,z,y,r,height)
 }
+// Recover out-of-date save positions and spawns on the nearest open street.
+function ensureSafe(p){
+ if(!blocked(p.x,p.z,p.y))return false
+ const tryAt=(x,z)=>{
+  if(abs(x)>221||abs(z)>221)return false
+  const y=altitude(x,z)
+  if(blocked(x,z,y,.45))return false
+  Object.assign(p,{x,z,y,vx:0,vy:0,vz:0,cut:null,airHammer:null})
+  return true
+ }
+ for(let r=1;r<=32;r++)for(let i=0;i<16;i++){
+  if(tryAt(p.x+r*sin(i*PI/8),p.z+r*cos(i*PI/8)))return true
+ }
+ const start=OW?realm.floor?roomPos(55):placesToPoint(0):entry
+ return tryAt(start.x,start.z)
+}
+function clearPath(c,x,z){
+ const n=Math.ceil(hypot(x-c.x,z-c.z)/.25)
+ for(let i=1;i<n;i++)if(blocked(blend(c.x,x,i/n),blend(c.z,z,i/n)))return false
+ return true
+}
+
 function move(p,dx,dz){
  if(OW){
   dx=clamp(p.x+dx,-221,221)-p.x;dz=clamp(p.z+dz,-221,221)-p.z
-  if(!realm.floor&&abs(p.x+dx-156)<66.42&&abs(p.z+dz-104)<66.42)return
+
  }
  if(roofOnly(p)&&p.roofId>=0){
   const r=roofs[p.roofId],margin=(r.inset||0)+.47
   dx=clamp(p.x+dx,r.x-r.w+margin,r.x+r.w-margin)-p.x
   dz=clamp(p.z+dz,r.z-r.d+margin,r.z+r.d-margin)-p.z
  }
- const h=altitude(p.x,p.z),walking=p.vy<=0&&p.y<=h+.08
+ // Sweep both axes in increments smaller than a body radius. Even a
+ // thin closed door cannot be stepped over between two collision probes.
+ const steps=max(1,Math.ceil(max(abs(dx),abs(dz))/.28))
+ dx/=steps;dz/=steps
  const cars=OW&&p===player&&!realm.floor&&p.y<2&&carRoof(p.x,p.z)<=p.y+.05
- if(!(cars&&carRoof(p.x+dx,p.z)>p.y+.05)&&!blocked(p.x+dx,p.z,p.y))p.x+=dx
- if(!(cars&&carRoof(p.x,p.z+dz)>p.y+.05)&&!blocked(p.x,p.z+dz,p.y))p.z+=dz
- if(walking)p.y=altitude(p.x,p.z)
+ for(let i=0;i<steps;i++){
+  const walking=p.vy<=0&&p.y<=altitude(p.x,p.z)+.08
+  const x=p.x+dx,z=p.z+dz
+  if(dx&&!(cars&&carRoof(x,p.z)>p.y+.05)&&!blocked(x,p.z,p.y))p.x=x
+  if(dz&&!(cars&&carRoof(p.x,z)>p.y+.05)&&!blocked(p.x,z,p.y))p.z=z
+  if(walking)p.y=altitude(p.x,p.z)
+ }
 }
 function fall(p,dt){
  if(p.vault?.roofId!=null){crossRoofs(p,dt);return}
@@ -1943,7 +2051,13 @@ function fall(p,dt){
   if(top<=p.y+.05)g=max(g,top)
  }
  for(let o of nearby(p.x,p.z))if(inside(p.x,p.z,o,.4)&&o.h<=p.y+.04)g=max(g,o.h)
+ const feet=p.y
  p.vy-=22*dt;p.y+=p.vy*dt
+ if(p.vy>0)for(const o of nearby(p.x,p.z)){
+  if(o.base>=feet+1.94&&o.base<p.y+1.94&&o.h>o.base&&inside(p.x,p.z,o,.4)){
+   p.y=o.base-1.941;p.vy=0
+  }
+ }
  if(OW&&realm.floor){
   let limit=realm.y+16.35
   // Under an open screen the transom is the ceiling. In the court all five jumps fit.
@@ -1964,6 +2078,7 @@ function steer(p,b,dt,speed){
 function effect(p,c,r=1){fx.push({x:p.x,y:(p.y||0)+.86,z:p.z,c,r,t:.42})}
 function damage(p,n,from,method,special=-1){
  if(winner||p.dead||!hostile(p,from))return
+ if(p.drone){if(from===player)hitDrone(p,n);return}
  if(!OW&&realm.role!=='solo'){
   if(p===player&&shielded(player))return
   if(p.remote)return netHit(p,n,from,special)
@@ -2077,6 +2192,11 @@ function trace(src,dir,reach,who,characters=true,aim=who?.target){
  for(let o of candidates){
   if(!o||o.dead||!hostile(who,o))continue
   if(o.local&&(abs(o.x-src[0])>len+.5||abs(o.z-src[2])>len+.5||abs((o.x-src[0])*dir[2]-(o.z-src[2])*dir[0])>.54))continue
+  if(o.drone){
+   const t=rayBox(src,dir,o.x,o.y+1,o.z,.64,.48,.64,len)
+   if(t<len){target=o;len=t;critical=false;cover=null}
+   continue
+  }
   let t=rayBox(src,dir,o.x,o.y+.765,o.z,.39,.765,.342,len)
   let high=rayBox(src,dir,o.x,o.y+1.72,o.z,.22,.205,.224,len)
   if(min(t,high)<len){len=min(t,high);target=o;critical=high<t;cover=null}
@@ -2485,7 +2605,7 @@ function handTarget(q,yaw,tilt,reach,skip){
  const src=originOf(q),dir=facing(yaw,tilt)
  let best=Infinity,chosen
  for(const a of directTargets(src,reach)){
-  if(!handNPC(a)||a===skip||grips.has(a))continue
+  if(a.drone||!handNPC(a)||a===skip||grips.has(a))continue
   if(abs(a.x-q.x)>reach+2||abs(a.z-q.z)>reach+2)continue
   const v=sub(torso(a),src),d=dot(v,dir)
   if(d<.2||d>reach)continue
@@ -3494,6 +3614,7 @@ function directTargets(src,reach){
  const list=active()
  if(OW)list.push(...realm.mates.values())
  if(OW&&realm.floor)return list
+ if(OW&&contract?.merc)list.push(...contract.drones)
  // Each short segment of the spear trajectory only needs its local cells.
  if(src&&reach<4&&abs(src[0])<232&&abs(src[2])<232){
   const k=crowdCell(src[0],src[2]),n=Math.ceil((reach+2.5)/2)
@@ -3503,7 +3624,7 @@ function directTargets(src,reach){
  }
  return list.concat(residents)
 }
-const threats=()=>active().concat(OW?[...realm.mates.values()].filter(p=>!p.dead):[],OW&&realm.floor?[]:residents.filter(localThreat))
+const threats=()=>active().concat(OW&&contract?.merc?contract.drones.filter(d=>!d.dead):[],OW?[...realm.mates.values()].filter(p=>!p.dead):[],OW&&realm.floor?[]:residents.filter(localThreat))
 const byId=id=>actors[id]||residents[id-actors.length]
 const crowdSize=1000
 // Two-metre spatial cells. No pedestrian scans the entire crowd to steer.
@@ -3948,6 +4069,7 @@ function step(dt){
   if(p.cut)aerialCut(p,dt)
   const fallSpeed=p.vy
   fall(p,dt)
+  if(p===player)ensureSafe(p)
   const meters=hypot(p.x-xBefore,p.z-zBefore)
   p.walk=min(p.walk,meters/(dt*2.4))
   if(p===player)p.thrust=blend(p.thrust||0,p.reactor?min(1,meters/(dt*boostSpeed)):0,1-Math.exp(-dt*16))
@@ -4108,6 +4230,7 @@ uniform bool hand;
 layout(location=0) out vec4 outColor;
 layout(location=1) out vec4 outSurface;
 uniform int tracing,textured;
+uniform vec3 customFinish;
 float hash(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
  q+=dot(q,q.yzx+33.33);
@@ -4181,7 +4304,7 @@ vec3 reflectionRay(vec3 origin,vec3 dir,vec3 fallback){
      hit+=lights.rgb*(.85*exp(-strip*4.)+.36*exp(-abs(hitY-3.5)*3.));
      if(lights.a>=0.&&abs(hitY-5.52)<span*.1975&&abs(u)<span*.79){
       float ad=mod(lights.a+(front?0.:4.),8.);
-      vec2 uv=vec2(.5+u/(span*1.58),(ad+.5-(hitY-5.52)/(span*.395))/8.);
+      vec2 uv=vec2(.5+u/(span*1.58),(ad+.5-(hitY-5.52)/(span*.395))/${ads.length}.);
       hit=textureLod(signs,uv,1.55).rgb*1.6;
      }
     }
@@ -4576,6 +4699,8 @@ void main(){
    col=mist(-V,fog,col);
   }
  }else{
+  if(gear&&customFinish.x>=0.&&(mat==17||mat==6||mat==18))
+   col=mix(col,customFinish*(.29+dot(col,vec3(.23,.53,.24))),mat==17?.92:.55);
   col=mat==10?rgb:studioFinish(col,N,V);
  }
  vec3 viewNormal=hand?N:vec3(dot(N,rt),dot(N,up),dot(N,fw));
@@ -5016,7 +5141,9 @@ function drawCells(batch,shadow){
   else gl.drawArrays(gl.TRIANGLES,first,count)
   count=0
  }
- const test=shadow?sunSees:canSeeBox
+ // Structural meshes use only the measured triangle bounds and depth
+ // buffer. Approximate wall cones are reserved for non-structural objects.
+ const test=shadow?sunSees:batch===ground||batch===dojo?inFrame:canSeeBox
  for(const b of batch.cells){
   let {x,y,z,w,h,d}=b
   if(b.step){
@@ -5240,8 +5367,13 @@ function changeWorld(id){
  mapId=id;region=maps[id];seed=region.seed
  light=unit(region.sun);lx=unit(cross([0,1,0],light));ly=cross(light,lx)
  solid.length=props.length=0
- locations=collapse();terrain();bakeTerrain();bakeSky()
+ locations=collapse();terrain()
+ // Blender exports the layout immediately after terrain(). Texture noise
+ // must never consume the layout sequence or the walls move off the mesh.
+ const layoutSeed=seed
+ bakeTerrain();bakeSky();seed=layoutSeed
  if(OW)buildFrontier();else buildCity();roofs=solid.filter(o=>o.roof);bakeLightField();bakeMaterials();bakeReflectionGrid();indexCity(ground);upload(ground);refresh();shadowTime=-10
+ if(OW){buildMarkets();refresh()}
  loadArtZone(OW?0:22+id*2,false)
  patrol=[[0,-.45],[0,0],[1,0],[1,1],[2,1],[2,0],[2,-1],[1,-1],[1,-2],[-1,-2],[-1,-1],[-2,-1],[-2,0],[-2,1],[-1,1],[-1,2],[1,2],[1,1],[-1,1],[-1,0],[-1,-1],[0,-1]].map(([x,z])=>({x:x*region.pitch,z:z*region.pitch}))
  $('mapTitle').textContent=region.name.toUpperCase()
@@ -5273,6 +5405,8 @@ function use(p){
  if(p===landscape){
   gl.uniform1i(loc(p,'tracing'),+traceReady)
   gl.uniform1i(loc(p,'textured'),+texturesOn)
+  const paint=OW&&markets[wallet.paint]?.color
+  gl.uniform3fv(loc(p,'customFinish'),paint?[(paint>>16)/255,(paint>>8&255)/255,(paint&255)/255]:[-1,0,0])
  }
  gl.uniform1f(loc(p,'worldDay'),OW?realm.day:-1)
  gl.uniform1f(loc(p,'hall'),OW?realm.floor:0)
@@ -5399,6 +5533,26 @@ function pedestrian(c,t,D){
    }
    for(let s of [-1,1]){
     const ready=armed&&s===1,ranged=mapId===4||mapId===2
+    if(OW&&near&&!zombie&&s===1){
+     const role=c.id%8
+     if(role===0||role===2){
+      box(0,.31,-.26,.42,.45,.22,0x78523a)
+      for(let j=-1;j<=1;j++){
+       rod([0,.47,-.29],[j*.18,.76,-.31],.022,0x68ac53,.015,4)
+       gem(j*.18,.79,-.31,.089,.19,role===0?0xff8594:0x8ae470)
+      }
+     }else if(role===3||role===6){
+      box(0,.33,-.27,.5,.51,.28,role===3?0xed6334:0x845732)
+      box(0,.43,-.417,.46,.082,.03,cream,1.48)
+      rod([-.22,.57,.19],[.245,.069,.2],.035,ink,.039,4)
+     }else if(role===4||role===7){
+      for(const side of [-1,1])box(side*.219,.845,0,.087,.163,.19,role===4?0xfe80bc:ice,1.4)
+      if(role===7)rod([-.22,.82,0],[-.29,1.23,0],.019,ink,.015,4)
+     }else{
+      tube(0,1.045,0,.276,.193,.109,role===5?gold:0x3678b4,9)
+      box(0,1.05,.173,.358,.036,.31,ink)
+     }
+    }
     const shoulder=[s*.259,.539,0],elbow=[s*.338,.31,-sw*s*.151]
     let hand=[s*.318,.062,-sw*s*.315+.09]
     if(zombie){elbow[1]=.489;elbow[2]=.279;hand=[s*.315,.51+.071*sw,.531]}
@@ -5473,7 +5627,7 @@ function models(t){
  handEffects(t);paintBursts()
  if(!OW)for(const q of realm.mates.values())if(!q.dead&&canSeePlayer(q))trooper(q,t)
  if(OW){
-  if(!realm.floor)drawMotors()
+  if(!realm.floor){drawMotors();cityEffects(t)}
   for(const q of realm.mates.values())if(!q.dead&&canSeePlayer(q)&&!fleet.some(c=>c.owner===q.seat))trooper(q,t)
   if(realm.floor){visibleResidents.length=0;drawDoors()}
  }
@@ -5584,7 +5738,7 @@ function render(t){
   shadowX=player.x;shadowZ=player.z;shadowY=eye[1];
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,2048,2048)
   gl.clear(gl.DEPTH_BUFFER_BIT);use(shade)
-  if(OW&&realm.floor)draw(dojo,true);else{draw(rings,true);draw(ground,true);draw(cover,true)}
+  if(OW&&realm.floor)draw(dojo,true);else{draw(rings,true);draw(ground,true);draw(cover,true);if(OW)draw(marketMesh,true)}
   draw(living);shadowTime=t
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER,traceReady?sceneFB:null);gl.viewport(0,0,canvas.width,canvas.height)
@@ -5594,7 +5748,7 @@ function render(t){
  }
  gl.clear(gl.DEPTH_BUFFER_BIT)
  use(landscape);gl.uniform1i(loc(landscape,'hand'),0)
- if(OW&&realm.floor){draw(dojo);draw(living)}else{draw(ground);draw(cover);draw(living);draw(rings)}
+ if(OW&&realm.floor){draw(dojo);draw(living)}else{draw(ground);draw(cover);if(OW)draw(marketMesh);draw(living);draw(rings)}
  // Only shade exposed sky. Hidden pixels skip the atmospheric ray march.
  if(traceReady)gl.drawBuffers([gl.COLOR_ATTACHMENT0])
  gl.depthFunc(gl.LEQUAL);use(sky);gl.drawArrays(gl.TRIANGLES,0,3)
@@ -6255,7 +6409,7 @@ function enterRound(unlocked){
  if(!OW&&realm.role!=='solo'){realm.joined=true;heartbeat()}
  if(ride)motor(true);document.body.classList.add('playing')
  saveRun()
- if(OW)say('G · Drive or exit　 M · Map　 E · Gate or lift　 Tab · Gear',3)
+ if(OW)say(realm.floor?'E · Lift　 M · Map　 Tab · Gear':'T · Talk / Shop　 M · Map　 G · Drive　 Tab · Gear',2.6)
  else if(armed)say(steelKit[selectedSteel][2],3.8)
  else if(free)say('Drag or use arrows to look · Click to fire · Esc to pause',6)
  else say('LEVEL '+(wave+1)+'  ·  '+stage()[0].toUpperCase()+'  /  '+stage()[1]+' enemies',2.2)
@@ -6296,7 +6450,15 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)parkRun()})
 addEventListener('keydown',e=>{
  if(e.target?.tagName==='INPUT')return
  if(mode==='celebrate'||e.target?.tagName==='SELECT'&&mode!=='play')return
- let k=e.code;keys[k]=true
+ let k=e.code
+ if(mode==='talk'){
+  if(k==='Tab'||k==='Space'||k==='Enter')e.preventDefault()
+  if(e.repeat)return
+  if(k==='Escape'||k==='KeyT'||k==='Tab')endTalk()
+  else if(/^Digit[1-5]$/.test(k))choices[+k.slice(-1)-1]?.action()
+  return
+ }
+ keys[k]=true
  if(k==='Tab'&&(mode==='ready'||mode==='end'))return
  if(['Tab','Space','ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(k))e.preventDefault()
  if(e.repeat)return
@@ -6307,6 +6469,7 @@ addEventListener('keydown',e=>{
  if(mode!=='play'||player.dead||!OW&&realm.role==='guest'&&!realm.live)return
  if(OW&&k==='KeyM'){realm.big=!realm.big;$('atlasBox').classList.toggle('big',realm.big);worldAtlas();return}
  if(OW&&k==='KeyG'&&!realm.floor)return toggleCar()
+ if(OW&&k==='KeyT'&&!realm.floor&&!ride)return meet()
  if(ride)return
  if(OW&&k==='KeyE'&&(realm.floor?min(dist(player,roomPos(55)),dist(player,roomPos(65)))<4.5:dist(player,gate)<8))return worldInteraction()
  if(k==='ShiftLeft'||k==='ShiftRight'){
@@ -6567,6 +6730,8 @@ function loadRun(){
  for(const shot of s.spears)spears.push({...shot,p:actors[shot.p]})
  props.forEach((o,i)=>o.hp=s.coverHP[i])
  refresh();release()
+ for(const a of actors)if(!a.dead&&ensureSafe(a)){a.vault=null;a.roofId=-1}
+ for(const c of residents)if(!c.dead)ensureSafe(c)
  populateStreets(!!s.residents)
  checkLoadout()
  adjustRoster()
@@ -6583,7 +6748,8 @@ function loadRun(){
 }
 function parkRun(){
  if(mode==='play'&&winner)finishRound()
- if(mode==='play'||mode==='locking')openMenu()
+ if(mode==='talk'){endTalk(false);openMenu()}
+ else if(mode==='play'||mode==='locking')openMenu()
  else saveRun()
 }
 addEventListener('pagehide',parkRun)
@@ -6623,7 +6789,8 @@ function arch(x,y,z,w,rot=0){
 function buildKeep(){
  const {x,z}=fort
  const top=4+keepFloors*storey
- solid.push({...fort,h:top+15,kind:'keep'})
+ solid.push({...fort,w:66.65,d:66.65,base:-12,h:top+26,kind:'keep'})
+ solid.push({x:89,z:104,w:.27,d:6,h:9.6,kind:'keep'})
  group(x,0,z,0,0,0,()=>{
   box(0,2.1,0,132,4.2,132,0x625f5f)
   for(let l=0;l<keepFloors;l++){
@@ -6691,7 +6858,7 @@ function freeCar(){
 }
 function takeCar(c){
  cancelGrip()
- if(ride||player.dead||realm.floor)return
+ if(ride||player.dead||realm.floor||!carFits(c.x,c.z,c.yaw))return
  stopReactor()
  c.owner=realm.id;c.moved=true;ride=c;release();guard=false;player.aim=0
  player.cut=player.airHammer=null;player.vy=player.vx=player.vz=0
@@ -6704,7 +6871,7 @@ function parkCar(force=false){
  let out
  for(const a of [PI/2,-PI/2,PI,0]){
   const r=abs(sin(a))>.5?2.15:3.25,x=c.x+sin(c.yaw+a)*r,z=c.z+cos(c.yaw+a)*r
-  if(abs(x)<221&&abs(z)<221&&!blocked(x,z)&&!fleet.some(o=>o!==c&&hypot(x-o.x,z-o.z)<2.3)){out={x,z};break}
+  if(abs(x)<221&&abs(z)<221&&!blocked(x,z)&&clearPath(c,x,z)&&!fleet.some(o=>o!==c&&hypot(x-o.x,z-o.z)<2.3)){out={x,z};break}
  }
  if(!out&&!force){say('Move away from the wall to exit');return false}
  if(realm.role==='guest'){netSend(posePacket());netSend({t:'park',car:c.id,f:realm.floor})}
@@ -6719,11 +6886,18 @@ function toggleCar(){
  if(realm.role==='guest'){netSend(posePacket());netSend({t:'drive',car:c.id,f:0})}
  else takeCar(c)
 }
+function carFits(x,z,yaw){
+ // Project the entire chassis onto the world axes, including the corners.
+ const a=abs(sin(yaw)),b=abs(cos(yaw)),w=a*2.43+b*1.09,d=b*2.43+a*1.09
+ if(abs(x)+w>222||abs(z)+d>222)return false
+ const y=altitude(x,z)
+ for(let u=floor((x-w)/6);u<=floor((x+w)/6);u++)for(let v=floor((z-d)/6);v<=floor((z+d)/6);v++)
+  for(const o of cells.get(u+v*2048)||[])if(abs(x-o.x)<w+o.w&&abs(z-o.z)<d+o.d&&o.h>y+.01&&(o.base||0)<y+1.57)return false
+ return true
+}
 function clearRoad(c,x,z,yaw){
- for(const k of [-1.32,0,1.32]){
-  let u=x+k*sin(yaw),v=z+k*cos(yaw)
-  if(abs(u)>220||abs(v)>220||blocked(u,v,altitude(u,v),1,1.54))return false
- }
+ const n=max(1,Math.ceil(hypot(x-c.x,z-c.z)/.42))
+ for(let i=1;i<=n;i++)if(!carFits(blend(c.x,x,i/n),blend(c.z,z,i/n),blend(c.yaw,yaw,i/n)))return false
  return !fleet.some(o=>o!==c&&abs(x-o.x)<4.7&&abs(z-o.z)<4.7&&[-1.32,0,1.32].some(k=>[-1.32,0,1.32].some(j=>
   (x-o.x+k*sin(yaw)-j*sin(o.yaw))**2+(z-o.z+k*cos(yaw)-j*cos(o.yaw))**2<3.92)))
 }
@@ -7024,10 +7198,15 @@ function worldSpawn(point){
  player.yaw=PI/2;pitch=.018
  player.hp=player.max=hpMax();realm.spawn=time+3.5;realm.back=0
  charges=items.map(a=>a[2]+upgrades[4]);buffs={};turret=null
+ ensureSafe(player)
+ player.startX=player.x;player.startZ=player.z
  impact=settle=hurtTimer=flash=0;release();districtNow()
+ faceMarket()
 }
 function placesToPoint(i){return {x:places[i][1],z:places[i][2]}}
 function enterZone(f,at,restart=false){
+ if(conversation){endTalk(false);openMenu()}
+ if(f){contract=null;cacheDrop=null}
  clearGrips()
  parkCar(true)
  for(const c of fleet){c.owner=-1;c.speed=0}
@@ -7097,7 +7276,7 @@ function worldAI(p,dt){
 function shielded(q){return q===player?!started||time<realm.spawn:q.remote&&q.shield}
 function defeatWorld(p,from){
  if(p===player){
-  parkCar(true);realm.death++;realm.back=time+3.5;release();say('DOWN · Respawning in 3.5 s',3)
+  contract=null;parkCar(true);realm.death++;realm.back=time+3.5;release();say('DOWN · Respawning in 3.5 s',3)
   if(from.remote)netSend({t:'score',to:from.seat,f:realm.floor})
   if(realm.floor){netSend(posePacket());checkKeepWipe()}
   return
@@ -7179,7 +7358,7 @@ function worldUpdate(dt){
  }
  realm.clock=(realm.clock+dt/30)%24
  sunClock()
- if(realm.floor)doorStep(dt);else refreshRoad()
+ if(realm.floor)doorStep(dt);else{refreshRoad();tickCity(dt)}
  if(player.dead&&time>=realm.back)worldSpawn()
  movePeers(dt)
  if(!realm.floor&&mapId!==district(player.x,player.z))districtNow()
@@ -7188,7 +7367,9 @@ function worldUpdate(dt){
 function movePeers(dt){
  for(const q of realm.mates.values()){
   const k=1-Math.exp(-dt*19),d=dist(q,q.goal)
-  q.x+=k*(q.goal.x-q.x);q.z+=k*(q.goal.z-q.z);q.y+=k*(q.goal.y-q.y)
+  const nextY=blend(q.y,q.goal.y,k),nx=blend(q.x,q.goal.x,k),nz=blend(q.z,q.goal.z,k)
+  if(!blocked(nx,nz,nextY,.395)){q.x=nx;q.z=nz;q.y=nextY}
+  else if(!blocked(q.goal.x,q.goal.z,q.goal.y,.395))Object.assign(q,q.goal)
   q.stride+=k*((q.reactor?0:min(1,d*3))-q.stride);gaitStep(q,d*k,dt)
   q.thrust=blend(q.thrust||0,q.reactor?min(1,d*k/(boostSpeed*dt)):0,k)
   q.rotor=((q.rotor||0)+dt*(1.6+10*q.thrust))%TAU
@@ -7394,6 +7575,7 @@ function posePacket(){
 function readPose(m,seat){
  if(!m||!goodSeat(seat)||seat===realm.id||m.f!==realm.floor||!netOK(m.x,-244,244)||!netOK(m.z,-244,244)||
   !netOK(m.y,-2,500)||!netOK(m.yaw,-1e7,1e7)||!Number.isInteger(m.gun)||!guns[m.gun]||!netOK(m.hp,0,50000)||!netOK(m.max,1,50000))return
+ if(blocked(m.x,m.z,m.y,.395))return
  let q=realm.mates.get(seat)
  if(!q){
   q={startX:m.x,startZ:m.z,team:0,kind:m.gun}
@@ -7403,7 +7585,7 @@ function readPose(m,seat){
  if(!q.goal||dist(q,m)>12||abs(q.y-m.y)>8){q.x=m.x;q.y=m.y;q.z=m.z}
  if(realm.role==='host'&&!realm.floor&&Number.isInteger(m.car)&&netOK(m.v,-14,35)){
   const c=fleet[m.car]
-  if(c&&c.owner===seat){c.x=m.x;c.z=m.z;c.yaw=m.yaw;c.speed=m.v;c.moved=true}
+  if(c&&c.owner===seat&&carFits(m.x,m.z,m.yaw)){c.x=m.x;c.z=m.z;c.yaw=m.yaw;c.speed=m.v;c.moved=true}
  }
  q.goal={x:m.x,y:m.y,z:m.z};q.yaw=m.yaw;q.kind=m.gun;q.hp=m.hp;q.max=m.max
  q.joined=OW||!!m.joined;q.veil=!!m.veil;q.dead=+(!q.hp||!q.joined);q.shield=!!m.shield;q.blade=Number.isInteger(m.blade)&&steelKit[m.blade]?m.blade:-1
@@ -7556,7 +7738,7 @@ function receive(m,seat){
     if(!Array.isArray(row)||row.length!==6||!row.every(Number.isFinite))continue
     const [id,driver,x,z,a,v]=row,c=fleet[id]
     if(!c||driver===realm.id||c===ride||driver!==-1&&!goodSeat(driver)||!netOK(x,-222,222)||!netOK(z,-222,222))continue
-    c.x=x;c.z=z;c.yaw=a;c.owner=driver;c.speed=v
+    if(carFits(x,z,a)){c.x=x;c.z=z;c.yaw=a;c.owner=driver;c.speed=v}
    }
   }
   for(const id of realm.mates.keys())if(!m.seats.includes(id))realm.mates.delete(id)
@@ -7702,11 +7884,11 @@ function frontierMenu(){
  const f=realm.floor,guest=realm.role==='guest'
  $('kicker').textContent='OPEN WORLD　 /　 PvP　 ·　 '+(realm.mates.size+1)+' OF 4'
  $('heading').innerHTML='RIFT<span>FIRE</span>'
- $('summary').textContent=f?'Press M to find the cyan lift on the left. Press E there to descend one floor or leave on Floor 1. In multiplayer, the host uses the lifts. If everyone falls, all 50 Wardens return and you restart on Floor 1.':'Drive across five connected districts. Press G by a parked car. Cross the red gates east of Sakura Ward to fight 50 Wardens across ten floors of Kurenai Keep. The host leads everyone through the lifts.'
+ $('summary').textContent=f?'Press M to find the cyan lift on the left. Press E there to descend one floor or leave on Floor 1. In multiplayer, the host uses the lifts. If everyone falls, all 50 Wardens return and you restart on Floor 1.':'Find the green diamonds on M. Press T at a market to shop or take a merc job. Follow the red gates east of Sakura Ward to Kurenai Keep. The host controls the lifts.'
  $('mapControls').hidden=$('newRun').hidden=$('resetConfirm').hidden=true
  $('roomBox').hidden=false
  $('modeLink').href='./';$('modeLink').textContent='Return to campaign'
- $('guide').innerHTML='G drive / exit　·　M map　·　E gate / lift　·　Tab gear<br>WASD move　·　V sprint　·　Space jump<br>Click fire　·　Shift aim　·　R reload<br>1–4 guns　·　5–8 melee　·　9 Specials　·　F switch<br>Q E X Z items · E uses gates first'
+ $('guide').innerHTML='T talk / shop　·　G drive　·　M map　·　E gate / lift　·　Tab gear<br>WASD move　·　V sprint　·　Space jump<br>Click fire　·　Shift aim　·　R reload<br>1–4 guns　·　5–8 melee　·　9 Specials　·　F switch<br>Q E X Z items · E uses gates first'
  $('route').innerHTML='<div class="current"><b>'+(f?'Kurenai Keep · F'+f:region.name)+'<em>'+realm.hp.filter(v=>v<=0).length+' / 50 Wardens defeated</em></b><span>'+worldHour()+'<br>'+ (realm.code||'SOLO')+'</span></div>'
  $('saveNote').textContent=guest?'The host saves this world':'World checkpoint separate from campaign'
  $('resume').textContent=started?'RESUME WORLD':'ENTER WORLD'
@@ -7714,7 +7896,8 @@ function frontierMenu(){
  $('roomHost').hidden=$('roomJoin').hidden=realm.role!=='solo'
  $('roomExit').hidden=realm.role==='solo'
  $('roomCode').readOnly=realm.role!=='solo'
- $('destinations').hidden=!!f||guest
+ $('destinations').hidden=!!f||guest||!!contract
+ if(contract)$('summary').textContent=contract.title+' in progress · Travel on foot or by car. Visit a market to cancel.'
  drawKit()
 }
 function worldHour(){
@@ -7758,12 +7941,15 @@ function worldAtlas(){
   }
   for(const c of fleet)if(c.owner<0)dotAt(c,realm.big?4:3,'#65efff')
    dotAt(gate,9,'#ffce60')
+   marketMap(ctx,X,Z)
  }
  for(const p of realm.mates.values())if(!p.dead)dotAt(p,7,'#fc7dc2')
  ctx.save();ctx.translate(X(player.x),Z(player.z));ctx.rotate(player.yaw)
  ctx.fillStyle='#c1ff62';ctx.strokeStyle='#09202d';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(10,12);ctx.lineTo(0,8);ctx.lineTo(-10,12);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()
 }
 function frontierHud(){
+ cityHud()
+ if(realm.floor)$('streetPin').hidden=true
  const f=realm.floor,n=realm.hp.filter(h=>!h).length
  $('blue').textContent=realm.mates.size+1;$('red').textContent=wardenTotal-n
  $('leftSide').textContent='ONLINE';$('rightSide').textContent='WARDENS'
@@ -7790,7 +7976,8 @@ function frontierHud(){
   $('ammoState').textContent=keys.Space?'BRAKE':ride.speed<0?'REVERSE':'G  /  EXIT VEHICLE'
   $('fill').style.width=100*abs(ride.speed)/34+'%'
  }else if(freeCar())tip='G · Drive parked car'
- $('mapTip').textContent=tip
+ if(!realm.big||f)$('mapTip').textContent=tip
+ $('mapKeys').textContent=f?'M · Map   E · Gate / Lift':realm.big?'◆ Markets · Gold square = pod · Cyan dots = cars · M to close':'M · Map   T · Talk   G · Car'
  if(time>=realm.redraw||!realm.redraw){worldAtlas();realm.redraw=time+.085}
  for(let id=0;id<4;id++){
   const p=realm.mates.get(id),el=$('rival'+id)
@@ -7807,6 +7994,389 @@ function setupRooms(){
  }
  if(typeof setInterval==='function')setInterval(heartbeat,80)
 }
+// Open-world markets. A player's credits, interviews and paint collection
+// follow their browser across solo and co-op. Contracts are personal.
+const marketMesh={},markets=[
+ ['Koi House','Mina','Ren','Lantern watch','Cherry','The lanterns went out twice last night. Ren heard propellers above the roofs.','My sister folds a paper fish for every delivery that makes it home. We ran out of paper on Tuesday.',0xff658f,0x822637],
+ ['Kiln 09','Otis','Paz','Second shift','Copper','A hot rivet can sing. A whole bridge sounds like a choir.','We turned the old furnace into a public kitchen. Even the night crew gets a seat.',0xffab47,0x6c3528],
+ ['Aero Post','Zia','Kit','Flight risk','Glacier','Every lost parcel finds its way here. Even one addressed to the moon.','Look up when the beacons flash. We used to send parcels by kite before the drones came.',0x54eeff,0x21468b],
+ ['Cinder','Rue','Flint','Dust patrol','Solar','Knock the ash off your boots. That dust gets into everything.','We grow tomatoes under the old rail bed. Last spring we got a yellow one as big as a helmet.',0xff6d3d,0x604435],
+ ['Afterglow','Juno','Sol','Blackout','Plasma','The rain makes every street look like a second skyline. Pick a color.','I paint the signs up on the high walk. Find the pink arrow and you can see all five districts.',0xc68cff,0x452783]
+].map(([name,seller,fixer,title,finish,greeting,story,color,paint],i)=>({
+ name,seller,fixer,title,finish,greeting,story,color,paint,i,x:places[i][1]-8.65,z:i<2?100:-100,y:0,
+ hex:'#'+color.toString(16).padStart(6,'0')
+}))
+const contacts=markets.flatMap(m=>[0,1].map(role=>({m,role,name:role?m.fixer:m.seller,x:m.x+.17,z:m.z+(role?1.52:-1.52),y:0})))
+const lifeKey='riftfire.city.v1'
+const wallet={credits:30,owned:0,paint:-1,met:0,jobs:0,caches:0}
+let contract=null,cacheDrop=null,cacheIn=22,conversation=null,choices=[],shopWarning=false
+if(OW)try{
+ const old=JSON.parse(localStorage.getItem(lifeKey)||'{}')
+ for(const k of Object.keys(wallet))if(Number.isSafeInteger(old?.[k])&&old[k]>=0)wallet[k]=old[k]
+ wallet.paint=markets[wallet.paint]&&(wallet.owned>>wallet.paint&1)?wallet.paint:-1
+}catch{}
+function saveWallet(){
+ try{localStorage.setItem(lifeKey,JSON.stringify(wallet));shopWarning=false}catch{shopWarning=true}
+}
+function faceMarket(){
+ const m=markets[mapId]
+ if(!realm.floor&&m&&dist(player,m)<16){
+  player.yaw=atan2(m.x-player.x,m.z-player.z);pitch=.015
+ }
+}
+function buildMarkets(){
+ for(const m of markets){
+  const {x,z,color:c,paint:b,i}=m
+  solid.push({x,z,w:1.12,d:3.02,h:3.58,kind:'market'})
+  group(x,0,z,-PI/2,0,0,()=>{
+   box(0,.11,0,6,.22,2.22,charcoal)
+   box(0,1.42,.93,5.9,2.76,.16,b)
+   for(const s of [-1,1]){
+    box(s*2.9,1.43,0,.16,2.84,2.06,b)
+    box(s*2.86,1.43,-1.02,.09,2.8,.09,c,1.9)
+    box(s*1.46,1.53,.81,2.7,1.99,.13,ink)
+    for(let row=0;row<3;row++){
+     const h=.92+row*.49
+     box(s*1.46,h,.61,2.68,.054,.42,brass)
+     for(let k=0;k<7;k++){
+      const tint=[paper,c,steel,b,brass][(k+i+row)%5]
+      const a=s*1.46+(k-3)*.35
+      if(i===0||i===4)tube(a,h+.03,.56,.114,.097,.24+(k%2)*.13,tint,7)
+      else box(a,h+.18,.57,.28,.31,.21,tint)
+     }
+    }
+   }
+   box(0,.58,-.79,5.86,.92,.55,b)
+   box(0,1.01,-.78,6,.115,.7,charcoal)
+   box(0,.92,-1.084,5.81,.054,.04,c,2)
+   for(let j=-7;j<=7;j++)box(j*.37,.55,-1.08,.064,.58,.067,brass)
+   box(0,2.59,0,6.45,.18,2.76,b)
+   box(0,3.05,-.51,4.39,1.13,.24,charcoal)
+   group(0,3.05,-.64,0,0,0,()=>citySign(4.21,1.05,8+i))
+   for(const s of [-1,1]){
+    for(let k=0;k<3;k++)box(s*(2.33+k*.28),3.04,-.56,.13,.87-k*.21,.12,c,2)
+    if(i===0){
+     tube(2.54*s,1.94,-1.12,.235,.235,.52,c,10,2)
+     for(const y of [1.91,2.45])tube(2.54*s,y,-1.12,.18,.18,.06,ink,8)
+    }else if(i===1||i===3){
+     tube(2.68*s,2.61,.55,.24,.17,1.22,steel,8)
+     tube(2.68*s,3.68,.55,.22,.22,.095,c,8,2)
+    }else for(let k=0;k<3;k++)box(0,2.57,-1.38+k*.13,6.38,.06,.07,c,2)
+   }
+   if(i===0||i===3)for(let k=-6;k<=6;k++)box(.49*k,2.44,-1.31,.49,.29,.11,k%2?b:paper)
+   else box(0,2.44,-1.32,6.37,.13,.11,c,2)
+   for(let j=-1;j<=1;j++){
+    tube(j*.29,1.08,-.83,.11,.09,.18,j?paper:c,9)
+    tube(j*.29,1.26,-.83,.1,.11,.04,gold,9)
+   }
+  })
+ }
+ indexCity(marketMesh);upload(marketMesh)
+}
+// Staff remain at their stalls. Distinct work clothes, headgear and gestures.
+function drawStaff(p,t){
+ if(dist(p,player)>48||!canSeeBox(p.x,1.2,p.z,.68,1.25,.68))return
+ const {m,role}=p,i=m.i,coat=role?ink:m.paint,face=skin[(i+role*2)%5],c=role?0xcbff54:m.color
+ const wave=sin(t*2+i+role),near=dist(p,player)<6
+ group(p.x,.09+.012*wave,p.z,PI/2+clamp((p.z-player.z)*.12,-.65,.65),0,0,()=>{
+  tube(0,.43,0,.245,.33,.83,coat,10)
+  box(0,.94,.22,.37,.55,.11,role?slate:paper)
+  box(0,1.04,.284,.26,.064,.04,c,2)
+  tube(0,1.22,0,.24,.22,.11,c,9)
+  tube(0,1.33,0,.2,.215,.4,face,10)
+  for(const side of [-1,1]){
+   box(side*.083,1.55,.19,.052,.032,.035,ink)
+   const elbow=[.39*side,1.02,.18],wrist=[.37*side,.99,.49]
+   if(near&&side>0){wrist[0]+=.13*wave;wrist[1]=1.49+.07*wave;elbow[1]=1.18}
+   rod([.26*side,1.16,0],elbow,.11,coat,.092,7)
+   rod(elbow,wrist,.094,coat,.061,7);oval(...wrist,.074,.09,.067,face,6)
+  }
+  box(0,1.432,.193,.078,.016,.019,0x592737)
+  tube(0,1.66,0,.245,.188,.155,i===1?brass:charcoal,10)
+  if(role||i===2){box(0,1.57,.207,.42,.11,.073,ink);box(0,1.57,.25,.33,.036,.035,c,2)}
+  if(i===0&&!role){tube(0,1.75,0,.33,.23,.09,cedar,12);oval(0,1.87,-.06,.145,.14,.123,ink,7)}
+  if(i===1||i===3){tube(0,1.71,0,.31,.31,.039,c,10);tube(0,1.74,0,.26,.185,.16,c,10)}
+  if(i===4)for(let s of [-1,1])box(.233*s,1.61,0,.084,.215,.211,c,1.72)
+ })
+}
+function closestContact(){
+ if(!OW||realm.floor||ride||player.dead||player.y>2||player.reactor)return null
+ let best=null,d=5.1
+ for(const p of contacts){
+  const gap=dist(p,player)
+  if(player.x>p.m.x+1&&gap<d){d=gap;best=p}
+ }
+ if(best)return best
+ d=3.45
+ for(const p of visibleResidents){
+  if(!p||p.dead||p.state!=='walk'||grips.has(p)||district(p.x,p.z)===3)continue
+  const gap=dist(p,player)
+  if(gap<d&&visible(player,p)){d=gap;best=p}
+ }
+ return best
+}
+const conversations=[
+ ['Aya','Flower seller','I leave one lantern on after dawn. My brother flies the early freight run. He looks for it every morning.'],
+ ['Ivo','Tram driver','The first tram to Old Foundry ran on two car batteries. It made it halfway across the intersection.'],
+ ['Nell','Rooftop gardener','Never water the roof garden after sunset. The whole street gets a shower when the wind picks up.'],
+ ['Bo','Courier','I race the traffic lights. Catch the first green and you can ride it all the way to Skyport.'],
+ ['Samira','Sign painter','I hide a tiny gold bird on every sign I paint. The one at Afterglow took me three nights.'],
+ ['Teo','Street mechanic','Everyone wants a faster engine. I just want to know who keeps parking outside the gate.'],
+ ['Jun','Historian','The lifts in the Keep run on counterweights. When you go up, something else comes down.'],
+ ['Bea','Radio operator','The gold supply pods ping my receiver before they land. Race me to the next one?']
+]
+function endTalk(resume=true){
+ if(!conversation)return
+ conversation=null;choices=[];$('parley').hidden=true
+ if(mode==='talk'){
+  mode='pause'
+  if(resume)start()
+ }
+}
+function talk(p,page='main',response=''){
+ if(!p||ride||player.dead||realm.floor)return
+ if(!conversation){
+  release();player.vx=player.vz=0;player.aim=0;realm.big=false;$('atlasBox').classList.remove('big')
+  mode='talk';document.body.classList.remove('playing')
+  if(locked())(document.exitPointerLock||document.webkitExitPointerLock)?.call(document)
+ }
+ conversation=p;choices=[]
+ const m=p.m||markets[mapId],local=!p.m
+ const visitor=conversations[p.id%conversations.length]
+ const addChoice=(name,price,action)=>choices.push({name,price,action})
+ const again=(note)=>talk(p,page,note)
+ const go=next=>()=>talk(p,next)
+ const title=local?visitor[0]:p.name,role=local?visitor[1]:p.role?'Contract fixer':'Shopkeeper'
+ let line=local?visitor[2]:p.role?'Two jobs on the board. Take out the rogue patrol or run the relay. You get paid as soon as you finish.':m.greeting
+ if(page==='story'){
+  line=m.story
+  addChoice('Back','',go('main'))
+ }else if(page==='shop'){
+  line='Supplies last for this life. Paint is yours to keep on this device.'
+  function buy(label,cost,apply){
+   addChoice(label,cost+' CR',()=>{
+    if(wallet.credits<cost)return again('You need '+(cost-wallet.credits)+' more credits. Ask about a job.')
+    const issue=apply()
+    if(issue)return again(issue)
+    wallet.credits-=cost;saveWallet();sound('swap');again('Purchased · '+label)
+   })
+  }
+  buy('Restore health',12,()=>{if(player.hp>=player.max)return 'Already at full health.';player.hp=player.max})
+  buy('Extra charge for all 4 items',24,()=>{
+   if(bag.some(i=>charges[i]>=items[i][2]+upgrades[4]+3))return 'Extra supplies are full. Use a charge first.'
+   for(const i of bag)charges[i]++
+  })
+  if(wallet.owned&(1<<m.i)){
+   const off=wallet.paint===m.i
+   addChoice(off?'Restore original finish':'Equip '+m.finish+' finish','Owned',()=>{wallet.paint=off?-1:m.i;saveWallet();again('Finish changed.')})
+  }else buy(m.finish+' weapon finish',85,()=>{wallet.owned|=1<<m.i;wallet.paint=m.i})
+  addChoice('Back','',go('main'))
+ }else if(page==='jobs'){
+  line=contract?'Finish your job or cancel it here. A defeat or entering the Keep will also end the contract.':'Mercs hunt three rogue drones. Couriers cross three cyan gates in order, on foot or by car. Follow the marker on M.'
+  if(contract)addChoice('Abandon '+contract.title,'No payout',()=>{contract=null;again('Contract cancelled.')})
+  else{
+   addChoice('Merc · '+m.title+'  /  100s','+90 CR',()=>beginJob(m,true))
+   addChoice('Courier · Cross-town relay  /  55s','+60 CR',()=>beginJob(m,false))
+  }
+  addChoice('Back','',go('main'))
+ }else{
+  if(local){
+   addChoice('Where is the market?',round(dist(player,m))+' m',()=>again('Look for the green diamond on M. '+m.seller+' sells supplies at '+m.name+'. Ask '+m.fixer+' for work.'))
+   addChoice('Any rumors?','',go('story'))
+  }else{
+   addChoice('Browse '+m.name,'Shop',go('shop'))
+   addChoice('See contracts',contract?'Active':'Jobs',go('jobs'))
+   addChoice('Tell me about this place','',go('story'))
+  }
+ }
+ addChoice('Back to the street','T',()=>endTalk())
+ const panel=$('parley')
+ panel.hidden=false;panel.style.setProperty('--tone',m.hex)
+ $('person').textContent=title;$('post').textContent=role+'   /   '+(local?places[m.i][0]:m.name)
+ $('funds').textContent=wallet.credits+' CR'
+ $('speech').textContent=line
+ $('receipt').textContent=shopWarning?'Storage unavailable · Changes last this session':response
+ const options=$('answers');options.replaceChildren()
+ choices.forEach(({name,price,action},i)=>{
+  const button=document.createElement('button')
+  button.innerHTML='<kbd>'+(i+1)+'</kbd><span>'+name+'</span><b>'+price+'</b>'
+  button.onclick=()=>{if(choices[i]?.action===action)action()}
+  options.append(button)
+ })
+}
+function meet(){
+ const p=closestContact()
+ if(!p)return say('Move closer to a market or a peaceful resident')
+ const bit=1<<mapId
+ let note=''
+ if(!(wallet.met&bit)){
+  wallet.met|=bit;wallet.credits+=10;saveWallet()
+  note='First meeting in '+places[mapId][0]+'   ·   +10 CR'
+ }
+ talk(p,'main',note)
+}
+function beginJob(m,merc){
+ if(contract)return
+ const x=places[m.i][1],side=x>0?-1:1,s=m.z>0?1:-1
+ const route=[[x,60*s],[x+60*side,60*s],[x+60*side,120*s]].map(([x,z])=>({x,z,y:0}))
+ // Keep the last stop outside the fortress and out of the Ashfall ruins.
+ if(m.i===0)route[2]={x:60,z:0,y:0}
+ contract={title:merc?m.title:'Cross-town relay',merc,route,index:0,left:merc?100:55,reward:merc?90:60,drones:[]}
+ if(merc){
+  for(let i=0;i<3;i++){
+   const anchor=route[0]
+   contract.drones.push({drone:true,id:-90-i,x:anchor.x+(i-1)*4,z:anchor.z,y:2.1,team:3,attack:3+i,slow:0,stun:0,dot:0,fire:0,dead:0,hp:96,max:96,phase:i*TAU/3})
+  }
+ }
+ endTalk()
+ say(merc?'Destroy 3 red patrol drones · M to locate':'Cross 3 cyan gates in order · M to locate',4)
+}
+function earn(amount,message){
+ wallet.credits+=amount;saveWallet();sound('score');say(message+'   +'+amount+' CR',4)
+}
+function hitDrone(d,n){
+ d.hp=max(0,d.hp-n);hitTime=.12
+ if(d.hp>0)return
+ d.dead=1;effect(d,0xff7236,2)
+ if(contract?.drones.includes(d)&&contract.drones.every(a=>a.dead)){
+  const job=contract;contract=null;wallet.jobs++
+  earn(job.reward,job.title+' complete')
+ }
+}
+function tickCity(dt){
+ if(mode!=='play'||player.dead||realm.floor)return
+ if(cacheDrop){
+  cacheDrop.left-=dt
+  if(cacheDrop.left<=0){cacheDrop=null;cacheIn=30}
+  else if(cacheDrop.left<=56&&dist(cacheDrop,player)<2.7&&player.y<2.8){
+   cacheDrop=null;cacheIn=55;wallet.caches++;earn(35,'Supply pod recovered')
+  }
+ }else if((cacheIn-=dt)<=0){
+  // Place a pod on a nearby avenue, always in open space.
+  const alt=wallet.caches%2?-1:1
+  const x=clamp(round(player.x/60)*60,-180,180),z=clamp(round(player.z/60)*60,-180,180)
+  for(const [a,b] of [[0,60*alt],[60,0],[-60,0],[0,-60*alt],[0,0]]){
+   if(abs(x+a)>180||abs(z+b)>180||blocked(x+a,z+b,0,1.3))continue
+   cacheDrop={x:x+a,z:z+b,y:0,left:60};say('Supply pod inbound · Gold square on M',3);break
+  }
+  cacheIn=15
+ }
+ const j=contract
+ if(!j)return
+ if((j.left-=dt)<=0){contract=null;say('Time expired · Try another contract',3);return}
+ const goal=j.route[j.index]
+ if(!j.merc){
+  if(dist(player,goal)<4.7&&player.y<5){
+   if(++j.index===j.route.length){contract=null;wallet.jobs++;earn(j.reward,'Relay complete')}
+   else{say('Checkpoint '+j.index+' / 3');sound('score')}
+  }
+  return
+ }
+ for(const d of j.drones){
+  if(d.dead)continue
+  for(const k of ['slow','fire','stun'])d[k]=max(0,d[k]-dt)
+  if(d.fire){hitDrone(d,dt*d.dot);if(d.dead)continue}
+  if(d.stun)continue
+  d.phase+=dt*(d.slow?.18:.62)
+  d.x=goal.x+4.4*sin(d.phase);d.z=goal.z+4.4*cos(d.phase);d.y=2+.6*sin(2*d.phase)
+  if(dist(d,player)<26&&visible(d,player)&&(d.attack-=dt)<=0){
+   d.attack=3.4;arc(d,player,0xff522c);damage(player,9,d)
+  }
+ }
+}
+function cityEffects(t){
+ for(const p of contacts)drawStaff(p,t)
+ const j=contract
+ if(j?.merc)for(const d of j.drones){
+  if(d.dead||!canSeeBox(d.x,d.y+1,d.z,1.65))continue
+  group(d.x,d.y+1,d.z,atan2(player.x-d.x,player.z-d.z),0,.12*sin(d.phase),()=>{
+   oval(0,0,0,.53,.44,.46,ink,9)
+   box(0,0,.415,.56,.16,.13,0xff3016,2.8)
+   for(const s of [-1,1]){
+    rod([0,0,0],[s*.78,.28,0],.097,steel,.115)
+    tube(.75*s,.25,0,.31,.31,.12,0xff5322,8,2)
+    group(.75*s,.42,0,t*15,0,0,()=>box(0,0,0,.92,.037,.11,ink))
+   }
+   gem(0,.93,0,.18,.38,0xff4545,2.6)
+   box(0,.66,0,.86,.07,.06,ink);box((d.hp/96-1)*.43,.66,.04,.86*d.hp/96,.045,.04,0xff5743,2)
+  })
+ }
+ if(j&&!j.merc){
+  const p=j.route[j.index],prev=j.route[j.index-1]
+  if(canSeeBox(p.x,3,p.z,6))group(p.x,0,p.z,prev&&prev.x!==p.x?PI/2:0,0,0,()=>{
+   for(const s of [-1,1])box(s*4.55,2.7,0,.17,5.4,.17,ice,2)
+   box(0,5.4,0,9.3,.19,.19,ice,2);box(0,.08,0,9.3,.11,.38,ice,2)
+   gem(0,4.36+.19*sin(t*3),0,.48,1,ice,2)
+  })
+ }
+ if(cacheDrop){
+  const {x,z,left}=cacheDrop,y=max(0,(left-56)*5)
+  if(canSeeBox(x,y+4,z,2,6,2))group(x,y+.7,z,t*.52,0,0,()=>{
+   box(0,0,0,1.18,1.27,1.18,ink)
+   for(let i=-1;i<=1;i++)box(0,.48*i,0,1.23,.09,1.23,gold,2)
+   gem(0,2+.22*sin(t*3),0,.43,1,gold,2)
+   for(let i=0;i<4;i++)gem(0,3+(i+t%1)*1.6,0,.1,.6,gold,2)
+  })
+ }
+}
+function jobPin(){
+ return contract?contract.route[contract.index]:cacheDrop
+}
+function cityHud(){
+ const outside=!realm.floor
+ $('streetHud').hidden=!outside;$('talkHint').hidden=true
+ if(!outside)return
+ const j=contract,p=jobPin(),m=markets[mapId]
+ const npc=closestContact()
+ const distText=a=>round(dist(player,a))+' m'
+ const secondary=cacheDrop?'<em>■ &nbsp;Supply pod &nbsp; '+distText(cacheDrop)+' · '+Math.ceil(cacheDrop.left)+'s</em>':''
+ let text=''
+ if(j){
+  const n=j.merc?j.drones.filter(d=>d.dead).length:j.index
+  text='<strong>'+j.title+' · '+Math.ceil(j.left)+'s</strong><span>'+(j.merc?'Drones ':'Gates ')+n+' / 3 &nbsp; · &nbsp; '+distText(p)+'</span>'
+ }else text='<span>◆ &nbsp;'+m.name+' &nbsp; · &nbsp; '+distText(m)+'</span>'
+ html('streetHud','<b>'+wallet.credits+' CR</b>'+text+secondary)
+ if(realm.big)$('mapTip').textContent=wallet.jobs+' jobs completed   ·   '+wallet.caches+' pods   ·   '+wallet.credits+' CR'
+ const el=$('talkHint')
+ if(npc&&!realm.big){
+  el.hidden=false;el.textContent='T  /  '+(npc.m?npc.name+'   ·   '+(npc.role?'Contracts':'Shop'):'Talk to resident')
+ }
+ const pin=$('streetPin')
+ pin.hidden=true
+ if(realm.big||player.dead)return
+ const target=p||(!npc&&dist(player,m)<28?m:null)
+ if(!target)return
+ const h=target===m?4.18:target===cacheDrop?4.4:6.1
+ const side=place(pin,target,h,!!p)
+ if(!pin.hidden){
+  pin.style.color=target===m?'#c8ff78':target===cacheDrop?'#ffce62':j?.merc?'#ff9483':'#76ffff'
+  pin.textContent=side+(target===m?'SHOP + JOBS':target===cacheDrop?'POD':j?.merc?'PATROL':'GATE '+(j.index+1))+' · '+distText(target)
+ }
+}
+function marketMap(ctx,X,Z){
+ function mark(a,color,r,rotate){
+  ctx.save();ctx.translate(X(a.x),Z(a.z))
+  if(rotate)ctx.rotate(PI/4)
+  ctx.fillStyle='#061925';ctx.fillRect(-r-2,-r-2,2*r+4,2*r+4)
+  ctx.fillStyle=color;ctx.fillRect(-r,-r,2*r,2*r)
+  ctx.restore()
+ }
+ for(const m of markets){
+  mark(m,'#c2ff66',realm.big?5:6,true)
+  if(realm.big){
+   ctx.font='bold 11px Arial';ctx.fillStyle='#caff73'
+   ctx.fillText(m.name,X(m.x),Z(m.z)+19)
+  }
+ }
+ if(cacheDrop)mark(cacheDrop,'#ffc03c',8,false)
+ if(contract){
+  const pin=jobPin(),color=contract.merc?'#ff6344':'#56ffff'
+  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2
+  ctx.setLineDash?.([4,4]);ctx.beginPath();ctx.moveTo(X(player.x),Z(player.z));ctx.lineTo(X(pin.x),Z(pin.z));ctx.stroke();ctx.restore()
+  mark(pin,color,8,true)
+ }
+}
+
 function setupFrontier(){
  $('atlasBox').hidden=false
  for(const [i,a] of places.entries()){
@@ -7814,11 +8384,13 @@ function setupFrontier(){
   button.textContent=a[0]
   button.onclick=()=>{
    if(realm.floor||realm.role==='guest')return
+   if(contract)return say('Finish or cancel your job first')
    parkCar(true)
-    const q=placesToPoint(i)
+   const q=placesToPoint(i)
    for(let step=0;step<12&&blocked(q.x,q.z);step++)q.z+=1.55
    player.x=q.x;player.z=q.z;player.y=altitude(q.x,q.z);player.vy=0;player.cut=player.airHammer=null
-   player.yaw=PI/2;pitch=0;realm.spawn=time+2;districtNow();drawMenu();render(time)
+   player.vx=player.vz=0;stopReactor();ensureSafe(player)
+   player.yaw=PI/2;pitch=0;realm.spawn=time+2;districtNow();faceMarket();drawMenu();render(time)
   }
   $('destinations').append(button)
  }
