@@ -342,6 +342,45 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 #answers b{margin-left:auto;color:#c5ff63;white-space:nowrap}
 #answers button:last-child{background:transparent;border-color:transparent;color:#b7c7dc}
 @media(max-width:750px){#streetHud:not([hidden]){top:108px;right:5px;font-size:10px;padding:6px}#streetHud b{font-size:14px}#streetPin{font-size:9px}}
+#quick .wrapped{position:relative;padding-right:47px}
+#quick .wrapped canvas{position:absolute;right:2px;top:50%;width:45px;height:36px;object-fit:contain;transform:translateY(-50%)}
+@media(max-width:950px){#quick .wrapped{padding-right:5px}#quick .wrapped canvas{position:static;transform:none;width:32px;height:21px;display:block;margin:auto}}
+#nav #skinTab{color:#79e8ff}
+#nav #skinTab.selected{border-color:#79e8ff}
+#studio[hidden]{display:none}
+#skinShortcut{float:right;margin:-5px 0 0 6px;background:#21435c;color:#9cf0ff;font:bold 11px Arial;letter-spacing:.3px;padding:7px 11px;border:1px solid #48829c;border-radius:5px}
+#wrapTools,#wrapFilters{display:flex;align-items:center;gap:10px}
+#wrapTools label,#wrapType{font:900 10px Arial;letter-spacing:1.5px}
+#wrapTools label{color:#97b6ce}
+#wrapTarget{flex:1;min-width:0;width:0;background:#172b41;color:#fff;border:1px solid #42607c;padding:8px;border-radius:5px;font:700 14px Arial}
+#fitting{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(146px,1fr);align-items:center;overflow:hidden;border:1px solid #405269;border-radius:8px;background:#06101f;margin:10px 0}
+#fitting:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 27% 52%,var(--tone),transparent 68%);opacity:.29}
+#wrapView{background:repeating-linear-gradient(123deg,#ffffff08 0 1px,transparent 1px 17px);mask-image:linear-gradient(90deg,black 94%,transparent);padding:5px}
+#wrapView canvas{display:block;width:100%;height:clamp(125px,20vh,190px);object-fit:contain;filter:drop-shadow(1px 10px 5px #0008)}
+#wrapType{color:#a7e9ff}
+#wrapName{color:white;font:italic 1000 clamp(20px,2vw,30px)/1 Arial;letter-spacing:-1px;margin:5px 0}
+#wrapInfo{color:#c6d4e5;font:600 12px/1.4 Arial}
+#wrapMeta{padding:12px 10px}
+#applyWrap{background:#c1fa57;color:#152125;border-radius:4px;font:900 13px Arial;padding:9px 14px;margin-top:10px}
+#applyWrap:disabled{color:#b5cfdf;background:#263c50;opacity:1;cursor:default}
+#wrapFilters{gap:5px;margin-bottom:9px}
+#wrapFilters button{flex:1;font:bold 12px Arial;padding:8px 1px;color:#b9d0e5;border:1px solid #36506b;border-radius:5px;background:#132338;letter-spacing:.1px}
+#wrapFilters [aria-pressed=true]{background:#d3f4ff;color:#0c2538}
+#kit #catalog.gallery.wrapGrid{max-height:clamp(205px,35vh,405px);grid-template-columns:repeat(auto-fit,minmax(min(126px,45%),1fr));gap:8px;align-content:start}
+#kit .chip{text-align:left;background:#122037;color:#fff;letter-spacing:0;overflow:hidden;min-width:0;padding:4px 4px 8px;border-radius:7px;border:1px solid #344964}
+#kit .chip[aria-pressed=true]{border-color:#bffa65;box-shadow:inset 0 0 0 1px #bffa65;background:#213840}
+#kit .chip:hover,#wrapFilters button:hover{border-color:white}
+.wrapSample{height:clamp(42px,6vh,64px);overflow:hidden;border-radius:4px;position:relative;background:linear-gradient(125deg,#35465c,#e4eef7 42%,#77849d 45%,#35465c 78%)}
+.wrapSample canvas{width:100%;height:100%;object-fit:cover}
+.wrapSample:after{content:"";position:absolute;inset:0;background:linear-gradient(118deg,#fff0 24%,#fff4 36%,#fff0 55%,#0002)}
+.wrapSample i{position:absolute;z-index:1;right:4px;top:4px;font:900 9px Arial;letter-spacing:.7px;color:#fff;background:#050d20d9;padding:4px;border-radius:3px}
+.chip b,.chip span{display:block;margin:6px 3px 0;font:800 14px/1.05 Arial}
+.chip span{font:600 11px Arial;color:#c1d3ec;margin-top:4px}
+.chip .mine{color:#c1fa57}
+#parley section{max-height:94vh;overflow:auto}
+#kit .gear .finishLabel{font:bold 10px Arial;color:#99efff;margin-top:4px}
+@media(max-width:1000px){#kit #nav button{min-width:28%}#nav{flex-wrap:wrap}}
+@media(max-width:420px){#wrapTools label{display:none}#wrapMeta{padding:9px 3px}#wrapFilters button{font-size:11px}#fitting{grid-template-columns:1fr 121px}}
 </style></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
@@ -419,13 +458,21 @@ article{width:min(880px,93vw);text-align:center;padding:24px 0}h1{font:italic 90
 </nav>
 </section>
 <section id="kit"><div id="profile"></div><div id="xp"><i id="xpFill"></i></div>
-<div id="nav"><button id="arsenal">ARSENAL　24</button><button id="items">ITEMS　16</button><button id="skillsTab">SKILLS</button><button id="steelTab">MELEE</button><button id="specialTab">SPECIALS</button></div>
+<div id="nav"><button id="arsenal">ARSENAL　24</button><button id="items">ITEMS　16</button><button id="skillsTab">SKILLS</button><button id="steelTab">MELEE</button><button id="specialTab">SPECIALS</button><button id="skinTab">SKINS</button></div>
 <div id="relic" hidden>
 <div id="handPortrait" data-model="s3" aria-hidden="true"></div>
 <div><div id="handStatus"></div><b>Bloody Hand</b><span id="handInfo"></span></div>
 <a id="handClaim" href="?claim=bloody-hand" hidden>Claim ›</a><i id="handLine"></i>
 </div>
-<div id="specialGroups" hidden role="group" aria-label="Weapon challenges"></div><div id="belt"></div><div id="statline"></div><div id="catalog" class="gallery"></div>
+<div id="specialGroups" hidden role="group" aria-label="Weapon challenges"></div><div id="belt"></div><div id="statline"></div><section id="studio" hidden aria-label="Skin collection">
+ <div id="wrapTools"><label for="wrapTarget">CUSTOMIZE</label><select id="wrapTarget" aria-label="Choose weapon or item"></select></div>
+ <div id="fitting">
+  <div id="wrapView" aria-hidden="true"></div>
+  <div id="wrapMeta" aria-live="polite"><div id="wrapType"></div><div id="wrapName"></div><div id="wrapInfo"></div><button id="applyWrap">Equip skin</button></div>
+ </div>
+ <div id="wrapFilters" role="group" aria-label="Filter skins"><button id="allWraps">All skins</button><button id="ownedWraps">Owned</button><button id="animatedWraps">✦ Animated</button></div>
+</section>
+<div id="catalog" class="gallery"></div>
 </section></article></div>
 <div id="parley" hidden role="dialog" aria-modal="true" aria-labelledby="person"><section>
 <div id="funds"></div><div id="post"></div><div id="person"></div>
@@ -561,6 +608,8 @@ function fetchArt(name){
 function refreshArtCards(name){
  const changed=key=>name===(key==='s10'?'reactor':key[0]==='g'?'arsenal':'gear')
  for(const key of portraits.keys())if(changed(key))portraits.delete(key)
+ if(name==='gear'||name==='reactor')quickArt.clear()
+ if(tab===5&&studioKey&&changed(studioKey)){livePreview=null;showFinish(tryFinish)}
  for(const slot of document.querySelectorAll('.showcase[data-model],#handPortrait')){
   if(slot.firstChild&&changed(slot.dataset.model)){slot.replaceChildren();fillPortrait(slot)}
  }
@@ -4218,7 +4267,10 @@ void main(){
  if(surface>=262144.){
   int packedUV=int(surface);
   localUV=vec3((vec2(float((packedUV>>9)&511),float(packedUV&511))-256.)/96.,1.);
-  mat=(packedUV>>18)+19;
+  // Spare bits of the material index identify owned equipment in the world.
+  int code=(packedUV>>18)-1;
+  localUV.z=float(1+code/20);
+  mat=20+code%20;
  }
  if(mat>=20){rgb=floor(tint)/255.;curved=(fract(tint)-.5)/.49;mat-=20;}
 }`,sunspace+atmosphere+`
@@ -4230,7 +4282,8 @@ uniform bool hand;
 layout(location=0) out vec4 outColor;
 layout(location=1) out vec4 outSurface;
 uniform int tracing,textured;
-uniform vec3 customFinish;
+uniform highp sampler2DArray enamel;
+uniform vec4 wraps[3];
 float hash(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
  q+=dot(q,q.yzx+33.33);
@@ -4648,6 +4701,16 @@ void main(){
   col+=vec3(.08,.035,.015)*pow(1.-max(0.,dot(V,N)),2.);
  }
  
+ vec3 radiance=vec3(0.);
+ if(gear&&(hand||localUV.z>1.5)){
+  vec4 wrap=wraps[hand?0:localUV.z<2.5?1:2];
+  if(wrap.x>=0.){
+   vec3 coords=vec3(localUV.xy*2.625+wrap.yz,wrap.x);
+   vec4 ink=textured!=0?texture(enamel,coords):textureLod(enamel,coords,7.);
+   col=ink.rgb*(grip?.52:.78+.35*dot(col,vec3(.23,.53,.24)))+.055*col;
+   radiance=ink.rgb*ink.a*wrap.w;
+  }
+ }
  if(!hand){
   float occ=0.;
   if(max(abs(uvz.x-.5),abs(uvz.y-.5))<.498){
@@ -4699,10 +4762,9 @@ void main(){
    col=mist(-V,fog,col);
   }
  }else{
-  if(gear&&customFinish.x>=0.&&(mat==17||mat==6||mat==18))
-   col=mix(col,customFinish*(.29+dot(col,vec3(.23,.53,.24))),mat==17?.92:.55);
   col=mat==10?rgb:studioFinish(col,N,V);
  }
+ col+=radiance;
  vec3 viewNormal=hand?N:vec3(dot(N,rt),dot(N,up),dot(N,fw));
  float gloss=mat==18?.98:mat==6?.91:mat==17?.84:grip?.52:hand?.31:
   mat==4?.58:mat==13?.32:mat==11?(biome==4?.53:.14):mat==16?.115:mat==5||mat==8?.025:.061;
@@ -5405,8 +5467,7 @@ function use(p){
  if(p===landscape){
   gl.uniform1i(loc(p,'tracing'),+traceReady)
   gl.uniform1i(loc(p,'textured'),+texturesOn)
-  const paint=OW&&markets[wallet.paint]?.color
-  gl.uniform3fv(loc(p,'customFinish'),paint?[(paint>>16)/255,(paint>>8&255)/255,(paint&255)/255]:[-1,0,0])
+  useFinishes(p)
  }
  gl.uniform1f(loc(p,'worldDay'),OW?realm.day:-1)
  gl.uniform1f(loc(p,'hall'),OW?realm.floor:0)
@@ -5623,6 +5684,9 @@ function drawResidents(t){
   rod(tail,tip,.012,streetKit[mapId].color,.047,5,2)
  }
 }
+function markOwnedMesh(start,layer){
+ for(let i=start+6;i<cursor;i+=7)if(stream[i]>=262144)stream[i]+=layer*20*262144
+}
 function models(t){
  handEffects(t);paintBursts()
  if(!OW)for(const q of realm.mates.values())if(!q.dead&&canSeePlayer(q))trooper(q,t)
@@ -5644,8 +5708,9 @@ function models(t){
  if(aimingSpear())showSpearPath();else spearGuide=null
  for(let s of spears){
   if(!canSeeLine(s.pos,add(s.pos,scale(s.dir,-3.33)),.2))continue
-  const base=add(s.pos,scale(s.dir,-1.47))
+  const start=cursor,base=add(s.pos,scale(s.dir,-1.47))
   group(...base,atan2(s.dir[0],s.dir[2]),Math.acos(clamp(s.dir[1],-1,1)),0,()=>group(0,0,0,(s.age||0)*7,0,0,()=>forged(1)))
+  if(s.p===player)markOwnedMesh(start,1)
   rod(base,add(base,scale(s.dir,-1.86)),.029,steelKit[1][1],.002,5,2)
  }
  for(let a of active())if(a.airHammer){
@@ -5663,7 +5728,7 @@ function models(t){
  if(turret&&canSeeBox(turret.x,turret.y+.8,turret.z,2)){
   let {x,z}=turret
   group(0,turret.y,0,0,0,0,()=>{
-   turretModel(x,z)
+   const start=cursor;turretModel(x,z);markOwnedMesh(start,2)
   })
  }
  for(let p of actors)if(!p.dead&&(p.fire||p.stun||p.slow)&&canSeeBox(p.x,p.y+1.22,p.z,.7,1.4,.7)){
@@ -5811,7 +5876,10 @@ function changeGraphics(){
   localStorage.setItem('riftfire.textures.v1',texturesOn?'on':'off')
   graphicsStorageFailed=false
  }catch{graphicsStorageFailed=true}
- if(priorTextures!==texturesOn)for(const pack of ['reactor','gear','arsenal'])refreshArtCards(pack)
+ if(priorTextures!==texturesOn){
+  for(const pack of ['reactor','gear','arsenal'])refreshArtCards(pack)
+  if(tab===5)drawKit()
+ }
  postReady=false;resize()
  if(mode!=='play')render(time)
 }
@@ -5884,6 +5952,35 @@ function localLabels(occupied){
  }
  for(let i=count;i<residentTags.length;i++)residentTags[i].hidden=true
 }
+// Only re-rasterize a quick slot after a model change. The HUD reuses
+// these small canvases when charges change or a different gun is drawn.
+const quickArt=new Map()
+let quickTick=-1
+function updateQuickSkins(){
+ const tick=floor(time*12),slots=$('quick').children
+ for(let j=0;j<5;j++){
+  const key=j===4?'s'+selectedSteel:'i'+bag[j],id=finishFor(key),node=slots[j]
+  if(!node)continue
+  const skin=finishes[id]
+  if(!skin){
+   if(!node.classList.contains('wrapped'))continue
+   if(node.firstElementChild?.tagName==='CANVAS')node.firstElementChild.remove()
+   node.classList.remove('wrapped');node.style.borderColor='';node.title=''
+   continue
+  }
+  let view=quickArt.get(j)
+  if(!view||view.key!==key){
+   if(node.firstElementChild?.tagName==='CANVAS')node.firstElementChild.remove()
+   view=finishPreview(key,98,74);quickArt.set(j,view)
+  }
+  if(view.id!==id||view.image.parentNode!==node){
+   node.classList.add('wrapped');node.style.borderColor='#'+skin.palette[1].toString(16).padStart(6,'0')
+   node.title=skin.name;node.prepend(view.image)
+   view.id=id;view.paint(id,time)
+  }else if(tick!==quickTick&&skin.live)view.paint(id,time)
+ }
+ quickTick=tick
+}
 function hud(){
  const p=player,k=p.kind,g=guns[k],enemies=active()
  let closest=enemies.sort((a,b)=>dist(a,p)-dist(b,p))[0],boss=enemies.find(a=>a.boss)
@@ -5907,6 +6004,7 @@ function hud(){
  const stance=boss&&(boss.airHammer||boss.swing||boss.vault?steelKit[boss.steel][0]:guns[boss.kind].name)
  html('enemyBar',boss?'WARDEN　·　'+stance.toUpperCase()+'　'+Math.ceil(boss.hp)+'<div><i style="width:'+100*boss.hp/boss.max+'%"></i></div>':'')
  html('quick',bag.map((id,j)=>'<div class="'+(charges[id]?'':'out')+'"><b>'+itemKeys[j]+'　×'+charges[id]+'</b>'+items[id][0]+'</div>').join('')+'<div class="'+(armed?'drawn':'')+'"><b>F</b>'+steelKit[selectedSteel][0]+'</div>')
+ if(quickArt.size||equippedSkins.size)updateQuickSkins()
  let buffsOn=Object.keys(buffs).filter(b=>buffs[b]).map(b=>b.toUpperCase()+' '+Math.ceil(buffs[b])+'s')
  if(time<specialUntil&&newSpecial)buffsOn.push('<span style="color:#ffda65">UNLOCKED · '+newSpecial+' · TAB</span>')
  if(handDrawn())buffsOn.push('<span style="color:#ff8194">BLOODY HAND · −1 HP/s</span>')
@@ -6146,7 +6244,7 @@ function portraitMesh(key){
  }finally{({stream,cursor,origin,axes}=saved)}
 }
 // Orthographic depth buffer for transparent cards. No extra WebGL contexts or animation loop.
-function portraitPixels(key,w,h){
+function portraitPixels(key,w,h,samples){
  const v=portraitMesh(key),data=new Uint8ClampedArray(w*h*4),depth=new Float32Array(w*h)
  depth.fill(Infinity)
  let left=Infinity,bottom=Infinity,right=-Infinity,top=-Infinity
@@ -6176,6 +6274,11 @@ function portraitPixels(key,w,h){
   const ux=channel(c+3),uy=channel(c+4),uz=channel(c+5)
   const baseR=floor(v[a+3]),baseG=floor(v[a+4]),baseB=floor(v[a+5])
   const m=v[a+6]>=262144?(v[a+6]>>18)-1:v[a+6]-20
+  const wrapped=samples&&v[a+6]>=262144
+  const coord=(i,shift)=>((v[i+6]>>shift)&511)-256
+  const U=wrapped?coord(a,9):0,V=wrapped?coord(a,0):0
+  const dU=wrapped?coord(b,9)-U:0,dV=wrapped?coord(b,0)-V:0
+  const eU=wrapped?coord(c,9)-U:0,eV=wrapped?coord(c,0)-V:0
   const finish=m===6||m===18?1.18:m===17?1.05:.69
   const xMin=max(0,Math.ceil(x0+min(0,dx,ex))),xMax=min(w-1,floor(x0+max(0,dx,ex)))
   const yMin=max(0,Math.ceil(y0+min(0,dy,ey))),yMax=min(h-1,floor(y0+max(0,dy,ey)))
@@ -6185,6 +6288,10 @@ function portraitPixels(key,w,h){
    const at=x+y*w,z=v[a+2]+u*az+t*bz
    if(z>=depth[at]-1e-6)continue
    depth[at]=z
+   if(samples){
+    const scale=tileSize*2.625/96
+    samples[at]=wrapped?((m===1?1:2)<<16)|((floor((V+dV*u+eV*t)*scale)&127)<<8)|(floor((U+dU*u+eU*t)*scale)&127):0
+   }
    const j=4*at
    if(smooth){
     // Interpolate Blender's corner normals. A broad key and opposing strip
@@ -6235,6 +6342,12 @@ function portraitPixels(key,w,h){
 }
 function portrait(key){
  if(portraits.has(key))return portraits.get(key)
+ const id=finishFor(key)
+ if(id>=0){
+  const view=finishPreview(key,key==='s3'?224:448,248)
+  view.paint(id);portraits.set(key,view.image)
+  return view.image
+ }
  const image=document.createElement('canvas'),w=image.width=key==='s3'?224:448,h=image.height=248
  image.setAttribute('aria-hidden','true')
  const ctx=image.getContext('2d')
@@ -6289,14 +6402,131 @@ function drawSpecials(catalog,card){
    },!have)
  })
 }
+// Reuse the inventory rasterizer's visible fragments. Moving the UVs of a
+// cached portrait is cheap enough to animate without a second WebGL context.
+function finishPreview(key,w,h){
+ const samples=new Int32Array(w*h)
+ const base=portraitPixels(key,w,h,samples),image=document.createElement('canvas')
+ image.width=w;image.height=h
+ const ctx=image.getContext('2d'),pixels=ctx.createImageData(w,h),out=pixels.data,visible=[]
+ for(let i=0;i<samples.length;i++)if(samples[i])visible.push(i)
+ function paint(id,t=0){
+  out.set(base)
+  const s=finishes[id]
+  if(s){
+   const tile=finishTile(id),dx=floor(s.dx*t*tileSize),dy=floor(s.dy*t*tileSize),pulse=.32+.17*sin(t*3.4)
+   for(const i of visible){
+    const coord=samples[i],j=i*4
+    const k=4*(((coord+dx)&127)+(((coord>>8)+dy)&127)*128)
+    const lum=(base[j]*.23+base[j+1]*.53+base[j+2]*.24)/255
+    const gain=(.62+.54*lum)*((coord>>16)===1?.58:1)+pulse*tile[k+3]/255
+    const shine=max(0,lum-.69)*126
+    for(let c=0;c<3;c++)out[j+c]=tile[k+c]*gain+shine+base[j+c]*.085
+   }
+  }
+  ctx.putImageData(pixels,0,0)
+ }
+ return {image,paint,key}
+}
+let studioKey='',tryFinish=-1,studioFilter='all',livePreview=null,lastPreview=-1
+function skinCount(){return finishes.filter(s=>hasFinish(s.id)).length}
+function skinTarget(key){
+ studioKey=equipmentNames.has(key)?key:'g0'
+ tryFinish=finishFor(studioKey);livePreview=null
+}
+function openStudio(key){
+ skinTarget(key);tab=5;$('catalog').scrollTop=0;drawKit()
+}
+function previewFrame(now){
+ if(tab!==5||mode==='play'||!livePreview||!finishes[tryFinish]?.live||now-lastPreview<50)return
+ livePreview.paint(tryFinish,now*.001);lastPreview=now
+}
+function swatch(el,id){
+ const image=document.createElement('canvas'),ctx=image.getContext('2d')
+ image.width=image.height=tileSize
+ const data=ctx.createImageData(tileSize,tileSize)
+ data.data.set(finishTile(id))
+ for(let i=3;i<data.data.length;i+=4)data.data[i]=255
+ ctx.putImageData(data,0,0)
+ el.append(image)
+}
+function showFinish(id){
+ tryFinish=id
+ const s=finishes[id],own=hasFinish(id),applied=finishFor(studioKey)===id
+ const color=s?'#'+s.palette[1].toString(16).padStart(6,'0'):'#bed2ea'
+ $('fitting').style.setProperty('--tone',color)
+ $('wrapName').textContent=s?.name||'Original'
+ $('wrapType').textContent=s?.live?'✦  ANIMATED':s?'FINISH  /  '+String(id+1).padStart(2,'0'):'FACTORY'
+ $('wrapInfo').textContent=own?(applied?'Equipped on ':'Preview on ')+equipmentNames.get(studioKey):markets[s.market].name+' · '+s.price+' CR'
+ const equip=$('applyWrap')
+ equip.disabled=applied||!own
+ equip.textContent=applied?'✓ Equipped':!own?'Locked':id===-1?'Restore original':'Equip skin'
+ equip.onclick=()=>{
+  if(!own||applied)return
+  setFinish(studioKey,id);drawKit()
+ }
+ for(const b of $('catalog').children)b.setAttribute('aria-pressed',String(+b.value===id))
+ if(!livePreview||livePreview.key!==studioKey){
+  livePreview=finishPreview(studioKey,560,280)
+  $('wrapView').replaceChildren(livePreview.image)
+ }
+ livePreview.paint(id,performance.now()*.001)
+}
+function drawStudio(){
+ if(!equipmentNames.has(studioKey))skinTarget(inHandKey())
+ const selector=$('wrapTarget'),cat=$('catalog')
+ selector.innerHTML=''
+ for(const [label,prefix,start,end] of [['Guns','g',0,guns.length],['Melee','s',0,3],['Specials','s',3,steelKit.length],['Items','i',0,items.length]]){
+  const group=document.createElement('optgroup');group.label=label
+  for(let i=start;i<end;i++){
+   const key=prefix+i,option=document.createElement('option'),s=finishes[finishFor(key)]
+   option.value=key;option.textContent=equipmentNames.get(key)+(s?'  ·  '+s.name:'')
+   group.append(option)
+  }
+  selector.append(group)
+ }
+ selector.value=studioKey
+ selector.onchange=()=>{skinTarget(selector.value);cat.scrollTop=0;drawKit()}
+ $('statline').textContent=(!skinSaved?'Storage unavailable · Session only':skinGift?'All '+finishes.length+' skins claimed in this browser':skinCount()+' / '+finishes.length+' owned')+'　·　'+(texturesOn?'Each piece of gear keeps its own skin.':'Turn on Textures for patterns in play.')
+ for(const f of ['all','owned','animated']){
+  const btn=$(f+'Wraps')
+  btn.setAttribute('aria-pressed',String(studioFilter===f))
+  btn.onclick=()=>{studioFilter=f;cat.scrollTop=0;drawKit()}
+ }
+ $('ownedWraps').textContent='Owned · '+skinCount()
+ const current=finishFor(studioKey)
+ const list=[...finishes.slice(5),...finishes.slice(0,5)].filter(s=>studioFilter==='all'||(studioFilter==='owned'?hasFinish(s.id):s.live))
+ const ids=studioFilter==='animated'?list.map(s=>s.id):[-1,...list.map(s=>s.id)]
+ if(!ids.includes(tryFinish))tryFinish=ids.includes(current)?current:ids[0]
+ for(const id of ids){
+  const s=finishes[id],own=hasFinish(id),applied=id===current
+  const b=document.createElement('button'),block=document.createElement('div')
+  b.className='chip';b.value=id
+  block.className='wrapSample'
+  if(s)swatch(block,id)
+  const title=document.createElement('b'),detail=document.createElement('span')
+  title.textContent=s?.name||'Original'
+  detail.textContent=applied?'✓ Equipped':own?id<0?'Factory':'Owned':markets[s.market].name+' · '+s.price+' CR'
+  if(own)detail.className='mine'
+  if(s?.live){const tag=document.createElement('i');tag.textContent='✦ LIVE';block.append(tag)}
+  b.append(block,title,detail)
+  b.onclick=()=>showFinish(id)
+  cat.append(b)
+ }
+ showFinish(tryFinish)
+}
+
 function drawKit(){
  handPanel()
  $('profile').innerHTML='<strong>RANK '+level()+'</strong><b>'+(xp-rankFloor(level()))+' / '+rankCost(level())+' XP　 /　 '+hpMax()+' HP　 /　 +'+((level()-1)*4+20*upgrades[1])+'% DMG</b>'
  $('xpFill').style.width=100*(xp-rankFloor(level()))/rankCost(level())+'%'
  $('skillsTab').textContent='SKILLS'+(skillPoints?'　+'+skillPoints:'')
- for(let [j,id] of ['arsenal','items','skillsTab','steelTab','specialTab'].entries())$(id).classList.toggle('selected',tab===j)
+ for(let [j,id] of ['arsenal','items','skillsTab','steelTab','specialTab','skinTab'].entries())$(id).classList.toggle('selected',tab===j)
  let belt=$('belt'),catalog=$('catalog'),scroll=catalog.scrollTop
  belt.innerHTML=catalog.innerHTML=''
+ $('studio').hidden=tab!==5
+ catalog.classList.toggle('wrapGrid',tab===5)
+ if(tab!==5)livePreview=null
  catalog.classList.toggle('specials',tab===4)
  $('specialGroups').hidden=tab!==4
  portraitWatch?.disconnect()
@@ -6307,11 +6537,18 @@ function drawKit(){
   const slot=b.querySelector?.('.showcase')
   if(slot){
    slot.compact=parent===belt
+   const skin=finishes[finishFor(slot.dataset.model)]
+   if(skin&&!slot.compact){
+    const label=document.createElement('span')
+    label.className='finishLabel';label.textContent=(skin.live?'✦ ':'')+skin.name
+    b.append(label)
+   }
    if(portraits.has(slot.dataset.model)||!portraitWatch)fillPortrait(slot)
    else portraitWatch.observe(slot)
   }
  }
- if(tab===4)drawSpecials(catalog,card)
+ if(tab===5)drawStudio()
+ else if(tab===4)drawSpecials(catalog,card)
  else if(tab===3){
   $('statline').textContent='Press '+(maceReady()?'5–7':'5 or 6')+' in combat. F switches between melee and your last gun.'
   steelKit.slice(0,3).forEach(([name,color,desc],i)=>card(catalog,'#'+color.toString(16),armed&&selectedSteel===i,
@@ -6333,6 +6570,12 @@ function drawKit(){
    drawKit()
   }))
   $('statline').textContent=tab?'Choose an item for '+itemKeys[selected]+'. Charges refill each level.':'Editing slot '+(selected+1)+' · '+(gunLocked(3)?'Snipers unlock at rank 7.':'Select a weapon below.')
+  if(tab===1){
+   const btn=document.createElement('button')
+   btn.id='skinShortcut';btn.textContent='Skins · '+skinCount()+' owned'
+   btn.onclick=()=>openStudio('i'+bag[invSlot])
+   $('statline').prepend(btn)
+  }
   if(!tab)guns.forEach((g,i)=>{
    let assigned=list.indexOf(i),locked=gunLocked(i)
    card(catalog,'#'+g.color.toString(16),assigned!==-1,'<i>'+(locked?'LOCKED · RANK 7':lines[g.family][0].toUpperCase()+(assigned>=0?'<strong>SLOT '+(assigned+1)+'</strong>':''))+'</i>'+showcase('g'+i)+'<b>'+g.name+'</b><div class="numbers">'+g.power+(g.n>1?'×'+g.n:'')+' DMG · '+g.size+' RDS</div><span>'+(i%4===3?'Sniper':g.label)+' · '+lines[g.family][1]+'</span>',()=>equip(slot,i),locked)
@@ -6441,7 +6684,10 @@ function start(){
  release();mode='locking';$('guide').innerHTML=guideHTML;$('menu').hidden=true;$('hud').hidden=false;free=true
  captureMouse()
 }
-for(let [i,id] of ['arsenal','items','skillsTab','steelTab','specialTab'].entries())$(id).onclick=()=>{tab=i;$('catalog').scrollTop=0;drawKit()}
+for(let [i,id] of ['arsenal','items','skillsTab','steelTab','specialTab','skinTab'].entries())$(id).onclick=()=>{
+ if(i===5)return openStudio(tab===1?'i'+bag[invSlot]:inHandKey())
+ tab=i;$('catalog').scrollTop=0;drawKit()
+}
 $('resume').onclick=start;$('help').onclick=()=>openMenu()
 for(let ev of ['pointerlockchange','webkitpointerlockchange'])document.addEventListener(ev,mouseState)
 for(let ev of ['pointerlockerror','webkitpointerlockerror'])document.addEventListener(ev,lockFailed)
@@ -6455,7 +6701,7 @@ addEventListener('keydown',e=>{
   if(k==='Tab'||k==='Space'||k==='Enter')e.preventDefault()
   if(e.repeat)return
   if(k==='Escape'||k==='KeyT'||k==='Tab')endTalk()
-  else if(/^Digit[1-5]$/.test(k))choices[+k.slice(-1)-1]?.action()
+  else if(/^Digit[1-6]$/.test(k))choices[+k.slice(-1)-1]?.action()
   return
  }
  keys[k]=true
@@ -8010,7 +8256,7 @@ const contacts=markets.flatMap(m=>[0,1].map(role=>({m,role,name:role?m.fixer:m.s
 const lifeKey='riftfire.city.v1'
 const wallet={credits:30,owned:0,paint:-1,met:0,jobs:0,caches:0}
 let contract=null,cacheDrop=null,cacheIn=22,conversation=null,choices=[],shopWarning=false
-if(OW)try{
+try{
  const old=JSON.parse(localStorage.getItem(lifeKey)||'{}')
  for(const k of Object.keys(wallet))if(Number.isSafeInteger(old?.[k])&&old[k]>=0)wallet[k]=old[k]
  wallet.paint=markets[wallet.paint]&&(wallet.owned>>wallet.paint&1)?wallet.paint:-1
@@ -8018,6 +8264,145 @@ if(OW)try{
 function saveWallet(){
  try{localStorage.setItem(lifeKey,JSON.stringify(wallet));shopWarning=false}catch{shopWarning=true}
 }
+// Identifiers follow the inventory model, never a loadout slot. Indices 0–4
+// are the five original market receipts. Each subsequent row is one district.
+const finishes=[
+ ['Cherry','721537 ff658f ffe3ec'],['Copper','612514 ffab47 fff3c0'],['Glacier','124793 54eeff eaffff'],['Solar','891d14 ff6d3d ffd87e'],['Plasma','42177d c68cff fdefff'],
+ ['Koi Pond','0b2541 18bfb5 fff2ba'],['Porcelain','07144c 357ad6 fffcf2'],
+ ['Petal Drift','4e082e ff397d fff6d5',.045,-.10],['Spirit Tide','0d093e 8c5bff 69fff9',-.19,.02],
+ ['Carbon Twill','080d1b 516781 bcd2df'],['Hazard Stripe','110e16 ff9d00 fff79f'],
+ ['Magma Vein','1d111f f03808 ffd96b',-.045,.08],['Pulse Rail','141229 d2134a fff4a3',-.39,0],
+ ['Blue Shift','092758 247efb c4ffff'],['Nimbus','7c90cf ffe3ce ffffff'],
+ ['Aurora','130e4b 246ef5 61ffb8',.081,.013],['Starfall','070d30 7947ff ffffff',.168,-.34],
+ ['Tiger Eye','151022 ed6321 ffd071'],['Dune Glass','4c222c db9251 fff3bf'],
+ ['Sandstorm','431036 e74e24 ffe98a',.22,-.02],['Ghost Flame','021c2a 009689 b3ff62',0,-.18],
+ ['Night Circuit','080d26 5038ae 5affe6'],['Prism Pop','33167d f42ca5 47ffff'],
+ ['Ion Storm','18093e 9439ff f1ffff',.145,.034],['Hyperdrive','070d34 06d5ff ff47ac',-.47,0]
+].map(([name,colors,dx=0,dy=0],id)=>({
+ id,name,palette:colors.split(' ').map(x=>parseInt(x,16)),dx,dy,live:!!(dx||dy),
+ market:id<5?id:floor((id-5)/4),price:id<5?85:dx||dy?150:95
+}))
+const skinKey='riftfire.finishes.v1',skinGift=claimCode==='all-skins',fullRack=(1<<finishes.length)-1
+const equipmentNames=new Map([
+ ...guns.map((g,i)=>['g'+i,g.name]),...steelKit.map(([name],i)=>['s'+i,name]),...items.map(([name],i)=>['i'+i,name])
+])
+let ownedMask=wallet.owned&31,skinSaved=true
+const equippedSkins=new Map()
+const hasFinish=id=>id===-1||!!(finishes[id]&&(ownedMask&(1<<id)))
+const finishFor=key=>equippedSkins.get(key)??-1
+const inHandKey=()=>armed?'s'+player.steel:'g'+player.kind
+function readFinishes(raw){
+ const saved=JSON.parse(raw||'null')
+ if(Number.isSafeInteger(saved?.owned))ownedMask|=saved.owned&fullRack
+ for(const key of equipmentNames.keys()){
+  const id=saved?saved.byModel?.[key]:key[0]!=='i'?wallet.paint:-1
+  if(Number.isInteger(id)&&hasFinish(id)&&id>=0)equippedSkins.set(key,id)
+  else equippedSkins.delete(key)
+ }
+}
+function saveFinishes(){
+ try{
+  const prev=JSON.parse(localStorage.getItem(skinKey)||'null')
+  if(Number.isSafeInteger(prev?.owned))ownedMask|=prev.owned&fullRack
+  localStorage.setItem(skinKey,JSON.stringify({owned:ownedMask,byModel:Object.fromEntries(equippedSkins)}))
+  skinSaved=true
+ }catch{skinSaved=false}
+}
+try{readFinishes(localStorage.getItem(skinKey))}catch{skinSaved=false}
+if(skinGift){ownedMask=fullRack;saveFinishes()}
+function setFinish(key,id){
+ if(!equipmentNames.has(key)||!hasFinish(id))return
+ if(id<0)equippedSkins.delete(key)
+ else equippedSkins.set(key,id)
+ saveFinishes()
+ portraits.delete(key)
+ if(key==='s3')$('handPortrait').replaceChildren()
+}
+addEventListener('storage',ev=>{
+ if(ev.key!==skinKey||!ev.newValue)return
+ try{readFinishes(ev.newValue)}catch{return}
+ portraits.clear();$('handPortrait').replaceChildren()
+ if(mode!=='play')drawKit()
+})
+
+// Seamless, model-space enamel. Generate each tile once. Alpha marks the
+// luminous inlay. Only the equipped tiles are uploaded to the game renderer.
+const tileSize=128,swatches=new Map()
+function finishTile(id){
+ if(swatches.has(id))return swatches.get(id)
+ const tile=new Uint8Array(tileSize*tileSize*4)
+ const {palette:p,live}=finishes[id],fract=x=>x-floor(x),wave=x=>sin(TAU*x)
+ const band=x=>abs(fract(x)-.5)*2,soft=x=>clamp(x,0,1)
+ for(let y=0,j=0;y<tileSize;y++)for(let x=0;x<tileSize;x++){
+  const u=x/tileSize,v=y/tileSize,a=wave(u),b=wave(v)
+  let f=.48+.045*wave(u-v),glow=0
+  switch(id){
+   case 5:{ // Overlapping scallops with double gold rims
+    const row=floor(v*4),d=hypot(band(4*u+row*.5),fract(v*4))
+    const e=d<1?d:hypot(1-band(4*u+row*.5),fract(v*4)+1)-1
+    f=e>.89||abs(e-.73)<.035?1:.06+.36*e
+    break
+   }
+   case 6:{const X=fract(2*u)-.5,Y=fract(2*v)-.5,r=hypot(X,Y),flower=.28+.092*cos(6*atan2(Y,X))
+    f=r<.065||abs(r-flower)<.02?.13:r<flower?.38+.42*r/flower:.99-.08*wave(u+v);break}
+   case 7:{const X=fract(u*3+floor(v*3)/3)-.5,Y=fract(v*3)-.5,r=hypot(X,Y)
+    f=r<.245+.107*cos(5*atan2(Y,X)+a)?1-r*.64:.18+.23*wave(u+v);break}
+   case 8:f=.5+.43*wave(3*v+a*.62+.17*wave(3*u+v))+.095*wave(9*v+2*a);break
+   case 9:{const x=floor(u*10),y=floor(v*10)
+    f=.05+.32*(fract((x-y)/4)<.5?band(10*u):band(10*v))+.075*wave((u+v)*20);break}
+   case 10:{const t=fract(3*(u+v));f=t<.46?.015:t<.51?.98:.55+.09*b;break}
+   case 11:{const edge=min(band(3*u+b*.36+.11*wave(5*v+u)),band(2*v+.42*a+.13*wave(4*u)))
+    f=.06+.91*(1-edge)**8+.07*wave(6*u-5*v);break}
+   case 12:{const t=fract(u*2+.26*band(4*v));f=t<.19?.98:t<.24?.08:t<.32?.69:.11+.14*b;break}
+   case 13:f=.09+.36*band(4*u+v)+.39*band(2*u-3*v)+(fract(u*4+v)>.96?.38:0);break
+   case 14:f=.45+.35*b+.19*wave(3*u+v)+.11*wave(4*v+2*u);break
+   case 15:f=.09+.91*(.5+.5*wave(2*v+.34*a+.14*wave(2*u)))**2+.14*wave(6*u+v);break
+   case 16:{const t=fract(5*u+2*v),d=band(3*v-u)
+    f=.085+.24*a*b+max(0,1-d*8)*(1-t)**3+max(0,1-abs(t-.06)*23)*max(0,1-d*4);break}
+   case 17:f=band(5*u+.32*b+.15*wave(3*v+u))<.31+.22*wave(v*2+u)?.024:.55+.32*band(u+v);break
+   case 18:{const t=band(v*3+.45*a+.12*wave(u*3-v))
+    f=t>.9?1:.17+floor(t*5)*.13;break}
+   case 19:f=.39+.24*wave(5*v+.5*a)+.21*wave(9*v+b+u)+.27*wave(2*v-u);break
+   case 20:f=.05+.93*(.5+.5*wave(3*u+.31*b+.11*wave(4*v)))**2*(.76+.26*wave(v+u));break
+   case 21:{const X=band(4*u),Y=band(4*v),d=hypot(X,Y)
+    f=d<.22||abs(d-.34)<.05?1:min(X,Y)<.083?.62:.074+.15*band(u+v);break}
+   case 22:{const X=fract(4*u),Y=fract(4*v)
+    f=X<Y?.97-.22*X:X+Y>1?.05+.19*X:.47+.2*Y;break}
+   case 23:{const bolt=band(v*2+.28*a+.14*wave(4*u)+.051*wave(9*u-v)+.024*wave(15*u))
+    f=.115+.37*(1-bolt)**4+.65*(1-bolt)**22+.095*b;break}
+   case 24:{const row=floor(12*v),t=fract(u+row*.382)
+    f=band(12*v)>.72?.06:t<.44?.1+.9*(t/.44)**2:.22+.1*wave(2*u);break}
+  }
+  f=soft(f)
+  if(live)glow=soft((f-.46)*2)
+  const stop=f<.5?0:1,t=f*2-stop
+  for(const shift of [16,8,0])tile[j++]=round(blend(p[stop]>>shift&255,p[stop+1]>>shift&255,t))
+  tile[j++]=round(255*glow)
+ }
+ swatches.set(id,tile)
+ return tile
+}
+const coating=gl.createTexture(),layersInUse=[-1,-1,-1]
+gl.activeTexture(gl.TEXTURE0+12);gl.bindTexture(gl.TEXTURE_2D_ARRAY,coating)
+gl.texStorage3D(gl.TEXTURE_2D_ARRAY,8,gl.RGBA8,tileSize,tileSize,3)
+gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+gl.activeTexture(gl.TEXTURE0)
+function useFinishes(p){
+ gl.uniform1i(loc(p,'enamel'),12)
+ let update=false
+ const active=[finishFor(inHandKey()),finishFor('s1'),finishFor('i14')]
+ for(let i=0;i<3;i++){
+  const id=active[i],s=finishes[id],motion=s?.live?time:0
+  const pulse=s?.live ? .32+.17*sin(motion*3.4) : 0
+  gl.uniform4f(loc(p,'wraps['+i+']'),s?i:-1,motion*(s?.dx||0),motion*(s?.dy||0),pulse)
+  if(!s||layersInUse[i]===id)continue
+  gl.activeTexture(gl.TEXTURE0+12)
+  gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,tileSize,tileSize,1,gl.RGBA,gl.UNSIGNED_BYTE,finishTile(id))
+  layersInUse[i]=id;update=true
+ }
+ if(update){gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.activeTexture(gl.TEXTURE0)}
+}
+
 function faceMarket(){
  const m=markets[mapId]
  if(!realm.floor&&m&&dist(player,m)<16){
@@ -8151,8 +8536,8 @@ function talk(p,page='main',response=''){
  if(page==='story'){
   line=m.story
   addChoice('Back','',go('main'))
- }else if(page==='shop'){
-  line='Supplies last for this life. Paint is yours to keep on this device.'
+ }else if(page==='shop'||page==='skins'){
+  line=page==='skins'?'Skins are permanent in this browser. Choose a different look for each weapon in Tab → Skins.':'Supplies last for this life. Open the skin rack for more finishes.'
   function buy(label,cost,apply){
    addChoice(label,cost+' CR',()=>{
     if(wallet.credits<cost)return again('You need '+(cost-wallet.credits)+' more credits. Ask about a job.')
@@ -8161,16 +8546,37 @@ function talk(p,page='main',response=''){
     wallet.credits-=cost;saveWallet();sound('swap');again('Purchased · '+label)
    })
   }
-  buy('Restore health',12,()=>{if(player.hp>=player.max)return 'Already at full health.';player.hp=player.max})
-  buy('Extra charge for all 4 items',24,()=>{
-   if(bag.some(i=>charges[i]>=items[i][2]+upgrades[4]+3))return 'Extra supplies are full. Use a charge first.'
-   for(const i of bag)charges[i]++
-  })
-  if(wallet.owned&(1<<m.i)){
-   const off=wallet.paint===m.i
-   addChoice(off?'Restore original finish':'Equip '+m.finish+' finish','Owned',()=>{wallet.paint=off?-1:m.i;saveWallet();again('Finish changed.')})
-  }else buy(m.finish+' weapon finish',85,()=>{wallet.owned|=1<<m.i;wallet.paint=m.i})
-  addChoice('Back','',go('main'))
+  if(page==='shop'){
+   buy('Restore health',12,()=>{if(player.hp>=player.max)return 'Already at full health.';player.hp=player.max})
+   buy('Extra charge for all 4 items',24,()=>{
+    if(bag.some(i=>charges[i]>=items[i][2]+upgrades[4]+3))return 'Extra supplies are full. Use a charge first.'
+    for(const i of bag)charges[i]++
+   })
+  }
+  function sellFinish(s){
+   const label=(s.live?'✦ ':'')+s.name+' skin',key=inHandKey()
+   if(hasFinish(s.id)){
+    const equipped=finishFor(key)===s.id
+    addChoice(label,equipped?'Equipped':'Equip',()=>{
+     setFinish(key,equipped?-1:s.id)
+     again((equipped?'Original finish':s.name)+' · '+equipmentNames.get(key))
+    })
+   }else buy(label,s.price,()=>{
+    if(hasFinish(s.id))return 'You already own this skin.'
+    ownedMask|=1<<s.id
+    if(s.id<5){wallet.owned|=1<<s.id;wallet.paint=s.id}
+    setFinish(key,s.id)
+   })
+  }
+  if(page==='skins'){
+   for(const s of finishes)if(s.market===m.i)sellFinish(s)
+   addChoice('Back','',go('main'))
+  }else{
+   sellFinish(finishes[m.i])
+   addChoice('Back','',go('main'))
+   addChoice('Skin rack','All 5',go('skins'))
+  }
+  line+=' Applies to '+equipmentNames.get(inHandKey())+'.'
  }else if(page==='jobs'){
   line=contract?'Finish your job or cancel it here. A defeat or entering the Keep will also end the contract.':'Mercs hunt three rogue drones. Couriers cross three cyan gates in order, on foot or by car. Follow the marker on M.'
   if(contract)addChoice('Abandon '+contract.title,'No payout',()=>{contract=null;again('Contract cancelled.')})
@@ -8187,6 +8593,7 @@ function talk(p,page='main',response=''){
    addChoice('Browse '+m.name,'Shop',go('shop'))
    addChoice('See contracts',contract?'Active':'Jobs',go('jobs'))
    addChoice('Tell me about this place','',go('story'))
+   addChoice('Skin rack','New',go('skins'))
   }
  }
  addChoice('Back to the street','T',()=>endTalk())
@@ -8195,7 +8602,7 @@ function talk(p,page='main',response=''){
  $('person').textContent=title;$('post').textContent=role+'   /   '+(local?places[m.i][0]:m.name)
  $('funds').textContent=wallet.credits+' CR'
  $('speech').textContent=line
- $('receipt').textContent=shopWarning?'Storage unavailable · Changes last this session':response
+ $('receipt').textContent=shopWarning||!skinSaved?'Storage unavailable · Changes last this session':response
  const options=$('answers');options.replaceChildren()
  choices.forEach(({name,price,action},i)=>{
   const button=document.createElement('button')
@@ -8424,10 +8831,16 @@ if(handLink){
  tab=4
  if(handRank===1)claimHand();else drawKit()
 }
+if(skinGift){
+ openStudio(inHandKey())
+ if(tryFinish===-1)showFinish(8)
+ $('nav').scrollIntoView?.({block:'nearest'})
+}
 if(armoryGift)$('statline').scrollIntoView?.({block:'nearest'})
 if(handLink||handGift)$('relic').scrollIntoView?.({block:'nearest'})
 let last=performance.now(),meterAt=last,frames=0,menuFrame=-Infinity
 function loop(now){
+ previewFrame(now)
  if(mode==='play'){
   frames++
   if(now-meterAt>=800){$('frameRate').textContent=round(1000*frames/(now-meterAt))+' FPS';frames=0;meterAt=now}
